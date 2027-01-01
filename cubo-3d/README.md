@@ -12,6 +12,7 @@ Opus e Astra avaliaram conjuntos que incluem cubos deles próprios. Os arquivos 
 
 ## Arquivos
 
+- [Galeria com filtro](../cubos.html): gerada por `gerar-pagina.js` a partir das medições e do modelo `pagina-modelo.html`.
 - [Registro dos testes](RESULTADO.md) e [do PC remoto](pc-remoto/RESULTADO-pedido-unico.md): diário, rodada a rodada. Cita arquivos de apoio que não foram incluídos.
 - `RODADAS.html`: quadro das rodadas até 31/12/2026, sem os testes locais com ferramentas.
 - `Models-Cloud/`: cubos da nuvem. `Models-Ferramentas/`: cubos locais em que o modelo podia testar o próprio trabalho. `rtx-2070-i7-11700k/` e `pc-remoto/`: cubos locais em resposta única, em duas máquinas com RTX 2070.

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cubos 3D feitos por modelos de IA</title>
+<meta name="description" content="Abra e jogue os cubos mágicos 3D criados por modelos de IA locais e de nuvem, com filtro de quem passou no teste.">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main>
+<nav><a href="index.html">Início</a> <a href="resultados.html">Resultados</a> <a href="cubos.html" aria-current="page">Cubos 3D</a></nav>
+<h1>Cubos 3D feitos por modelos de IA</h1>
+<p class="intro">Cada modelo recebeu o <a href="cubo-3d/PEDIDO-NUVEM.md">mesmo pedido</a>: um cubo mágico 3D jogável, em um único HTML. Escolha um resultado e abra o cubo para jogar.</p>
+<form class="filtros" id="f">
+<fieldset><legend>Resultado</legend>
+<label class="op"><input type="radio" name="s" value="passou" checked><span>Passou</span></label>
+<label class="op"><input type="radio" name="s" value="parte"><span>Em parte</span></label>
+<label class="op"><input type="radio" name="s" value="nao"><span>Não passou</span></label>
+<label class="op"><input type="radio" name="s" value=""><span>Todos</span></label>
+</fieldset>
+<label><span class="rot">Onde rodou</span><select name="o"><option value="">Todos</option><option value="nuvem">Nuvem</option><option value="i7-11700k">i7-11700K, RTX 2070 8 GB, 32 GB de RAM</option><option value="i7-9700k">i7-9700K, RTX 2070 8 GB, 32 GB de RAM</option></select></label>
+<label><span class="rot">Modelo</span><input type="search" name="q" placeholder="Ex.: Qwen4"></label>
+<label class="caixa"><input type="checkbox" name="t"> Mostrar versões anteriores</label>
+</form>
+<p id="conta" role="status"></p>
+<ul id="lista"></ul>
+<section class="nota">
+<h2>Como cada cubo foi classificado</h2>
+<p><b>Passou:</b> acertou as 21 verificações de lógica, o Resolver funcionou após embaralhar e pelo menos 80% dos arrastes com o cubo embaralhado giraram a camada certa.</p>
+<p><b>Em parte:</b> a lógica está certa, mas só alguns arrastes funcionam ou o arraste não foi medido nessa versão.</p>
+<p><b>Não passou:</b> o código tem erro, a lógica falhou, o Resolver falhou ou nenhum arraste medido acertou.</p>
+<p><b>Com ferramentas para testar:</b> o modelo podia salvar arquivos e testar o próprio cubo antes de entregar. Os demais locais responderam de uma vez, sem testar.</p>
+<p>Passar não quer dizer ser perfeito: as ressalvas estão em cada cartão. Alguns modelos receberam correções, e por padrão aparece só a última versão. Respostas vazias não entram na lista.</p>
+<p>Veja também o <a href="cubo-3d/parecer-unificado/PARECER-UNIFICADO.md">parecer unificado</a>, as <a href="cubo-3d/parecer-independente/relatorio.html">medições por arquivo</a> e os <a href="resultados.html">outros testes</a>.</p>
+<p>Os cubos são código escrito pelos modelos, publicado como foi entregue. Os que não passaram podem abrir em branco ou com erro.</p>
+</section>
+</main>
+<script src="links.js"></script>
+<script>
+const D=/*DADOS*/[];
+const S={passou:'Passou',parte:'Em parte',nao:'Não passou'},O={nuvem:'Nuvem','i7-11700k':'i7-11700K, RTX 2070 8 GB, 32 GB de RAM','i7-9700k':'i7-9700K, RTX 2070 8 GB, 32 GB de RAM'};
+const f=document.getElementById('f'),L=document.getElementById('lista'),C=document.getElementById('conta');
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function carta(d){const li=el('li','carta'),h='cubo-3d/'+d.a.split('/').map(encodeURIComponent).join('/');
+const ft=el('div','foto');if(d.foto){const i=el('img');i.loading='lazy';i.src='cubo-3d/'+d.foto;i.alt='Tela do cubo de '+d.nome;ft.append(i)}else ft.textContent='Sem imagem do cubo';
+const b=el('div','corpo');b.append(el('h2','',d.nome),el('p','meta',O[d.onde]+(d.nota?' · '+d.nota:'')+' · versão '+d.v+(d.ultima?'':' (anterior)')),el('p','st '+d.s,S[d.s]),el('p','',d.mot));
+if(d.erro)b.append(el('p','erro',d.erro));
+const p=el('p','abrir'),a=el('a','','Abrir o cubo');a.href=h;a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','Abrir o cubo de '+d.nome+', versão '+d.v+' (nova aba)');p.append(a);b.append(p);li.append(ft,b);return li}
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function mostra(){const s=f.s.value,o=f.o.value,q=norm(f.q.value.trim());const base=D.filter(d=>(f.t.checked||d.ultima)&&(!o||d.onde===o)&&norm(d.nome).includes(q));
+for(const r of f.s){const n=base.filter(d=>!r.value||d.s===r.value).length;r.nextElementSibling.textContent=(S[r.value]||'Todos')+' ('+n+')'}
+const v=base.filter(d=>!s||d.s===s);L.replaceChildren(...v.map(carta));C.textContent=v.length?(v.length===1?'1 cubo':v.length+' cubos'):'Nenhum cubo com esses filtros.'}
+f.addEventListener('input',mostra);f.addEventListener('submit',e=>e.preventDefault());mostra();
+</script>
+</body>
+</html>

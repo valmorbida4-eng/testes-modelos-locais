@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resultados dos modelos de IA locais</title>
+<meta name="description" content="Notas, velocidade e melhor modelo de IA local para cada placa de vídeo.">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main>
+<nav><a href="index.html">Início</a> <a href="resultados.html" aria-current="page">Resultados</a> <a href="cubos.html">Cubos 3D</a></nav>
+<h1>Resultados dos modelos de IA locais</h1>
+<p class="intro">Testes de 26/11/2026 a 29/12/2026 em computadores próprios, no Google Colab e em placas alugadas.</p>
+
+<section>
+<h2>Qual modelo usar na sua máquina</h2>
+<div class="filtros"><label><span class="rot">Memória da placa de vídeo</span><select id="vram"><option value="">Todas</option><option value="0">Sem placa dedicada</option><option value="6">6 GB</option><option value="8" selected>8 GB</option><option value="12">10 a 12 GB</option><option value="16">15 a 16 GB</option><option value="24">24 GB</option><option value="32">32 GB ou mais</option></select></label></div>
+<div class="rola" tabindex="0" role="region" aria-label="Melhor modelo por máquina"><table><thead><tr><th>Máquina</th><th>Uso geral</th><th>Alternativa</th><th>Medidas</th></tr></thead><tbody id="esc"></tbody></table></div>
+<p class="obs">"Longa" é a bateria longa, de até 24 perguntas; "v1", a primeira bateria, de 16; "testes novos" são os testes difíceis do ranking. Nas alugadas, cada placa estava em outro computador.</p>
+</section>
+
+<section>
+<h2>Velocidade por placa</h2>
+<div class="filtros"><label><span class="rot">Máquina ou placa</span><select id="placa"></select></label><label><span class="rot">ou modelo</span><select id="modelo"></select></label></div>
+<p id="vconta" role="status" class="obs"></p>
+<ol id="vel" class="barras"></ol>
+<p class="obs">Quantos tokens por segundo o modelo escreve; 1 token é perto de 3/4 de uma palavra. Nas placas alugadas, a medida usa perguntas comuns; nas próprias e no Colab, é a registrada durante as baterias. Não compare os dois grupos diretamente.</p>
+</section>
+
+<section>
+<h2>Ranking de acertos</h2>
+<div class="filtros"><label><span class="rot">Ordenar por</span><select id="ord"><option value="pos">Posição geral</option><option value="dif">Testes difíceis</option><option value="prog">Programação</option></select></label><label><span class="rot">Modelo</span><input type="search" id="q" placeholder="Ex.: Qwen4"></label></div>
+<div class="rola" tabindex="0" role="region" aria-label="Ranking de acertos"><table><thead><tr><th>Posição</th><th>Modelo</th><th>Testes difíceis</th><th>Programação</th><th>Baterias comuns</th><th>Onde foi medido</th></tr></thead><tbody id="rank"></tbody></table></div>
+<p class="obs">A posição geral soma os testes difíceis e os de programação. Posição repetida é empate. Diferença de 1 ou 2 acertos também é empate, porque foram só 2 rodadas por máquina. O DeepSeek e o Hy4.1 tiveram limite maior de tokens por resposta. O asterisco indica nota medida só na A100, com o raciocínio limitado. Os testes difíceis e os de programação são reservados: aqui aparecem só as notas.</p>
+</section>
+<p class="obs">Dados completos: <a href="BateriaTestes/resultados/README.md">resumo</a>, <a href="BateriaTestes/resultados/PROGRAMACAO.md">programação</a>, <a href="BateriaTestes/resultados/placas-alugadas/README.md">placas alugadas</a> e <a href="BateriaTestes/GUIA-NOVA-MAQUINA.md">como testar uma máquina nova</a>.</p>
+</main>
+<script src="links.js"></script>
+<script>
+const RANK=/*RANK*/[],ESC=/*ESC*/[],VEL=/*VEL*/[];
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const linha=(cs,th=0)=>{const r=el('tr');cs.forEach((c,i)=>{const d=el(i===th?'th':'td','',c);if(i===th)d.scope='row';r.append(d)});return r};
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function esc(){const v=$('vram').value;$('esc').replaceChildren(...ESC.filter(e=>v===''||e.vram.includes(+v)).map(e=>linha([e.maq+({Alugadas:', em aluguel',Colab:', no Google Colab',Hostinger:', em aluguel'}[e.grupo]||''),e.uso,e.alt,e.ev])))}
+const op=(s,l,t)=>s.append(new Option(t,''),...l.map(x=>new Option(x,x)));
+const placas=[...new Set(VEL.map(v=>v.placa))].sort((a,b)=>/RAM$/.test(b)-/RAM$/.test(a)||a.localeCompare(b,'pt-BR',{numeric:true}));
+const familia=m=>m.replace(/,.*| PTQ1_0$/,'');const mods=[...new Set(VEL.map(v=>familia(v.modelo)))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+op($('placa'),placas,'Todas');op($('modelo'),mods,'Todos');$('placa').value='i7-11700K, RTX 2070 8 GB, 32 GB de RAM';
+function vel(){const p=$('placa').value,m=$('modelo').value;const l=VEL.filter(v=>(!p||v.placa===p)&&(!m||familia(v.modelo)===m)).sort((a,b)=>b.v-a.v);const mx=Math.max(1,...l.map(v=>v.v));
+$('vconta').textContent=l.length?(l.length===1?'1 medida':l.length+' medidas')+', da mais rápida para a mais lenta':'Esse modelo não foi medido nessa máquina.';
+$('vel').replaceChildren(...l.map(v=>{const li=el('li'),t=el('div','t');const n=el('span','n');n.append(el('b','',v.modelo),el('span','obs',[p?'':v.placa,v.motor,v.obs].filter(Boolean).join(' · ')));t.append(n,el('span','val',v.texto+' tok/s'));const b=el('div','trilho'),i=el('div','barra');i.style.width=Math.max(1,v.v/mx*100)+'%';b.append(i);li.append(t,b);return li}))}
+const fr=s=>{const g=s.match(/(\d+)\/(\d+)/);if(g)return g[1]/g[2];const f=s.match(/(\d+) (?:a|e) (\d+) de (\d+)/);return f?(+f[1]+ +f[2])/2/f[3]:-1};
+function rank(){const o=$('ord').value,q=norm($('q').value.trim());$('rank').replaceChildren(...RANK.filter(r=>norm(r.modelo).includes(q)).sort((a,b)=>o==='pos'?a.pos-b.pos:fr(b[o])-fr(a[o])||a.pos-b.pos).map(r=>linha([r.pos+'º',r.modelo,r.dif,r.prog,r.com,r.onde],1)))}
+$('vram').addEventListener('change',esc);['placa','modelo'].forEach(i=>$(i).addEventListener('change',vel));$('ord').addEventListener('change',rank);$('q').addEventListener('input',rank);esc();vel();rank();
+</script>
+</body>
+</html>

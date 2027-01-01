@@ -1,0 +1,33 @@
+// Gera ../cubos.html: galeria dos cubos com filtro. Uso: node gerar-pagina.js (dentro de cubo-3d)
+const fs=require('fs');
+// dados.csv: separador ; e campos entre aspas com quebra de linha
+function csv(t){const L=[];let r=[],c='',q=false;for(let i=0;i<t.length;i++){const x=t[i];if(q){if(x==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=x}else if(x==='"')q=true;else if(x===';'){r.push(c);c=''}else if(x==='\n'){r.push(c);L.push(r);r=[];c=''}else if(x!=='\r')c+=x}if(c||r.length){r.push(c);L.push(r)}return L}
+const linhas=csv(fs.readFileSync('parecer-independente/dados.csv','utf8').replace(/^\uFEFF/,''));const cab=linhas.shift();const col=n=>cab.indexOf(n);
+// Bateria ampla (cubo embaralhado), última versão: [certos, total]
+const AMPLA={'Models-Cloud/claude-fable-5-2/cubo-magico.html':[108,108],'Models-Cloud/claude-opus-5-6/cubo-magico.html':[108,108],'Models-Cloud/claude-sonnet-5-6/cubo-magico.html':[108,108],'Models-Cloud/deepseek-v4.1-flash-1214-v4/index.html':[108,108],'Models-Cloud/hy4.1-flash/cubo-magico-3d.html':[108,108],'Models-Cloud/mistral-5-nano-v2/index.html':[108,108],'Models-Cloud/gpt-6.3-astra/cubo.html':[108,108],'Models-Cloud/gpt-6.2-sol/cubo.html':[108,108],'Models-Cloud/gpt-6.1-terra/index.html':[100,100],'Models-Cloud/gemini-4-neon-medium-v2/cubo-magico.html':[108,108],'Models-Cloud/gemini-helium-medium-v2/index.html':[108,108],'Models-Cloud/gemini-4-carbon-medium-v2/index.html':[108,108],'Models-Cloud/gemini-4-hydrogen-medium-v2/cubo-magico.html':[108,108],'pc-remoto/nano-95b-v5.html':[100,100],'Models-Ferramentas/nano-95b-256k-v3/index.html':[108,108],'pc-remoto/corr/qwen4-arch-v7.html':[60,108],'rtx-2070-i7-11700k/qwen4-35b-v3.html':[28,108],'Models-Cloud/claude-haiku-5-5-v3/cubo-magico.html':[25,108]};
+const OBS={'Models-Cloud/ergo-1.0-v2/cubo-magico.html':'Falha em parte dos arrastes; o Resolver falha depois de dois embaralhamentos seguidos.','Models-Ferramentas/qwen4-rtx-2070-i7-11700k-256k-v3/cubo-magico-3d.html':'Certo na posição inicial; com a câmera virada, erra 36 de 108 arrastes.','Models-Ferramentas/qwen4-35b-a3b-poly-v3/cubo-magico-3d.html':'Falha em parte dos arrastes quando a câmera gira.','Models-Cloud/mistral-5-nano-v2/index.html':'Com a câmera por baixo, erra 18 de 104 arrastes.','Models-Cloud/hy4.1-flash/cubo-magico-3d.html':'O Resolver falha depois de dois embaralhamentos seguidos.','Models-Ferramentas/nano-95b-256k-v3/index.html':'A câmera não mostra a face de baixo; grava recorde ao usar o Resolver.','pc-remoto/nano-95b-v5.html':'A câmera não mostra a face de baixo. A última correção indicou as linhas a mudar.','Models-Cloud/deepseek-v4.1-flash-1214-v4/index.html':'Precisou de três correções; grava recorde ao usar o Resolver.'};
+const NOMES=[[/claude-fable/,'Claude Fable 5.2'],[/claude-opus/,'Claude Opus 5.6'],[/claude-sonnet/,'Claude Sonnet 5.6'],[/claude-haiku/,'Claude Haiku 5.5'],[/deepseek/,'DeepSeek 4.1 Flash'],[/ergo/,'Ergo 1.0'],[/gemini-4-carbon/,'Gemini 4 Carbon'],[/gemini-4-hydrogen/,'Gemini 4 Hydrogen'],[/gemini-4-neon/,'Gemini 4 Neon'],[/gemini-helium/,'Gemini Helium'],[/gemma-4-26b|gemma26/,'Gemma 4 26B'],[/gemma-4-31b/,'Gemma 4 31B'],[/gemma-4-e4b|\/e4b/,'Gemma 4 E4B'],[/gemma12/,'Gemma 4 12B'],[/gpt-6-luna/,'GPT-6 Luna'],[/gpt-6.1-terra/,'GPT-6.1 Terra'],[/gpt-6.2-sol/,'GPT-6.2 Sol'],[/gpt-6.3-astra/,'GPT-6.3 Astra'],[/gpt-oss-120b/,'gpt-oss-120b'],[/gptoss/,'gpt-oss-20b'],[/hy4.1/,'Hy4.1 Flash'],[/inkling/,'Inkling 2 Mini'],[/llama-3.3/,'Llama 3.3 70B'],[/mistral-5-nano|nano-95b/,'Mistral 5 Nano 95B'],[/muse/,'Muse Glimmer 1.5'],[/nemotron/,'Nemotron 3.5 Lightning'],[/qwen3-coder-30b|coder30/,'Qwen3-Coder 30B'],[/coder-7b|coder7/,'Qwen2.5-Coder 7B'],[/qwen3.5-9b/,'Qwen3.5 9B'],[/qwen3.6|qwen36/,'Qwen3.6 35B'],[/qwen3.8/,'Qwen3.8 27B'],[/qwen3-4b/,'Qwen3 4B'],[/qwen4/,'Qwen4 35B'],[/ornith/,'Ornith 1.5 35B'],[/tiel/,'Tiel-Coder 35B'],[/flint/,'Flint 1.1'],[/jan/,'Jan-Nano'],[/lfm24/,'LFM2.5 24B'],[/bonsai/,'Bonsai'],[/loyal/,'Loyal']];
+const itens=[],sem=[];
+for(const r of linhas){const a=r[col('Arquivo')];if(!a||/\/bruto\/|\/outros\/|copia-corrigida|^avaliacao|^cubo|part-\d/.test(a))continue;
+ const nome=(NOMES.find(([x])=>x.test(a))||[])[1];if(!nome){sem.push(a);continue}
+ const tam=fs.existsSync(a)?fs.statSync(a).size:0;if(!tam)continue;
+ const onde=a.startsWith('Models-Cloud')?'nuvem':a.startsWith('pc-remoto')||/qwen4-35b-a3b-poly/.test(a)?'i7-9700k':'i7-11700k';
+ const t=/t07/.test(a),arch=/arch/.test(a);const v=+((a.match(/-v(\d+)(?=\/|\.html)/)||[])[1]||1);
+ const nota=[t&&'temperatura 0,7',arch&&'temperatura 1,0',/100mil/.test(a)&&'limite de 100 mil tokens',a.startsWith('Models-Ferramentas')&&'com ferramentas para testar'].filter(Boolean).join(', ');
+ const api=+r[col('API de 21')],res=r[col('Resolver')],arr=r[col('Arrastes')],erro=r[col('Erro ou motivo')],desenho=r[col('Desenho GL')];const w=AMPLA[a];const m=(arr||'').match(/^(\d)\/(\d)$/);
+ let s,mot;
+ if(api<21||res!=='✓'||desenho==='×'){s='nao';mot=api===0?'O cubo não funciona: erro no código.':api<21?`Lógica dos giros errada: ${api} de 21 verificações certas.`:res==='×'?'O Resolver não resolve o cubo.':'O cubo não abriu por completo no teste.'}
+ else if(w){const p=w[0]/w[1];s=p>=.8?'passou':'parte';mot=`Arrastes certos com o cubo embaralhado: ${w[0]} de ${w[1]}.`}
+ else if(!m){s='parte';mot='Lógica certa; o arraste não foi medido nesta versão.'}
+ else if(+m[1]===0){s='nao';mot='Lógica certa, mas nenhum dos 4 arrastes do teste inicial acertou.'}
+ else{s='parte';mot=`Lógica certa; ${m[1]} de 4 arrastes do teste inicial certos.`}
+ if(OBS[a])mot=(w?mot+' ':'')+OBS[a];
+ const foto=`parecer-independente/${r[0]}.jpg`;
+ itens.push({a,nome,onde,nota,v,s,mot,erro:s==='nao'&&erro&&erro.length>3?erro.replace(/\s+/g,' ').slice(0,140):'',foto:fs.existsSync(foto)?foto:'',serie:[nome,onde,nota].join('|')})}
+if(sem.length)throw Error('sem nome: '+sem);
+const ult={};for(const i of itens){const u=ult[i.serie];if(!u||i.v>u.v||(i.v===u.v&&/\/cubo-magico\.html$/.test(i.a)))ult[i.serie]=i}for(const i of itens)i.ultima=ult[i.serie]===i;
+const o={passou:0,parte:1,nao:2};itens.sort((x,y)=>o[x.s]-o[y.s]||x.nome.localeCompare(y.nome,'pt-BR')||x.onde.localeCompare(y.onde)||x.nota.localeCompare(y.nota)||y.v-x.v);
+const dados=JSON.stringify(itens.map(({serie,...i})=>i)).replace(/</g,'\\u003c');
+fs.writeFileSync('../cubos.html',fs.readFileSync('pagina-modelo.html','utf8').replace('/*DADOS*/[]',()=>dados));
+const c=f=>{const k={};itens.filter(f).forEach(i=>k[i.s]=(k[i.s]||0)+1);return k};console.log('todas',itens.length,c(()=>1),'últimas',itens.filter(i=>i.ultima).length,c(i=>i.ultima));
+for(const i of itens.filter(i=>i.ultima))console.log(i.s,'|',i.nome,'|',i.onde,i.nota,'| v'+i.v,'|',i.mot);

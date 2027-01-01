@@ -7,6 +7,7 @@ Comparação de modelos de linguagem rodando em computadores comuns, em placas a
 - [Resultados e rankings](BateriaTestes/resultados/README.md): conclusões, melhor modelo por máquina e índice de todas as pastas (testes até 29/12/2026).
 - [Programação](BateriaTestes/resultados/PROGRAMACAO.md): notas dos modelos ajustados para código e dos originais.
 - [Como testar uma máquina nova](BateriaTestes/GUIA-NOVA-MAQUINA.md): passo a passo com os scripts deste repositório.
+- [Página inicial](index.html): abre as páginas de [resultados](resultados.html), com ranking, velocidade e melhor modelo por máquina, e de [cubos 3D](cubos.html), para jogar e filtrar quem passou. No GitHub elas aparecem como código; baixe o repositório e abra `index.html` no navegador.
 - [Cubo mágico 3D](cubo-3d/README.md): cada modelo criou um cubo 3D em um único arquivo HTML; há notas, custos e os próprios cubos para abrir no navegador.
 
 ## O que tem em cada pasta
