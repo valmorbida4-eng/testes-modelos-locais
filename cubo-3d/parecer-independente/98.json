@@ -1,0 +1,1 @@
+{"id":98,"file":"pc-remoto/jan-nano-pedido-unico.html","copies":[],"hash":"6baa08d002078de441a770018656667106036cb0a7ff47b7f274ff1e4713c167","size":84034,"draw":0,"depth":false,"shader":false,"buttons":["Reiniciar","Desfazer","Refazer","Embaralhar","Resolver","Estado"],"api":false,"pass":0,"problem":"Cannot read properties of undefined (reading 'estado')"}

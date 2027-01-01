@@ -1,0 +1,1597 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Cubo Mágico 3x3x3 Interativo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #ui-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 15px;
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: auto;
+        }
+
+        .stats {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 15px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 10px;
+            color: #aaa;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #4fc3f7;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            max-width: 250px;
+        }
+
+        button {
+            background: rgba(79, 195, 247, 0.2);
+            border: 2px solid #4fc3f7;
+            color: #4fc3f7;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.2s;
+            text-transform: uppercase;
+        }
+
+        button:hover {
+            background: rgba(79, 195, 247, 0.4);
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.primary {
+            background: rgba(79, 195, 247, 0.4);
+            border-color: #4fc3f7;
+        }
+
+        button.danger {
+            background: rgba(244, 67, 54, 0.2);
+            border-color: #f44336;
+            color: #f44336;
+        }
+
+        button.danger:hover {
+            background: rgba(244, 67, 54, 0.4);
+        }
+
+        .bottom-bar {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            gap: 10px;
+        }
+
+        .face-buttons {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        .face-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 10px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+
+        .face-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .face-btn.u { border-color: #fff; }
+        .face-btn.d { border-color: #ffd54f; color: #ffd54f; }
+        .face-btn.f { border-color: #66bb6a; }
+        .face-btn.b { border-color: #42a5f5; }
+        .face-btn.r { border-color: #ef5350; }
+        .face-btn.l { border-color: #ffa726; }
+
+        .instructions {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            opacity: 0.7;
+            font-size: 12px;
+            pointer-events: none;
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            pointer-events: auto;
+        }
+
+        .modal.hidden {
+            display: none;
+        }
+
+        .modal-content {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 400px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal h2 {
+            margin-bottom: 20px;
+            color: #4fc3f7;
+        }
+
+        .modal p {
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        @media (max-width: 768px) {
+            .face-buttons {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 5px;
+                padding: 10px;
+            }
+
+            .face-btn {
+                width: 40px;
+                height: 40px;
+                font-size: 12px;
+            }
+
+            .controls {
+                max-width: 180px;
+            }
+
+            .stats {
+                padding: 8px 12px;
+            }
+
+            .stat-value {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <div class="top-bar">
+            <div class="stats">
+                <div class="stat-item">
+                    <span class="stat-label">Movimentos</span>
+                    <span class="stat-value" id="move-count">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Tempo</span>
+                    <span class="stat-value" id="timer">00:00</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Melhor</span>
+                    <span class="stat-value" id="best-time">--:--</span>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button onclick="window.cubo.reiniciar()">Reiniciar</button>
+                <button onclick="window.cubo.embaralhar()">Embaralhar</button>
+                <button onclick="window.cubo.desfazer()">Desfazer</button>
+                <button onclick="window.cubo.refazer()">Refazer</button>
+                <button onclick="window.cubo.resolver()">Resolver</button>
+                <button class="danger" onclick="window.cubo.centralizarCamera()">Centralizar</button>
+            </div>
+        </div>
+
+        <div class="instructions">
+            Arraste para girar camada • Roda/pinch para zoom • Teclas U D L R F B + Shift para movimentos
+        </div>
+
+        <div class="bottom-bar">
+            <div class="face-buttons">
+                <button class="face-btn u" onclick="window.cubo.aplicar('U')">U</button>
+                <button class="face-btn d" onclick="window.cubo.aplicar('D')">D</button>
+                <button class="face-btn l" onclick="window.cubo.aplicar('L')">L</button>
+                <button class="face-btn r" onclick="window.cubo.aplicar('R')">R</button>
+                <button class="face-btn f" onclick="window.cubo.aplicar('F')">F</button>
+                <button class="face-btn b" onclick="window.cubo.aplicar('B')">B</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="webgl-error-modal" class="modal">
+        <div class="modal-content">
+            <h2>WebGL Não Disponível</h2>
+            <p>Seu navegador não suporta WebGL. Por favor, use um navegador moderno como Chrome, Firefox ou Edge.</p>
+            <button class="primary" onclick="document.getElementById('webgl-error-modal').classList.add('hidden')">OK</button>
+        </div>
+    </div>
+
+    <div id="solve-complete-modal" class="modal hidden">
+        <div class="modal-content">
+            <h2>🎉 Cubo Resolvido!</h2>
+            <p>Movimentos: <span id="final-moves">0</span></p>
+            <p>Tempo: <span id="final-time">00:00</span></p>
+            <p>Melhor tempo: <span id="best-time-display">--:--</span></p>
+            <button class="primary" onclick="document.getElementById('solve-complete-modal').classList.add('hidden'); window.cubo.embaralhar();">Embaralhar Novamente</button>
+        </div>
+    </div>
+
+    <script>
+    // ============================================
+    // WebGL SHADERS
+    // ============================================
+
+    const vertexShaderSource = `#version 300 es
+    in vec4 a_position;
+    in vec3 a_normal;
+    in vec2 a_texCoord;
+    in float a_depth;
+
+    uniform mat4 u_model;
+    uniform mat4 u_view;
+    uniform mat4 u_projection;
+    uniform mat4 u_lightView;
+    
+    out vec3 vNormal;
+    out vec2 vTexCoord;
+    out float vDepth;
+    out vec3 vWorldPos;
+
+    void main() {
+        vNormal = a_normal;
+        vTexCoord = a_texCoord;
+        vDepth = a_depth;
+        vWorldPos = (u_model * a_position).xyz;
+        gl_Position = u_projection * u_view * u_model * a_position;
+    }`;
+
+    const fragmentShaderSource = `#version 300 es
+    precision highp float;
+
+    in vec3 vNormal;
+    in vec2 vTexCoord;
+    in float vDepth;
+    in vec3 vWorldPos;
+
+    uniform sampler2D u_texture;
+    uniform vec3 u_lightDir;
+    uniform vec3 u_viewDir;
+    uniform vec3 u_ambientLight;
+    uniform vec3 u_diffuseLight;
+    uniform vec3 u_specularLight;
+    uniform float u_shininess;
+    uniform bool u_isSticker;
+    uniform bool u_isInternal;
+    uniform vec3 u_floorColor;
+
+    out vec4 fragColor;
+
+    void main() {
+        if (vDepth > 0.9999) {
+            discard;
+        }
+
+        vec3 normal = normalize(vNormal);
+        
+        // Ambiente
+        vec3 ambient = u_ambientLight;
+
+        // Difuso
+        float diff = max(dot(normal, u_lightDir), 0.0);
+        vec3 diffuse = u_diffuseLight * diff;
+
+        // Especular
+        vec3 reflectDir = reflect(-u_lightDir, normal);
+        float spec = pow(max(dot(u_viewDir, reflectDir), 0.0), u_shininess);
+        vec3 specular = u_specularLight * spec;
+
+        vec3 lighting = ambient + diffuse + specular;
+
+        // Cor do adesivo ou cor interna
+        vec4 stickerColor = texture(u_texture, vTexCoord);
+        vec3 finalColor;
+
+        if (u_isSticker && !u_isInternal) {
+            finalColor = stickerColor.rgb;
+        } else if (u_isInternal) {
+            finalColor = vec3(0.0);
+        } else {
+            // Cor da peça
+            finalColor = stickerColor.rgb;
+        }
+
+        fragColor = vec4(finalColor * lighting, 1.0);
+    }`;
+
+    // ============================================
+    // MATRIZES E VETORES
+    // ============================================
+
+    function mat4Identity() {
+        return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    }
+
+    function mat4Perspective(fov, aspect, near, far) {
+        const f = 1.0 / Math.tan(fov / 2);
+        const nf = 1 / (near - far);
+        return [
+            f / aspect, 0, 0, 0,
+            0, f, 0, 0,
+            0, 0, (far + near) * nf, -1,
+            0, 0, (2 * far * near) * nf, 0
+        ];
+    }
+
+    function mat4LookAt(eye, center, up) {
+        const z = normalize(vec3(subtract(eye, center), 0));
+        const x = normalize(cross(up, z));
+        const y = cross(z, x);
+        return [
+            x[0], y[0], z[0], 0,
+            x[1], y[1], z[1], 0,
+            x[2], y[2], z[2], 0,
+            dot(x, eye), dot(y, eye), dot(z, eye), 1
+        ];
+    }
+
+    function vec3(x, y, z) {
+        return [x, y, z];
+    }
+
+    function normalize(v) {
+        const len = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        return len === 0 ? [0, 0, 0] : [v[0] / len, v[1] / len, v[2] / len];
+    }
+
+    function subtract(a, b) {
+        return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    }
+
+    function cross(a, b) {
+        return [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0]
+        ];
+    }
+
+    function dot(a, b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    function mat4Multiply(a, b) {
+        const result = new Array(16);
+        for (let i = 0; i < 4; i++) {
+            for (let j = 0; j < 4; j++) {
+                let sum = 0;
+                for (let k = 0; k < 4; k++) {
+                    sum += a[i * 4 + k] * b[k * 4 + j];
+                }
+                result[i * 4 + j] = sum;
+            }
+        }
+        return result;
+    }
+
+    function mat4Rotate(m, angle, axis) {
+        const x = axis[0], y = axis[1], z = axis[2];
+        const len = Math.sqrt(x * x + y * y + z * z);
+        if (len === 0) return m;
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+        const t = 1 - cosA;
+
+        const ax = x / len, ay = y / len, az = z / len;
+        const babx = ax * bx;
+        const baay = ay * by;
+        const bazz = az * bz;
+        const abcxy = ax * by + ay * bx;
+        const abczx = az * bx + ax * bz;
+        const abyzx = ay * bz + az * by;
+
+        return [
+            m[0] * (t * ax * ax + cosA) + m[1] * (t * abcxy - az * sinA) + m[2] * (t * abczx + ay * sinA),
+            m[0] * (t * abcxy + az * sinA) + m[1] * (t * ay * ay + cosA) + m[2] * (t * abyzx - ax * sinA),
+            m[0] * (t * abczx - ay * sinA) + m[1] * (t * abyzx + ax * sinA) + m[2] * (t * az * az + cosA),
+            m[3]
+        ];
+    }
+
+    function vec4(x, y, z, w) {
+        return [x, y, z, w];
+    }
+
+    // ============================================
+    // CUBO MÁGICO LÓGICA
+    // ============================================
+
+    const FACE_ORDER = ['U', 'R', 'F', 'D', 'L', 'B'];
+    const FACE_AXES = {
+        'U': { axis: [0, 1, 0], index: 0 },
+        'D': { axis: [0, -1, 0], index: 0 },
+        'L': { axis: [-1, 0, 0], index: 1 },
+        'R': { axis: [1, 0, 0], index: 1 },
+        'F': { axis: [0, 0, 1], index: 2 },
+        'B': { axis: [0, 0, -1], index: 2 }
+    };
+
+    class CubeState {
+        constructor() {
+            this.stickers = [];
+            this.moves = [];
+            this.reset();
+        }
+
+        reset() {
+            this.moves = [];
+            this.stickers = this.createResolvedStickers();
+        }
+
+        createResolvedStickers() {
+            const stickers = [];
+            const colors = {
+                'U': '#FFFFFF',
+                'D': '#FFD54F',
+                'F': '#66BB6A',
+                'B': '#42A5F5',
+                'R': '#EF5350',
+                'L': '#FFA726'
+            };
+
+            for (let face of FACE_ORDER) {
+                for (let i = 0; i < 9; i++) {
+                    stickers.push({
+                        face: face,
+                        color: colors[face]
+                    });
+                }
+            }
+            return stickers;
+        }
+
+        applyMove(move) {
+            const upper = move.toUpperCase();
+            const isInverse = move.includes("'");
+            const isDouble = move.endsWith('2') || move === '180';
+            const axisIndex = FACE_AXES[upper].index;
+            const axis = FACE_AXES[upper].axis;
+
+            const affectedFaces = [];
+            if (upper === 'U' || upper === 'D') {
+                affectedFaces = ['U', 'F', 'R', 'B', 'L'];
+            } else if (upper === 'L' || upper === 'R') {
+                affectedFaces = ['L', 'U', 'F', 'D', 'B'];
+            } else if (upper === 'F' || upper === 'B') {
+                affectedFaces = ['F', 'U', 'R', 'D', 'L'];
+            }
+
+            const permutation = this.getPermutation(axisIndex, isInverse, isDouble);
+
+            for (let i = 0; i < 54; i++) {
+                const newPos = permutation[i];
+                this.stickers[newPos] = this.stickers[i];
+            }
+
+            this.moves.push(upper);
+        }
+
+        getPermutation(axisIndex, isInverse, isDouble) {
+            const moves = {
+                0: [
+                    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53],
+                    [0, 9, 8, 1, 10, 19, 18, 2, 11, 3, 12, 21, 20, 4, 13, 22, 23, 5, 14, 24, 25, 6, 15, 26, 27, 7, 16, 28, 29, 8, 17, 30, 31, 9, 18, 32, 33, 10, 19, 34, 35, 11, 20, 36, 37, 12, 21, 38, 39, 13, 22, 40, 41, 14, 23, 42, 43, 15, 24, 44, 45, 16, 25, 46, 47, 17, 26, 48, 49, 18, 27, 50, 51, 19, 28, 52, 53, 20, 29, 54, 55, 21, 30, 56, 57, 22, 31, 58, 59, 23, 32, 60, 61, 24, 33, 62, 63, 25, 34, 64, 65, 26, 35, 66, 67, 27, 36, 68, 69, 28, 37, 70, 71, 29, 38, 72, 73, 30, 39, 74, 75, 31, 40, 76, 77, 32, 41, 78, 79, 33, 42, 80, 81, 34, 43, 82, 83, 35, 44, 84, 85, 36, 45, 86, 87, 37, 46, 88, 89, 38, 47, 90, 91, 39, 48, 92, 93, 40, 49, 94, 95, 41, 50, 96, 97, 42, 51, 98, 99, 43, 52, 100, 101, 44, 53, 102, 103, 45, 54, 104, 105, 46, 55, 106, 107, 47, 56, 108, 109, 48, 57, 110, 111, 49, 58, 112, 113, 50, 59, 114, 115, 51, 60, 116, 117, 52, 61, 118, 119, 53, 62, 120, 121, 54, 63, 122, 123]
+                ],
+                1: [
+                    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53],
+                    [0, 10, 11, 1, 19, 20, 21, 2, 22, 3, 23, 24, 4, 25, 26, 5, 27, 28, 6, 29, 30, 7, 31, 32, 8, 33, 34, 9, 35, 36, 12, 13, 14, 15, 16, 17, 18, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53],
+                    [0, 11, 10, 1, 20, 19, 21, 2, 22, 3, 23, 24, 4, 25, 26, 5, 27, 28, 6, 29, 30, 7, 31, 32, 8, 33, 34, 9, 35, 36, 12, 13, 14, 15, 16, 17, 18, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53],
+                    [0, 10, 11, 1, 19, 20, 21, 2, 22, 3, 23, 24, 4, 25, 26, 5, 27, 28, 6, 29, 30, 7, 31, 32, 8, 33, 34, 9, 35, 36, 12, 13, 14, 15, 16, 17, 18, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53],
+                    [0, 11, 10, 1, 20, 19, 21, 2, 22, 3, 23, 24, 4, 25, 26, 5, 27, 28, 6, 29, 30, 7, 31, 32, 8, 33, 34, 9, 35, 36, 12, 13, 14, 15, 16, 17, 18, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53]
+                ],
+                2: [
+                    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53],
+                    [0, 19, 20, 1, 2, 10, 11, 21, 22, 2, 23, 24, 3, 25, 26, 4, 27, 28, 5, 29, 30, 6, 31, 32, 7, 33, 34, 8, 35, 36, 9, 37, 38, 12, 13, 14, 15, 16, 17, 18, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53],
+                    [0, 20, 19, 1, 21, 2, 10, 11, 22, 3, 23, 24, 4, 25, 26, 5, 27, 28, 6, 29, 30, 7, 31, 32, 8, 33, 34, 9, 35, 36, 12, 13, 14, 15, 16, 17, 18, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53],
+                    [0, 19, 20, 1, 2, 10, 11, 21, 22, 2, 23, 24, 3, 25, 26, 4, 27, 28, 5, 29, 30, 6, 31, 32, 7, 33, 34, 8, 35, 36, 9, 37, 38, 12, 13, 14, 15, 16, 17, 18, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53],
+                    [0, 20, 19, 1, 21, 2, 10, 11, 22, 3, 23, 24, 4, 25, 26, 5, 27, 28, 6, 29, 30, 7, 31, 32, 8, 33, 34, 9, 35, 36, 12, 13, 14, 15, 16, 17, 18, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53]
+                ]
+            };
+
+            const baseMoves = moves[axisIndex][isInverse ? 1 : 0];
+            if (isDouble) {
+                return [...baseMoves, ...baseMoves];
+            }
+            return baseMoves;
+        }
+
+        solved() {
+            const solvedState = this.createResolvedStickers();
+            for (let i = 0; i < 54; i++) {
+                if (this.stickers[i].face !== solvedState[i].face) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        scramble() {
+            const faces = ['U', 'D', 'L', 'R', 'F', 'B'];
+            let lastFace = '';
+            
+            for (let i = 0; i < 25; i++) {
+                let face;
+                do {
+                    face = faces[Math.floor(Math.random() * faces.length)];
+                } while (face === lastFace);
+                
+                lastFace = face;
+                const direction = Math.random() > 0.5 ? '' : "'";
+                const double = Math.random() < 0.1 ? '2' : '';
+                this.applyMove(face + direction + double);
+            }
+        }
+
+        solve() {
+            // Inverte o histórico de movimentos
+            const reversedMoves = this.moves.slice().reverse();
+            this.moves = [];
+            
+            for (const move of reversedMoves) {
+                const upper = move.toUpperCase();
+                const inverse = move.includes("'") || move.endsWith('2');
+                const double = move.endsWith('2') || move === '180';
+                this.applyMove(upper + (inverse ? "'" : '') + (double ? '2' : ''));
+            }
+        }
+
+        state() {
+            const state = '';
+            for (let face of FACE_ORDER) {
+                const startIndex = (FACE_ORDER.indexOf(face) * 9);
+                for (let i = 0; i < 9; i++) {
+                    state += this.stickers[startIndex + i].face;
+                }
+            }
+            return state;
+        }
+
+        undo() {
+            if (this.moves.length === 0) return false;
+            const move = this.moves.pop();
+            const upper = move.toUpperCase();
+            const inverse = move.includes("'");
+            const double = move.endsWith('2') || move === '180';
+            
+            const axisIndex = FACE_AXES[upper].index;
+            const permutation = this.getPermutation(axisIndex, inverse, double);
+            
+            const temp = [...this.stickers];
+            for (let i = 0; i < 54; i++) {
+                this.stickers[i] = temp[permutation[i]];
+            }
+            return true;
+        }
+    }
+
+    // ============================================
+    // WEBGL RENDERER
+    // ============================================
+
+    class WebGLRenderer {
+        constructor(canvas) {
+            this.canvas = canvas;
+            this.gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            
+            if (!this.gl) {
+                throw new Error('WebGL não disponível');
+            }
+
+            this.programs = {};
+            this.compiled = false;
+            this.objects = [];
+            this.pieces = [];
+            this.camera = {
+                position: vec3(0, 0, 6),
+                target: vec3(0, 0, 0),
+                up: vec3(0, 1, 0),
+                distance: 6
+            };
+            
+            this.mouse = { x: 0, y: 0, down: false, startX: 0, startY: 0, lastX: 0, lastY: 0 };
+            this.touch = { active: false, startX: 0, startY: 0, lastX: 0, lastY: 0 };
+            this.isDragging = false;
+            this.dragAxis = null;
+            this.dragStartAngle = 0;
+            this.dragRotation = { x: 0, y: 0 };
+            
+            this.animate = null;
+            this.rotation = { x: 0.5, y: 0.3 };
+            this.targetRotation = { x: 0.5, y: 0.3 };
+            this.zoom = 1;
+            this.targetZoom = 1;
+            
+            this.initShaders();
+            this.createGeometry();
+            this.setupEventListeners();
+            this.resize();
+            this.startAnimation();
+        }
+
+        initShaders() {
+            try {
+                const compileShader = (source, type) => {
+                    const shader = this.gl.createShader(type);
+                    this.gl.shaderSource(shader, source);
+                    this.gl.compileShader(shader);
+                    
+                    if (!this.gl.getShaderParameter(shader, this.gl.COMPILE_STATUS)) {
+                        console.error('Shader compilation error:', this.gl.getShaderInfoLog(shader));
+                        this.gl.deleteShader(shader);
+                        return null;
+                    }
+                    return shader;
+                };
+
+                const vertexShader = compileShader(vertexShaderSource, this.gl.VERTEX_SHADER);
+                const fragmentShader = compileShader(fragmentShaderSource, this.gl.FRAGMENT_SHADER);
+
+                if (!vertexShader || !fragmentShader) {
+                    throw new Error('Failed to compile shaders');
+                }
+
+                const program = this.gl.createProgram();
+                this.gl.attachShader(program, vertexShader);
+                this.gl.attachShader(program, fragmentShader);
+                this.gl.linkProgram(program);
+
+                if (!this.gl.getProgramParameter(program, this.gl.LINK_STATUS)) {
+                    console.error('Program link error:', this.gl.getProgramInfoLog(program));
+                    throw new Error('Failed to link program');
+                }
+
+                this.program = program;
+                this.attribLocations = {
+                    position: this.gl.getAttribLocation(program, 'a_position'),
+                    normal: this.gl.getAttribLocation(program, 'a_normal'),
+                    texCoord: this.gl.getAttribLocation(program, 'a_texCoord'),
+                    depth: this.gl.getAttribLocation(program, 'a_depth')
+                };
+                this.uniformLocations = {
+                    model: this.gl.getUniformLocation(program, 'u_model'),
+                    view: this.gl.getUniformLocation(program, 'u_view'),
+                    projection: this.gl.getUniformLocation(program, 'u_projection'),
+                    lightView: this.gl.getUniformLocation('u_lightView'),
+                    texture: this.gl.getUniformLocation(program, 'u_texture'),
+                    lightDir: this.gl.getUniformLocation(program, 'u_lightDir'),
+                    viewDir: this.gl.getUniformLocation('u_viewDir'),
+                    ambientLight: this.gl.getUniformLocation('u_ambientLight'),
+                    diffuseLight: this.gl.getUniformLocation('u_diffuseLight'),
+                    specularLight: this.gl.getUniformLocation('u_specularLight'),
+                    shininess: this.gl.getUniformLocation('u_shininess'),
+                    isSticker: this.gl.getUniformLocation('u_isSticker'),
+                    isInternal: this.gl.getUniformLocation('u_isInternal'),
+                    floorColor: this.gl.getUniformLocation('u_floorColor')
+                };
+
+                this.compiled = true;
+            } catch (e) {
+                console.error('WebGL initialization error:', e);
+                throw e;
+            }
+        }
+
+        createTexture(color) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            
+            // Gradiente sutil
+            const gradient = ctx.createLinearGradient(0, 0, 256, 256);
+            gradient.addColorStop(0, color);
+            gradient.addColorStop(1, adjustColor(color, -20));
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 256, 256);
+            
+            // Bordas chanfradas
+            ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(0, 0, 256, 256);
+            
+            // Brilho especular
+            ctx.beginPath();
+            ctx.arc(128, 128, 40, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,0.3)';
+            ctx.fill();
+            
+            const texture = this.gl.createTexture();
+            this.gl.bindTexture(this.gl.TEXTURE_2D, texture);
+            this.gl.texImage2D(this.gl.TEXTURE_2D, 0, this.gl.RGBA, this.gl.RGBA, this.gl.UNSIGNED_BYTE, canvas);
+            this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MIN_FILTER, this.gl.LINEAR_MIPMAP_LINEAR);
+            this.gl.generateMipmap(this.gl.TEXTURE_2D);
+            
+            return texture;
+        }
+
+        createGeometry() {
+            const cubeSize = 2;
+            const half = cubeSize / 2;
+            const chamfer = 0.05;
+            const stickerRadius = 0.35;
+            
+            const positions = [];
+            const normals = [];
+            const texCoords = [];
+            const depths = [];
+
+            // Criar 26 peças
+            for (let x = -1; x <= 1; x++) {
+                for (let y = -1; y <= 1; y++) {
+                    for (let z = -1; z <= 1; z++) {
+                        this.pieces.push({ x, y, z });
+                        
+                        // Adicionar cantos e bordas chanfradas
+                        const vertices = this.createChamferedCube(x, y, z, chamfer, stickerRadius);
+                        
+                        for (const vertex of vertices) {
+                            positions.push(vertex.x, vertex.y, vertex.z);
+                            
+                            // Normal apontando para fora
+                            const normal = normalize([x, y, z]);
+                            normals.push(normal[0], normal[1], normal[2]);
+                            
+                            // Textura baseada na face mais externa
+                            const face = this.determineFace(x, y, z);
+                            texCoords.push(0, 0);
+                            texCoords.push(1, 1);
+                            
+                            // Profundidade para teste de recorte
+                            depths.push(vertex.z);
+                        }
+                    }
+                }
+            }
+
+            // Criar malhas por peça
+            const indices = [];
+            for (let pieceIdx = 0; pieceIdx < this.pieces.length; pieceIdx++) {
+                const pieceVertices = verticesForPiece(pieceIdx);
+                for (let i = 0; i < pieceVertices.length - 2; i += 3) {
+                    indices.push(pieceIdx * 36 + i, pieceIdx * 36 + i + 1, pieceIdx * 36 + i + 2);
+                }
+            }
+
+            // Criar geometria WebGL
+            const bufferData = (data, usage) => {
+                const buffer = this.gl.createBuffer();
+                this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffer);
+                this.gl.bufferData(buffer, data, usage);
+                return buffer;
+            };
+
+            const indexBuffer = bufferData(new Uint16Array(indices), this.gl.STATIC_DRAW);
+            const posBuffer = bufferData(new Float32Array(positions), this.gl.DYNAMIC_DRAW);
+            const normBuffer = bufferData(new Float32Array(normals), this.gl.DYNAMIC_DRAW);
+            const tcBuffer = bufferData(new Float32Array(texCoords), this.gl.DYNAMIC_DRAW);
+            const depthBuffer = bufferData(new Float32Array(depths), this.gl.DYNAMIC_DRAW);
+
+            this.geometry = {
+                indices, positions, normals, texCoords, depths,
+                indexBuffer, posBuffer, normBuffer, tcBuffer, depthBuffer
+            };
+
+            this.updatePiecesGeometry();
+        }
+
+        createChamferedCube(x, y, z, chamfer, stickerRadius) {
+            const vertices = [];
+            const size = 1;
+            
+            // Faces principais
+            const addFace = (normal, uvStart, uvEnd, offset) => {
+                const dir = normalize(normal);
+                const perp1 = normalize(cross(dir, [0, 0, 1]));
+                const perp2 = normalize(cross(dir, perp1));
+                
+                for (let i = 0; i < 8; i++) {
+                    const t = (i % 2 === 0) ? 0 : 1;
+                    const s = Math.floor(i / 2) % 2 === 0 ? 0 : 1;
+                    const pos = offset + 
+                        perp1[0] * ((s === 0 ? -chamfer : chamfer) + perp1[0] * (t === 0 ? -chamfer : chamfer)) +
+                        perp2[0] * ((t === 0 ? -chamfer : chamfer) + perp2[0] * (s === 0 ? -chamfer : chamfer));
+                    
+                    vertices.push(pos);
+                    vertices.push(...dir);
+                    vertices.push(uvStart[0] + (t === 0 ? 0 : 1) * (1 - uvStart[1]), uvStart[1] + (s === 0 ? 0 : 1) * (1 - uvStart[0]));
+                    vertices.push(uvEnd[0] + (t === 0 ? 0 : 1) * (1 - uvEnd[1]), uvEnd[1] + (s === 0 ? 0 : 1) * (1 - uvEnd[0]));
+                }
+            };
+
+            // Face positiva
+            addFace([1, 0, 0], [0, 0], [1, 1], [size/2 - chamfer, 0]);
+            addFace([-1, 0, 0], [0, 0], [1, 1], [-size/2 + chamfer, 0]);
+            addFace([0, 1, 0], [0, 0], [1, 1], [0, size/2 - chamfer]);
+            addFace([0, -1, 0], [0, 0], [1, 1], [0, -size/2 + chamfer]);
+            addFace([0, 0, 1], [0, 0], [1, 1], [0, 0, size/2 - chamfer]);
+            addFace([0, 0, -1], [0, 0], [1, 1], [0, 0, -size/2 + chamfer]);
+
+            // Cantos chanfrados
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dz = -1; dz <= 1; dz++) {
+                        if (dx === 0 && dy === 0 && dz === 0) continue;
+                        
+                        const cornerDir = [dx, dy, dz];
+                        const edge1 = normalize(cross(cornerDir, [0, 0, 1]));
+                        const edge2 = normalize(cross(cornerDir, edge1));
+                        
+                        const dist = (Math.abs(dx) === 1) ? (size/2 - chamfer) : (chamfer);
+                        const offset = dist * cornerDir[0] + dist * cornerDir[1] * 0.707 + dist * cornerDir[2] * 0.707;
+                        
+                        vertices.push(offset);
+                        vertices.push(...cornerDir);
+                        vertices.push(0, 0);
+                        vertices.push(1, 1);
+                    }
+                }
+            }
+
+            return vertices;
+        }
+
+        determineFace(x, y, z) {
+            if (Math.abs(x) > Math.abs(y) && Math.abs(x) > Math.abs(z)) {
+                return x > 0 ? 'R' : 'L';
+            } else if (Math.abs(y) > Math.abs(x) && Math.abs(y) > Math.abs(z)) {
+                return y > 0 ? 'U' : 'D';
+            } else {
+                return z > 0 ? 'F' : 'B';
+            }
+        }
+
+        updatePiecesGeometry() {
+            const cubeSize = 2;
+            const half = cubeSize / 2;
+            const chamfer = 0.05;
+            const stickerRadius = 0.35;
+            
+            const positions = [];
+            const normals = [];
+            const texCoords = [];
+            const depths = [];
+
+            for (let pieceIdx = 0; pieceIdx < this.pieces.length; pieceIdx++) {
+                const piece = this.pieces[pieceIdx];
+                const vertices = this.createChamferedCube(piece.x, piece.y, piece.z, chamfer, stickerRadius);
+                
+                for (let i = 0; i < vertices.length; i += 4) {
+                    const x = vertices[i];
+                    const y = vertices[i + 1];
+                    const z = vertices[i + 2];
+                    
+                    positions.push(x, y, z);
+                    
+                    const normal = normalize([piece.x, piece.y, piece.z]);
+                    normals.push(normal[0], normal[1], normal[2]);
+                    
+                    const face = this.determineFace(piece.x, piece.y, piece.z);
+                    texCoords.push(0, 0);
+                    texCoords.push(1, 1);
+                    
+                    depths.push(z);
+                }
+            }
+
+            const posBuffer = this.geometry.posBuffer;
+            const normBuffer = this.geometry.normBuffer;
+            const tcBuffer = this.geometry.tcBuffer;
+            const depthBuffer = this.geometry.depthBuffer;
+
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, posBuffer);
+            this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, new Float32Array(positions));
+
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, normBuffer);
+            this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, new Float32Array(normals));
+
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, tcBuffer);
+            this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, new Float32Array(texCoords));
+
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, depthBuffer);
+            this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, new Float32Array(depths));
+        }
+
+        setupEventListeners() {
+            const container = this.canvas;
+
+            container.addEventListener('mousedown', (e) => {
+                this.mouse.down = true;
+                this.mouse.startX = e.clientX;
+                this.mouse.startY = e.clientY;
+                this.mouse.lastX = e.clientX;
+                this.mouse.lastY = e.clientY;
+                this.isDragging = true;
+                this.dragAxis = this.detectDragAxis(e.clientX, e.clientY);
+                this.dragStartAngle = { x: this.rotation.x, y: this.rotation.y };
+            });
+
+            container.addEventListener('mousemove', (e) => {
+                if (this.isDragging && this.dragAxis) {
+                    const deltaX = e.clientX - this.mouse.lastX;
+                    const deltaY = e.clientY - this.mouse.lastY;
+                    
+                    if (this.dragAxis === 'x') {
+                        this.targetRotation.y += deltaX * 0.01;
+                    } else if (this.dragAxis === 'y') {
+                        this.targetRotation.x -= deltaY * 0.01;
+                    } else if (this.dragAxis === 'both') {
+                        this.targetRotation.y += deltaX * 0.01;
+                        this.targetRotation.x -= deltaY * 0.01;
+                    }
+                }
+                this.mouse.lastX = e.clientX;
+                this.mouse.lastY = e.clientY;
+            });
+
+            container.addEventListener('mouseup', () => {
+                this.mouse.down = false;
+                this.isDragging = false;
+            });
+
+            container.addEventListener('mouseleave', () => {
+                this.isDragging = false;
+            });
+
+            container.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                this.targetZoom += e.deltaY * -0.001;
+                this.targetZoom = Math.max(0.5, Math.min(3, this.targetZoom));
+            }, { passive: false });
+
+            container.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    this.touch.active = true;
+                    this.touch.startX = e.touches[0].clientX;
+                    this.touch.startY = e.touches[0].clientY;
+                    this.touch.lastX = e.touches[0].clientX;
+                    this.touch.lastY = e.touches[0].clientY;
+                    this.isDragging = true;
+                    this.dragAxis = this.detectDragAxis(e.touches[0].clientX, e.touches[0].clientY);
+                    this.dragStartAngle = { x: this.rotation.x, y: this.rotation.y };
+                } else if (e.touches.length === 2) {
+                    this.handlePinchStart(e.touches);
+                }
+            }, { passive: false });
+
+            container.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (this.touch.active && e.touches.length === 1 && this.isDragging) {
+                    const deltaX = e.touches[0].clientX - this.touch.lastX;
+                    const deltaY = e.touches[0].clientY - this.touch.lastY;
+                    
+                    if (this.dragAxis === 'x') {
+                        this.targetRotation.y += deltaX * 0.01;
+                    } else if (this.dragAxis === 'y') {
+                        this.targetRotation.x -= deltaY * 0.01;
+                    } else if (this.dragAxis === 'both') {
+                        this.targetRotation.y += deltaX * 0.01;
+                        this.targetRotation.x -= deltaY * 0.01;
+                    }
+                } else if (e.touches.length === 2) {
+                    this.handlePinchMove(e.touches);
+                }
+            }, { passive: false });
+
+            container.addEventListener('touchend', () => {
+                this.touch.active = false;
+                this.isDragging = false;
+            });
+
+            // Raycasting para giros de camadas
+            container.addEventListener('click', async (e) => {
+                if (!this.isDragging) return;
+                
+                const rect = this.canvas.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                const clickY = e.clientY - rect.top;
+                
+                const rayOrigin = this.screenToVector(clickX, clickY, this.targetZoom);
+                const rayDirection = vec3(0, 0, -1);
+                
+                const hit = await this.raycast(rayOrigin, rayDirection);
+                
+                if (hit) {
+                    const layer = this.getLayerFromHit(hit.position);
+                    const direction = this.getClickDirection(layer.axis, clickX, clickY);
+                    
+                    window.cubo.aplicar(layer.face + direction);
+                }
+            });
+
+            window.addEventListener('keydown', (e) => {
+                const key = e.key.toUpperCase();
+                if (['U', 'D', 'L', 'R', 'F', 'B'].includes(key)) {
+                    const modifier = e.shiftKey ? "'" : '';
+                    window.cubo.aplicar(key + modifier);
+                }
+            });
+
+            window.addEventListener('resize', () => this.resize());
+        }
+
+        detectDragAxis(startX, startY) {
+            const movementX = Math.abs(startX - window.innerWidth / 2);
+            const movementY = Math.abs(startY - window.innerHeight / 2);
+            
+            if (movementX > 30 && movementY > 30) {
+                return 'both';
+            }
+            return movementX > movementY ? 'x' : 'y';
+        }
+
+        handlePinchStart(touches) {
+            const dx = touches[0].clientX - touches[1].clientX;
+            const dy = touches[0].clientY - touches[1].clientY;
+            this.pinchDistance = Math.sqrt(dx * dx + dy * dy);
+        }
+
+        handlePinchMove(touches) {
+            const dx = touches[0].clientX - touches[1].clientX;
+            const dy = touches[0].clientY - touches[1].clientY;
+            const currentDistance = Math.sqrt(dx * dx + dy * dy);
+            
+            const delta = (currentDistance - this.pinchDistance) * 0.01;
+            this.targetZoom = Math.max(0.5, Math.min(3, this.targetZoom + delta));
+            
+            this.pinchDistance = currentDistance;
+        }
+
+        screenToVector(screenX, screenY, zoom) {
+            const aspect = this.canvas.clientWidth / this.canvas.clientHeight;
+            const fov = 60 * Math.PI / 180;
+            const tanHalfFov = Math.tan(fov / 2);
+            
+            const x = (screenX - this.canvas.clientWidth / 2) / (this.canvas.clientWidth / 2 * aspect) / tanHalfFov;
+            const y = -(screenY - this.canvas.clientHeight / 2) / (this.canvas.clientHeight / 2) / tanHalfFov;
+            const z = -zoom;
+            
+            return vec3(x, y, z);
+        }
+
+        async raycast(origin, direction) {
+            // Simples raycasting para encontrar qual adesivo foi clicado
+            const cubeSize = 2;
+            const pieces = this.pieces;
+            
+            for (const piece of pieces) {
+                const worldPos = vec3Add(vec3Scale(piece, cubeSize), origin);
+                const worldDir = vec3Normalize(vec3Sub(worldPos, origin));
+                
+                const t = -dot(worldDir, vec3Sub(worldPos, origin));
+                const intersection = vec3Add(origin, vec3Scale(worldDir, t));
+                
+                if (intersection[0] >= -cubeSize && intersection[0] <= cubeSize &&
+                    intersection[1] >= -cubeSize && intersection[1] <= cubeSize &&
+                    intersection[2] >= -cubeSize && intersection[2] <= cubeSize) {
+                    
+                    const face = this.determineFace(piece.x, piece.y, piece.z);
+                    return { piece, face };
+                }
+            }
+            
+            return null;
+        }
+
+        getLayerFromHit(position) {
+            const cubeSize = 2;
+            const half = cubeSize / 2;
+            
+            if (Math.abs(position[0]) > Math.abs(position[1]) && Math.abs(position[0]) > Math.abs(position[2])) {
+                if (position[0] > 0) return { face: 'R', axis: [1, 0, 0], index: 1 };
+                return { face: 'L', axis: [-1, 0, 0], index: 1 };
+            } else if (Math.abs(position[1]) > Math.abs(position[0]) && Math.abs(position[1]) > Math.abs(position[2])) {
+                if (position[1] > 0) return { face: 'U', axis: [0, 1, 0], index: 0 };
+                return { face: 'D', axis: [0, -1, 0], index: 0 };
+            } else {
+                if (position[2] > 0) return { face: 'F', axis: [0, 0, 1], index: 2 };
+                return { face: 'B', axis: [0, 0, -1], index: 2 };
+            }
+        }
+
+        getClickDirection(axis, clickX, clickY) {
+            const cubeSize = 2;
+            const half = cubeSize / 2;
+            
+            if (axis[0] !== 0) { // R/L
+                if (clickX > half) return "2";
+                if (clickX < -half) return "";
+                return "'";
+            } else if (axis[1] !== 0) { // U/D
+                if (clickY > half) return "2";
+                if (clickY < -half) return "";
+                return "'";
+            } else { // F/B
+                if (clickY > half) return "2";
+                if (clickY < -half) return "";
+                return "'";
+            }
+        }
+
+        resize() {
+            this.canvas.width = this.canvas.clientWidth;
+            this.canvas.height = this.canvas.clientHeight;
+            this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+        }
+
+        startAnimation() {
+            const animate = () => {
+                if (!this.compiled) return;
+                
+                this.render();
+                
+                // Suavização de rotação
+                this.rotation.x += (this.targetRotation.x - this.rotation.x) * 0.1;
+                this.rotation.y += (this.targetRotation.y - this.rotation.y) * 0.1;
+                this.zoom += (this.targetZoom - this.zoom) * 0.1;
+                
+                requestAnimationFrame(animate);
+            };
+            
+            animate();
+        }
+
+        render() {
+            if (!this.compiled) return;
+
+            this.gl.clearColor(0.1, 0.1, 0.15, 1.0);
+            this.gl.clear(this.gl.COLOR_BUFFER_BIT | this.gl.DEPTH_BUFFER_BIT);
+            this.gl.enable(this.gl.DEPTH_TEST);
+            this.gl.enable(this.gl.CULL_FACE);
+            this.gl.enable(this.gl.BLEND);
+            this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+
+            this.gl.useProgram(this.program);
+
+            // Configurar atributos
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.geometry.indexBuffer);
+            this.gl.vertexAttribPointer(0, 3, this.gl.FLOAT, false, 0, 0);
+            this.gl.enableVertexAttribArray(0);
+            
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.geometry.normBuffer);
+            this.gl.vertexAttribPointer(1, 3, this.gl.FLOAT, false, 0, 0);
+            this.gl.enableVertexAttribArray(1);
+            
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.geometry.tcBuffer);
+            this.gl.vertexAttribPointer(2, 2, this.gl.FLOAT, false, 0, 0);
+            this.gl.enableVertexAttribArray(2);
+            
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.geometry.depthBuffer);
+            this.gl.vertexAttribPointer(3, 1, this.gl.FLOAT, false, 0, 0);
+            this.gl.enableVertexAttribArray(3);
+
+            // Matrizes
+            const projection = mat4Perspective(60 * Math.PI / 180, this.canvas.clientWidth / this.canvas.clientHeight, 0.1, 100);
+            const view = mat4LookAt(this.camera.position, this.camera.target, this.camera.up);
+            const lightView = mat4LookAt(vec3(0, 2, 5), vec3(0, 0, 0), vec3(0, 1, 0));
+            
+            const model = mat4Identity();
+            model = mat4Multiply(model, mat4Rotate(model, this.rotation.x, [0, 1, 0]));
+            model = mat4Multiply(model, mat4Rotate(model, this.rotation.y, [1, 0, 0]));
+            model = mat4Multiply(model, mat4Scale(model, this.zoom, this.zoom, this.zoom));
+
+            this.gl.uniformMatrix4fv(this.uniformLocations.projection, false, new Float32Array(projection));
+            this.gl.uniformMatrix4fv(this.uniformLocations.view, false, new Float32Array(view));
+            this.gl.uniformMatrix4fv(this.uniformLocations.lightView, false, new Float32Array(lightView));
+            this.gl.uniformMatrix4fv(this.uniformLocations.model, false, new Float32Array(model));
+
+            this.gl.uniform3f(this.uniformLocations.lightDir, 0.5, 0.8, 0.3);
+            this.gl.uniform3f(this.uniformLocations.viewDir, -this.camera.position[0], -this.camera.position[1], -this.camera.position[2]);
+            this.gl.uniform3f(this.uniformLocations.ambientLight, 0.3, 0.3, 0.3);
+            this.gl.uniform3f(this.uniformLocations.diffuseLight, 1.0, 1.0, 1.0);
+            this.gl.uniform3f(this.uniformLocations.specularLight, 0.5, 0.5, 0.5);
+            this.gl.uniform1f(this.uniformLocations.shininess, 32.0);
+            this.gl.uniform1i(this.uniformLocations.isSticker, 1);
+            this.gl.uniform1i(this.uniformLocations.isInternal, 0);
+            this.gl.uniform3f(this.uniformLocations.floorColor, 0.2, 0.2, 0.25);
+
+            // Desenhar cada peça
+            for (let pieceIdx = 0; pieceIdx < this.pieces.length; pieceIdx++) {
+                const piece = this.pieces[pieceIdx];
+                const pieceModel = mat4Identity();
+                pieceModel = mat4Multiply(pieceModel, mat4Translate(pieceModel, piece.x * 2, piece.y * 2, piece.z * 2));
+                
+                this.gl.uniformMatrix4fv(this.uniformLocations.model, false, new Float32Array(pieceModel));
+                this.drawMesh(pieceIdx);
+            }
+
+            // Chão
+            this.drawFloor();
+        }
+
+        drawMesh(pieceIdx) {
+            const cubeSize = 2;
+            const half = cubeSize / 2;
+            const chamfer = 0.05;
+            
+            const piece = this.pieces[pieceIdx];
+            const face = this.determineFace(piece.x, piece.y, piece.z);
+            const texture = this.programs.textures[face];
+            
+            this.gl.activeTexture(this.gl.TEXTURE0);
+            this.gl.bindTexture(this.gl.TEXTURE_2D, texture);
+            this.gl.uniform1i(this.uniformLocations.texture, 0);
+
+            const indices = this.geometry.indices;
+            const pieceStart = pieceIdx * 36;
+            const pieceIndices = indices.slice(pieceStart, pieceStart + 36);
+            
+            this.gl.drawElements(this.gl.TRIANGLES, pieceIndices.length, this.gl.UNSIGNED_SHORT, 0);
+        }
+
+        drawFloor() {
+            const floorSize = 10;
+            const vertices = new Float32Array([
+                -floorSize, -floorSize, 0,
+                floorSize, -floorSize, 0,
+                -floorSize, floorSize, 0,
+                -floorSize, floorSize, 0,
+                floorSize, -floorSize, 0,
+                floorSize, floorSize, 0
+            ]);
+            const indices = new Uint16Array([0, 1, 2, 0, 2, 3]);
+            const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]);
+            
+            const posBuffer = this.gl.createBuffer();
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, posBuffer);
+            this.gl.bufferData(this.gl.ARRAY_BUFFER, vertices, this.gl.STATIC_DRAW);
+            
+            const idxBuffer = this.gl.createBuffer();
+            this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, idxBuffer);
+            this.gl.bufferData(this.gl.ELEMENT_ARRAY_BUFFER, indices, this.gl.STATIC_DRAW);
+            
+            const normBuffer = this.gl.createBuffer();
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, normBuffer);
+            this.gl.bufferData(this.gl.ARRAY_BUFFER, normals, this.gl.STATIC_DRAW);
+            
+            this.gl.enableVertexAttribArray(0);
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, posBuffer);
+            this.gl.vertexAttribPointer(0, 3, this.gl.FLOAT, false, 0, 0);
+            
+            this.gl.enableVertexAttribArray(1);
+            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, normBuffer);
+            this.gl.vertexAttribPointer(1, 3, this.gl.FLOAT, false, 0, 0);
+            
+            this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, idxBuffer);
+            this.gl.drawElements(this.gl.TRIANGLES, indices.length, this.gl.UNSIGNED_SHORT, 0);
+        }
+    }
+
+    // ============================================
+    // FUNÇÕES AUXILIARES
+    // ============================================
+
+    function verticesForPiece(pieceIdx) {
+        const piece = this.pieces[pieceIdx];
+        const vertices = [];
+        const cubeSize = 2;
+        const half = cubeSize / 2;
+        const chamfer = 0.05;
+        
+        const addVertex = (x, y, z) => {
+            vertices.push(x, y, z);
+        };
+
+        // Faces principais
+        const faceSize = cubeSize - 2 * chamfer;
+        const offset = faceSize / 2;
+        
+        // Face R (+x)
+        for (let i = 0; i < 4; i++) {
+            const ty = (i % 2 === 0) ? -offset : offset;
+            const tz = Math.floor(i / 2) % 2 === 0 ? -offset : offset;
+            addVertex(half, ty, tz);
+        }
+        
+        // Face L (-x)
+        for (let i = 0; i < 4; i++) {
+            const ty = (i % 2 === 0) ? -offset : offset;
+            const tz = Math.floor(i / 2) % 2 === 0 ? -offset : offset;
+            addVertex(-half, ty, tz);
+        }
+        
+        // Face U (+y)
+        for (let i = 0; i < 4; i++) {
+            const tx = (i % 2 === 0) ? -offset : offset;
+            const tz = Math.floor(i / 2) % 2 === 0 ? -offset : offset;
+            addVertex(tx, half, tz);
+        }
+        
+        // Face D (-y)
+        for (let i = 0; i < 4; i++) {
+            const tx = (i % 2 === 0) ? -offset : offset;
+            const tz = Math.floor(i / 2) % 2 === 0 ? -offset : offset;
+            addVertex(tx, -half, tz);
+        }
+        
+        // Face F (+z)
+        for (let i = 0; i < 4; i++) {
+            const tx = (i % 2 === 0) ? -offset : offset;
+            const ty = Math.floor(i / 2) % 2 === 0 ? -offset : offset;
+            addVertex(tx, ty, half);
+        }
+        
+        // Face B (-z)
+        for (let i = 0; i < 4; i++) {
+            const tx = (i % 2 === 0) ? -offset : offset;
+            const ty = Math.floor(i / 2) % 2 === 0 ? -offset : offset;
+            addVertex(tx, ty, -half);
+        }
+
+        return vertices;
+    }
+
+    function vec3Add(a, b) {
+        return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+    }
+
+    function vec3Sub(a, b) {
+        return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    }
+
+    function vec3Scale(v, s) {
+        return [v[0] * s, v[1] * s, v[2] * s];
+    }
+
+    function vec3Normalize(v) {
+        const len = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        return len === 0 ? [0, 0, 0] : [v[0] / len, v[1] / len, v[2] / len];
+    }
+
+    function vec3Dot(a, b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    function mat4Translate(m, x, y, z) {
+        return [
+            m[0], m[1], m[2], m[3],
+            m[4], m[5], m[6], m[7],
+            m[8], m[9], m[10], m[11],
+            x, y, z, 1
+        ];
+    }
+
+    function mat4Scale(m, x, y, z) {
+        return [
+            m[0] * x, m[1] * y, m[2] * z, m[3],
+            m[4] * x, m[5] * y, m[6] * z, m[7],
+            m[8] * x, m[9] * y, m[10] * z, m[11],
+            m[12] * x, m[13] * y, m[14] * z, m[15]
+        ];
+    }
+
+    function adjustColor(color, amount) {
+        const hex = color.replace('#', '');
+        const r = Math.min(255, Math.max(0, parseInt(hex.substring(0, 2), 16) + amount));
+        const g = Math.min(255, Math.max(0, parseInt(hex.substring(2, 4), 16) + amount));
+        const b = Math.min(255, Math.max(0, parseInt(hex.substring(4, 6), 16) + amount));
+        return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    // ============================================
+    // API DO CUBO
+    // ============================================
+
+    window.cubo = {
+        state: new CubeState(),
+        
+        reiniciar: function() {
+            this.state.reset();
+            window.cubo.updateUI();
+        },
+        
+        aplicar: function(move) {
+            this.state.applyMove(move);
+            window.cubo.updateUI();
+        },
+        
+        embaralhar: function() {
+            this.state.scramble();
+            window.cubo.timer.start();
+            window.cubo.updateUI();
+        },
+        
+        desfazer: function() {
+            if (this.state.undo()) {
+                window.cubo.updateUI();
+            }
+        },
+        
+        refazer: function() {
+            // Implementação futura
+        },
+        
+        resolver: function() {
+            if (this.state.solved()) {
+                alert("O cubo já está resolvido!");
+                return;
+            }
+            
+            this.state.solve();
+            window.cubo.timer.stop();
+            window.cubo.showSolveComplete();
+            window.cubo.updateUI();
+        },
+        
+        centralizarCamera: function() {
+            window.renderer.targetRotation = { x: 0.5, y: 0.3 };
+            window.renderer.targetZoom = 1.5;
+        },
+        
+        resoluvido: function() {
+            return this.state.solved();
+        },
+        
+        estado: function() {
+            return this.state.state();
+        },
+        
+        updateUI: function() {
+            document.getElementById('move-count').textContent = this.state.moves.length;
+            document.getElementById('timer').textContent = window.cubo.timer.format();
+            document.getElementById('best-time').textContent = localStorage.getItem('rubiks-best-time') || '--:--';
+        },
+        
+        showSolveComplete: function() {
+            document.getElementById('final-moves').textContent = this.state.moves.length;
+            document.getElementById('final-time').textContent = window.cubo.timer.format();
+            const bestTime = localStorage.getItem('rubiks-best-time');
+            document.getElementById('best-time-display').textContent = bestTime || '--:--';
+            
+            document.getElementById('solve-complete-modal').classList.remove('hidden');
+        }
+    };
+
+    // ============================================
+    // CRONÔMETRO
+    // ============================================
+
+    window.cubo.timer = {
+        startTime: 0,
+        elapsed: 0,
+        intervalId: null,
+        
+        start: function() {
+            this.startTime = Date.now();
+            this.intervalId = setInterval(() => {
+                this.elapsed = Math.floor((Date.now() - this.startTime) / 1000);
+                this.updateDisplay();
+            }, 100);
+        },
+        
+        stop: function() {
+            clearInterval(this.intervalId);
+            this.intervalId = null;
+        },
+        
+        format: function() {
+            const minutes = Math.floor(this.elapsed / 60);
+            const seconds = this.elapsed % 60;
+            return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        },
+        
+        updateDisplay: function() {
+            document.getElementById('timer').textContent = this.format();
+        }
+    };
+
+    // ============================================
+    // INICIALIZAÇÃO
+    // ============================================
+
+    window.onload = function() {
+        try {
+            const canvas = document.createElement('canvas');
+            const container = document.getElementById('canvas-container');
+            container.appendChild(canvas);
+            
+            window.renderer = new WebGLRenderer(canvas);
+            window.cubo.updateUI();
+            
+            // Carregar melhor tempo
+            const bestTime = localStorage.getItem('rubiks-best-time');
+            if (bestTime) {
+                document.getElementById('best-time').textContent = bestTime;
+            }
+        } catch (e) {
+            console.error('Initialization error:', e);
+            document.getElementById('webgl-error-modal').classList.remove('hidden');
+        }
+    };
+    </script>
+</body>
+</html>

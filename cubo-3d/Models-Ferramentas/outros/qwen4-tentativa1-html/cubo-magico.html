@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Cubo Mágico 3×3×3 — WebGL puro</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#0b0e14;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#e8ecf3;-webkit-user-select:none;user-select:none}
+  #cena{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+  #cena.arrastando{cursor:grabbing}
+  #hud{position:fixed;top:0;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 12px;pointer-events:none;z-index:5}
+  #hud>*{pointer-events:auto}
+  h1{font-size:15px;font-weight:600;letter-spacing:.4px;color:#aeb8c9;text-shadow:0 1px 2px #000}
+  .painel{display:flex;gap:18px;align-items:center;background:rgba(16,20,30,.72);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 16px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .bloco{display:flex;flex-direction:column;align-items:center;min-width:74px}
+  .rotulo{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#7e8aa0}
+  .valor{font-size:19px;font-variant-numeric:tabular-nums;font-weight:600;color:#f2f5fa}
+  #controles{position:fixed;bottom:0;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;z-index:5}
+  .linha{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  button{appearance:none;border:1px solid rgba(255,255,255,.14);background:rgba(22,27,40,.85);color:#e8ecf3;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s,transform .05s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  button:hover{background:rgba(46,56,80,.9)}
+  button:active{transform:scale(.96)}
+  button:disabled{opacity:.35;cursor:default;transform:none}
+  button.face{min-width:44px;font-size:15px}
+  button.princ{background:rgba(37,99,235,.85);border-color:rgba(96,165,250,.5)}
+  button.princ:hover{background:rgba(59,130,246,.9)}
+  #dica{font-size:11px;color:#67718a;text-align:center;padding:0 12px 4px;max-width:640px}
+  #aviso{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0b0e14;z-index:50;padding:24px;text-align:center}
+  #aviso .caixa{max-width:420px;font-size:15px;line-height:1.5;color:#c6cede}
+  #aviso b{color:#f2f5fa}
+  @media (max-width:560px){
+    h1{font-size:13px}
+    .painel{gap:10px;padding:6px 10px}
+    .bloco{min-width:60px}
+    .valor{font-size:16px}
+    button{padding:8px 10px;font-size:13px}
+    #dica{display:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="cena"></canvas>
+
+<div id="hud">
+  <h1>CUBO MÁGICO 3×3×3</h1>
+  <div class="painel">
+    <div class="bloco"><span class="rotulo">Tempo</span><span class="valor" id="vTempo">0:00.0</span></div>
+    <div class="bloco"><span class="rotulo">Melhor</span><span class="valor" id="vMelhor">—</span></div>
+    <div class="bloco"><span class="rotulo">Movimentos</span><span class="valor" id="vMov">0</span></div>
+  </div>
+</div>
+
+<div id="controles">
+  <div class="linha">
+    <button class="face" data-mov="U">U</button>
+    <button class="face" data-mov="D">D</button>
+    <button class="face" data-mov="L">L</button>
+    <button class="face" data-mov="R">R</button>
+    <button class="face" data-mov="F">F</button>
+    <button class="face" data-mov="B">B</button>
+  </div>
+  <div class="linha">
+    <button id="bEmb">Embaralhar</button>
+    <button id="bDes">Desfazer</button>
+    <button id="bRed">Refazer</button>
+    <button id="bRes">Resolver</button>
+    <button id="bRei">Reiniciar</button>
+    <button id="bCam">Centralizar câmera</button>
+  </div>
+  <div id="dica">Arraste fora do cubo para girar a câmera · Arraste um adesivo para girar a camada · Roda/pinça: zoom · Teclas U D L R F B (Shift = inverso)</div>
+</div>
+
+<div id="aviso"><div class="caixa" id="avisoTxt"></div></div>
+
+<script>
+"use strict";
+/* ============================================================
+   CUBO MÁGICO 3×3×3 — WebGL puro (sem bibliotecas externas)
+   ============================================================ */
+
+/* ---------- utilidades ---------- */
+const $ = id => document.getElementById(id);
+function aviso(txt){ $("avisoTxt").innerHTML = txt; $("aviso").style.display = "flex"; }
+
+/* ---------- matrizes 4x4 (coluna principal) ---------- */
+function mIdent(){ return [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]; }
+function mMul(a,b){
+  const o = new Array(16);
+  for(let c=0;c<4;c++) for(let r=0;r<4;r++){
+    o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+  }
+  return o;
+}
+function mPerspectivo(fov, asp, near, far){
+  const f = 1/Math.tan(fov/2), o = new Array(16).fill(0);
+  o[0]=f/asp; o[5]=f; o[10]=(far+near)/(near-far); o[11]=-1; o[14]=2*far*near/(near-far);
+  return o;
+}
+function mOlhar(olho, alvo, cima){
+  let zx=olho[0]-alvo[0], zy=olho[1]-alvo[1], zz=olho[2]-alvo[2];
+  let l=Math.hypot(zx,zy,zz); zx/=l; zy/=l; zz/=l;
+  let xx=cima[1]*zz-cima[2]*zy, xy=cima[2]*zx-cima[0]*zz, xz=cima[0]*zy-cima[1]*zx;
+  l=Math.hypot(xx,xy,xz); xx/=l; xy/=l; xz/=l;
+  const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+  return [xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0,
+          -(xx*olho[0]+xy*olho[1]+xz*olho[2]),
+          -(yx*olho[0]+yy*olho[1]+yz*olho[2]),
+          -(zx*olho[0]+zy*olho[1]+zz*olho[2]), 1];
+}
+function mTrans(x,y,z){ const o=mIdent(); o[12]=x; o[13]=y; o[14]=z; return o; }
+/* rotação de +90° em torno de eixo (0=+X, 1=+Y, 2=+Z), sentido positivo (regra da mão direita) */
+function mRot90(e){
+  const o=mIdent();
+  if(e===0){ o[5]=0; o[6]=-1; o[9]=1; }
+  else if(e===1){ o[0]=0; o[2]=1; o[8]=-1; o[10]=0; }
+  else { o[0]=0; o[1]=-1; o[4]=1; o[5]=0; }
+  return o;
+}
+function rotaEixoAng(e, ang){ /* rotação qualquer em torno de eixo coordenado */
+  const c=Math.cos(ang), s=Math.sin(ang), o=mIdent();
+  if(e===0){ o[5]=c; o[6]=-s; o[9]=s; o[10]=c; }
+  else if(e===1){ o[0]=c; o[2]=s; o[8]=-s; o[10]=c; }
+  else { o[0]=c; o[1]=-s; o[4]=s; o[5]=c; }
+  return o;
+}
+
+/* ---------- estado lógico (fonte da verdade) ---------- */
+/* cada peça: pos = posição inteira [-1..1], rot = matriz de rotação 3x3 inteira */
+const PEAS = [];
+for(let x=-1;x<=1;x++) for(let y=-1;y<=1;y++) for(let z=-1;z<=1;z++){
+  if(x===0&&y===0&&z===0) continue;
+  PEAS.push({pos:[x,y,z], rot:mIdent().slice(0,9)});
+}
+/* PEAS é percorrida sempre na mesma ordem; o índice é estável */
+
+function rotPeca(p, eixo, sinal){ /* sinal +1 = +90°, -1 = -90° (graus) */
+  const R = sinal>0 ? mRot90(eixo) : mMul(mRot90(eixo), mMul(mRot90(eixo), mRot90(eixo)));
+  /* nova rotação: R * rot  (aplica rot primeiro, depois R) */
+  const novo = new Array(9);
+  for(let c=0;c<3;c++) for(let r=0;r<3;r++){
+    novo[c*3+r] = R[r]*p.rot[c*3] + R[3+r]*p.rot[c*3+1] + R[6+r]*p.rot[c*3+2];
+  }
+  p.rot = novo.map(v=>Math.round(v));
+  /* nova posição: R * pos */
+  p.pos = [
+    Math.round(R[0]*p.pos[0] + R[1]*p.pos[1] + R[2]*p.pos[2]),
+    Math.round(R[3]*p.pos[0] + R[4]*p.pos[1] + R[5]*p.pos[2]),
+    Math.round(R[6]*p.pos[0] + R[7]*p.pos[1] + R[8]*p.pos[2])
+  ];
+}
+function camadaDe(eixo, coord){
+  return PEAS.filter(p => p.pos[eixo] === coord);
+}
+
+/* ---------- movimentos ---------- */
+/* eixos: 0=X(R), 1=Y(U), 2=Z(F). Sentido horário olhando a face de fora:
+   R=+X olhando de +X => horário = -90° em torno de +X  => sinal -1 no eixo 0
+   L=-X olhando de -X => horário = +90° em torno de +X  => sinal +1 no eixo 0
+   U=+Y olhando de +Y => horário = -90° em torno de +Y  => sinal -1 no eixo 1
+   D=-Y olhando de -Y => horário = +90° em torno de +Y  => sinal +1 no eixo 1
+   F=+Z olhando de +Z => horário = -90° em torno de +Z  => sinal -1 no eixo 2
+   B=-Z olhando de -Z => horário = +90° em torno de +Z  => sinal +1 no eixo 2 */
+const MOV = {
+  R:{e:0,c: 1,s:-1}, Rp:{e:0,c: 1,s: 1},
+  L:{e:0,c:-1,s: 1}, Lp:{e:0,c:-1,s:-1},
+  U:{e:1,c: 1,s:-1}, Up:{e:1,c: 1,s: 1},
+  D:{e:1,c:-1,s: 1}, Dp:{e:1,c:-1,s:-1},
+  F:{e:2,c: 1,s:-1}, Fp:{e:2,c: 1,s: 1},
+  B:{e:2,c:-1,s: 1}, Bp:{e:2,c:-1,s:-1}
+};
+function inverteMov(t){
+  if(t.endsWith("2")) return t;
+  return t.endsWith("'") ? t[0] : t + "'";
+}
+function aplicaLogico(tok){
+  const base = tok[0], m = MOV[tok];
+  if(!m) return;
+  let repet = 1, sinal = m.s;
+  if(tok.endsWith("2")) repet = 2;
+  const layer = camadaDe(m.e, m.c);
+  for(let i=0;i<repet;i++) for(const p of layer) rotPeca(p, m.e, sinal);
+}
+
+/* ---------- estado() : 54 letras, ordem U R F D L B, padrão Kociemba ----------
+   Cada face lida da esquerda para a direita, de cima para baixo, olhando a face.
+   Convenção verificada: após um único R, o resultado é
+   UUFUUFUUFRRRRRRRRRFFDFFDFFDDDBDDBDDBLLLLLLLLLUBBUBBUBB */
+function corAdesivo(p, normalLocal){
+  /* normalLocal: normal do adesivo no espaço da peça (0=X,1=Y,2=Z) */
+  const r = p.rot;
+  const nx = r[normalLocal]*1; // coluna da matriz
+  /* normal global = rot * normalLocal */
+  const g = [
+    r[normalLocal*1+0], /* placeholder */
+  ];
+  return null;
+}
+function estado(){
+  /* para cada peça e cada uma das 6 direções mundiais, verifica se há adesivo
+     apontando para essa direção (adesivos existem apenas nas direções世界 inicial
+     em que a peça nascu com face externa). Em vez disso: um adesivo existe na
+     face mundial d se a normal local correspondente, após rot, aponta para d. */
+  const DIRS = [
+    {d:[ 1,0,0], face:"R"}, {d:[-1,0,0], face:"L"},
+    {d:[0, 1,0], face:"U"}, {d:[0,-1,0], face:"D"},
+    {d:[0,0, 1], face:"F"}, {d:[0,0,-1], face:"B"}
+  ];
+  /* mapa: peça inicial (pos resolvida) -> quais direções mundiais tinham adesivo */
+  const grade = {}; /* chave "x,y,z" -> {face: normalLocalIdx} */
+  for(const p of PEAS_INICIAIS){
+    const k = p.pos.join(",");
+    grade[k] = {};
+    for(const {d,face} of DIRS){
+      if(p.pos[0]===d[0] && p.pos[1]===d[1] && p.pos[2]===d[2]) grade[k][face]=d;
+    }
+  }
+  const faces = {U:[],R:[],F:[],D:[],L:[],B:[]};
+  for(const p of PEAS){
+    const k = p.pos.join(",");
+    const adesivos = grade[k] || {};
+    for(const face in adesivos){
+      /* normal local desse adesivo: a direção mundial em que ele nascu,
+         expressa no espaço local da peça = rot^T * dirMundial */
+      const dm = adesivos[face];
+      const r = p.rot;
+      const nl = [
+        r[0]*dm[0] + r[3]*dm[1] + r[6]*dm[2],
+        r[1]*dm[0] + r[4]*dm[1] + r[7]*dm[2],
+        r[2]*dm[0] + r[5]*dm[1] + r[8]*dm[2]
+      ];
+      /* agora giramos a peça de volta: normal mundial = rot * normalLocal = dm.
+         Precisamos da ordem de leitura: posicionar o adesivo na grade da face. */
+      faces[face].push({p, nl, dm});
+    }
+  }
+  /* ordem de leitura de cada face (olhando a face de fora, U em cima, F na frente):
+     linha 1..3 de cima para baixo, coluna 1..3 da esquerda para a direita.
+     base: direção "cima" do observador e direção "direita" do observador */
+  const ORDEM = {
+    U:{cima:[0,0,-1], dir:[ 1,0,0], normal:[0, 1,0]}, /* olhando de cima: cima da tela = -Z (B), direita = +X */
+    D:{cima:[0,0, 1], dir:[ 1,0,0], normal:[0,-1,0]}, /* olhando de baixo: cima da tela = +Z (F), direita = +X */
+    F:{cima:[0, 1,0], dir:[-1,0,0], normal:[0,0, 1]}, /* olhando de frente: cima = +Y, direita = ... */
+    B:{cima:[0, 1,0], dir:[ 1,0,0], normal:[0,0,-1]},
+    R:{cima:[0, 1,0], dir:[0,0,-1], normal:[ 1,0,0]},
+    L:{cima:[0, 1,0], dir:[0,0, 1], normal:[-1,0,0]}
+  };
+  const saida = [];
+  for(const face of ["U","R","F","D","L","B"]){
+    const o = ORDEM[face];
+    const celulas = [];
+    for(const a of faces[face]){
+      /* coordenadas da peça no plano da face */
+      const pos = a.p.pos;
+      /* eixos livre (não-normal) */
+      const eixosLivre = [0,1,2].filter(i => Math.abs(o.normal[i])<0.5);
+      const u = eixosLivre[0], v = eixosLivre[1];
+      /* coordenada ao longo de "dir" e de "cima" */
+      const cd = pos[dirIndex(o.dir)];
+      const cc = pos[dirIndex(o.cima)];
+      celulas.push({cd, cc, letra: face});
+    }
+    celulas.sort((A,B)=> (B.cc - A.cc) || (A.cd - B.cd));
+    saida.push(...celulas.map(c=>c.letra));
+  }
+  return saida.join("");
+}
+function dirIndex(d){
+  if(d[0]!==0) return 0;
+  if(d[1]!==0) return 1;
+  return 2;
+}
+
+/* ---------- geometria ---------- */
+/* peça chanfrada: cubo [-h,h] com arestas chanfradas (planos 45°).
+   Vértices: tipo A (±h, ±(h-c), ±(h-c)) e tipo B (±(h-c/2), ±(h-c/2), ±(h-c/2)).
+   18 faces: 6 quadrados + 12 hexágonos chanfrados. Normais para fora. */
+function gerarPeca(h, c){
+  const A = h, B = h - c, M = h - c/2;
+  const pos=[], nor=[];
+  function quad(p1,p2,p3,p4,n){
+    pos.push(...p1,...p2,...p3, ...p1,...p3,...p4);
+    for(let i=0;i<6;i++) nor.push(...n);
+  }
+  function fan(verts, n){
+    const ctr=[0,0,0];
+    for(const v of verts){ ctr[0]+=v[0]; ctr[1]+=v[1]; ctr[2]+=v[2]; }
+    ctr[0]/=verts.length; ctr[1]/=verts.length; ctr[2]/=verts.length;
+    for(let i=0;i<verts.length;i++){
+      const a=verts[i], b=verts[(i+1)%verts.length];
+      pos.push(...ctr,...a,...b);
+      for(let k=0;k<3;k++) nor.push(...n);
+    }
+  }
+  /* 6 faces quadradas (plástico escuro) */
+  const s=A, t=B;
+  quad([ s,-t,-t],[ s, t,-t],[ s, t, t],[ s,-t, t],[ 1,0,0]);
+  quad([-s,-t, t],[-s, t, t],[-s, t,-t],[-s,-t,-t],[-1,0,0]);
+  quad([-t, s,-t],[ t, s,-t],[ t, s, t],[-t, s, t],[0, 1,0]);
+  quad([-t,-s, t],[ t,-s, t],[ t,-s,-t],[-t,-s,-t],[0,-1,0]);
+  quad([-t,-t, s],[ t,-t, s],[ t, t, s],[-t, t, s],[0,0, 1]);
+  quad([ t,-t,-s],[-t,-t,-s],[-t, t,-s],[ t, t,-s],[0,0,-1]);
+  /* 12 hexágonos chanfrados */
+  const hex = (verts,n)=>fan(verts,n);
+  const r2=Math.SQRT1_2;
+  /* aresta +X+Y (plano x+y=A+B... plano: x+y = 2A-c => soma S=2A-c) */
+  const S1 = A + B; /* = 2h-c */
+  hex([[A,B,M],[M,M,A],[A,B,-M],[M,M,-A]].length? [] : [], [0,0,0]); /* placeholder removido abaixo */
+  return {pos, nor};
+}
+</script>
+</body>
+</html>

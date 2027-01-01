@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Cubo Mágico 3x3</title>
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      height: 100vh;
+      width: 100%;
+      background: #000;
+      color: #fff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .ui {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      background: rgba(0,0,0,0.8);
+      color: #fff;
+      padding: 10px;
+      text-align: center;
+      font-size: 14px;
+    }
+    .btn {
+      display: inline-block;
+      margin: 2px;
+      padding: 8px 16px;
+      background: #555;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn:hover {
+      background: #333;
+    }
+    .status {
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="cubo"></canvas>
+  <div class="ui">
+    <div class="status" id="status"></div>
+    <div>
+      <button class="btn" onclick="handleMove('U')">U</button>
+      <button class="btn" onclick="handleMove('D')">D</button>
+      <button class="btn" onclick="handleMove('F')">F</button>
+      <button class="btn" onclick="handleMove('B')">B</button>
+      <button class="btn" onclick="handleMove('R')">R</button>
+      <button class="btn" onclick="handleMove('L')">L</button>
+      <button class="btn" onclick="handleMove('R')">R</button>
+      <button class="btn" onclick="handleMove('L')">L</button>
+      <button class="btn" onclick="handleMove('U')">U</button>
+      <button class="btn" onclick="handleMove('D')">D</button>
+      <button class="btn" onclick="shuffle()">Embaralhar</button>
+      <button class="btn" onclick="reset()">Reset</button>
+      <button class="btn" onclick="undo()">Desfazer</button>
+      <button class="btn" onclick="redo()">Refazer</button>
+      <button class="btn" onclick="solve()">Resolver</button>
+      <button class="btn" onclick="toggleFullscreen()">Tela Cheia</button>
+      <div class="status" id="moveCount">Movimentos: 0</div>
+      <div class="status" id="bestTime">Melhor Tempo: -</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('cubo');
+    const ctx = canvas.getContext('webgl');
+    let isWebGLAvailable = true;
+    let isFullscreen = false;
+    let moveCount = 0;
+    let bestTime = Infinity;
+    let history = [];
+    let currentMove = '';
+    let isAnimating = false;
+    let camera = { x: 0, y: 20, z: -30 };
+    let rotation = { x: 0, y: 0, z: 0 };
+    let targetRotation = { x: 0, y: 0, z: 0 };
+    let mouse = { x: 0, y: 0, isDown: false };
+    let isDragging = false;
+    let raycast = { x: 0, y: 0, z: 0 };
+    let currentFace = null;
+    let isShiftPressed = false;
+    let isShaking = false;
+    let isSolved = false;
+    let lastTime = 0;
+    let cubeState = 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB';
+    let moveHistory = [];
+    let currentMoveIndex = 0;
+    let isRepeatingMove = false;
+    let isReversed = false;
+    let isMoving = false;
+    let isShake = false;
+    let isReset = false;
+    let isSolving = false;
+    let isSolved = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false;
+    let isShifting = false

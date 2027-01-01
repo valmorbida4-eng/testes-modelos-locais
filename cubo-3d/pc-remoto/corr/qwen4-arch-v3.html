@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Cubo Mágico 3D</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#0e1119;color:#e9edf6;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  #gl{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  #gl.agarrando{cursor:grabbing}
+  .barra{position:fixed;left:0;right:0;display:flex;flex-direction:column;gap:8px;align-items:center;
+    padding:10px 8px;z-index:6}
+  #topo{top:0}
+  #rodape{bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  .linha{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:760px}
+  .stat{background:rgba(16,20,32,.78);border:1px solid rgba(255,255,255,.10);border-radius:12px;
+    padding:6px 12px;display:flex;gap:8px;align-items:baseline;font-size:12px}
+  .stat b{font-size:16px;color:#ffd479;font-variant-numeric:tabular-nums;min-width:2ch}
+  #dica{font-size:11.5px;line-height:1.4;color:rgba(233,237,246,.45);text-align:center;
+    pointer-events:none;padding:0 10px;max-width:640px}
+  button{background:linear-gradient(180deg,#2c3752,#212a40);color:#e9edf6;
+    border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:9px 12px;font-size:14px;
+    font-weight:600;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  button:active{transform:translateY(1px);background:linear-gradient(180deg,#3b4b72,#2a3552)}
+  .faces button{min-width:45px;padding:9px 7px;font-size:15px}
+  #aviso{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:rgba(18,24,38,.94);
+    border:1px solid rgba(255,212,121,.55);color:#ffd479;padding:13px 24px;border-radius:14px;
+    font-size:16px;font-weight:700;display:none;z-index:8;box-shadow:0 12px 44px rgba(0,0,0,.55);
+    text-align:center}
+  #erro{position:fixed;left:0;top:0;right:0;bottom:0;display:none;align-items:center;
+    justify-content:center;text-align:center;padding:28px;font-size:16px;line-height:1.7;
+    background:#0e1119;z-index:30}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="topo" class="barra">
+  <div class="linha">
+    <div class="stat"><span>Tempo</span><b id="tempo">0:00.0</b></div>
+    <div class="stat"><span>Melhor</span><b id="melhor">&mdash;</b></div>
+    <div class="stat"><span>Movimentos</span><b id="movs">0</b></div>
+  </div>
+  <div id="dica">Arraste um adesivo para girar a camada &middot; arraste o fundo para girar a c&acirc;mera &middot; roda do mouse ou pin&ccedil;a aproxima &middot; teclado: U D L R F B (Shift = inverso)</div>
+</div>
+
+<div id="rodape" class="barra">
+  <div class="linha">
+    <button id="btnEmb">Embaralhar</button>
+    <button id="btnDes">Desfazer</button>
+    <button id="btnRef">Refazer</button>
+    <button id="btnRei">Reiniciar</button>
+    <button id="btnRes">Resolver</button>
+    <button id="btnCam">Centralizar</button>
+  </div>
+  <div class="linha faces">
+    <button data-f="0" data-t="1">U</button><button data-f="0" data-t="3">U'</button>
+    <button data-f="1" data-t="1">R</button><button data-f="1" data-t="3">R'</button>
+    <button data-f="2" data-t="1">F</button><button data-f="2" data-t="3">F'</button>
+    <button data-f="3" data-t="1">D</button><button data-f="3" data-t="3">D'</button>
+    <button data-f="4" data-t="1">L</button><button data-f="4" data-t="3">L'</button>
+    <button data-f="5" data-t="1">B</button><button data-f="5" data-t="3">B'</button>
+  </div>
+</div>
+
+<div id="aviso"></div>
+<div id="erro"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* =========================================================
+   ELEMENTOS
+   ========================================================= */
+var cv=document.getElementById('gl');
+var elTopo=document.getElementById('topo');
+var elRod=document.getElementById('rodape');
+var elAviso=document.getElementById('aviso');
+var elErro=document.getElementById('erro');
+var elTempo=document.getElementById('tempo');
+var elMelhor=document.getElementById('melhor');
+var elMovs=document.getElementById('movs');
+
+/* =========================================================
+   WEBGL
+   ========================================================= */
+var gl=null;
+try{
+  gl=cv.getContext('webgl',{antialias:true,alpha:false,depth:true,stencil:false})
+   ||cv.getContext('experimental-webgl',{antialias:true,alpha:false,depth:true,stencil:false});
+}catch(e){ gl=null; }
+if(!gl){
+  elErro.style.display='flex';
+  elErro.textContent='Seu navegador nao disponibilizou o WebGL, necessario para desenhar o cubo em 3D. Ative a aceleracao de hardware nas configuracoes e recarregue, ou abra esta pagina em um navegador compativel (Chrome, Edge, Firefox ou Safari atualizado).';
+  return;
+}
+
+/* =========================================================
+   MATEMATICA
+   ========================================================= */
+function sub(a,b){ return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]; }
+function cross(a,b){ return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]; }
+function dot(a,b){ return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+function lenv(a){ return Math.sqrt(dot(a,a)); }
+function norm(a){ var l=lenv(a)||1; return [a[0]/l,a[1]/l,a[2]/l]; }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+
+function ident3(){ return [1,0,0,0,1,0,0,0,1]; }
+function mul3(a,b){
+  var o=new Array(9),r,c;
+  for(r=0;r<3;r++) for(c=0;c<3;c++) o[r*3+c]=a[r*3]*b[c]+a[r*3+1]*b[3+c]+a[r*3+2]*b[6+c];
+  return o;
+}
+function mul3v(m,v){
+  return [m[0]*v[0]+m[1]*v[1]+m[2]*v[2],
+          m[3]*v[0]+m[4]*v[1]+m[5]*v[2],
+          m[6]*v[0]+m[7]*v[1]+m[8]*v[2]];
+}
+/* rotacao de +90 graus (regra da mao direita) por eixo: 0=x, 1=y, 2=z */
+var ROT90=[
+  [1,0,0,  0,0,-1,  0,1,0],
+  [0,0,1,  0,1,0,  -1,0,0],
+  [0,-1,0, 1,0,0,   0,0,1]
+];
+function rotPow(axis,q){
+  q=((q%4)+4)%4;
+  var M=ident3();
+  for(var i=0;i<q;i++) M=mul3(ROT90[axis],M);
+  return M;
+}
+function normalizaQuarto(k){
+  while(k>2) k-=4;
+  while(k<-2) k+=4;
+  return k;
+}
+function m4persp(fov,asp,near,far,shift){
+  var f=1/Math.tan(fov/2);
+  var m=new Float32Array(16);
+  m[0]=f/asp; m[5]=f;
+  m[10]=(far+near)/(near-far); m[11]=-1;
+  m[14]=(2*far*near)/(near-far);
+  m[9]=-shift; /* deslocamento vertical do enquadramento */
+  return m;
+}
+function m4look(eye,ctr,up){
+  var z=norm(sub(eye,ctr));
+  var x=norm(cross(up,z));
+  var y=cross(z,x);
+  var m=new Float32Array(16);
+  m[0]=x[0]; m[1]=y[0]; m[2]=z[0]; m[3]=0;
+  m[4]=x[1]; m[5]=y[1]; m[6]=z[1]; m[7]=0;
+  m[8]=x[2]; m[9]=y[2]; m[10]=z[2]; m[11]=0;
+  m[12]=-dot(x,eye); m[13]=-dot(y,eye); m[14]=-dot(z,eye); m[15]=1;
+  return m;
+}
+function m4mul(a,b){
+  var o=new Float32Array(16),c,r;
+  for(c=0;c<4;c++) for(r=0;r<4;r++)
+    o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];
+  return o;
+}
+function m4eixo(u,ang){
+  var l=lenv(u)||1, x=u[0]/l,y=u[1]/l,z=u[2]/l;
+  var c=Math.cos(ang), s=Math.sin(ang), t=1-c;
+  var r00=t*x*x+c,   r01=t*x*y-s*z, r02=t*x*z+s*y;
+  var r10=t*x*y+s*z, r11=t*y*y+c,   r12=t*y*z-s*x;
+  var r20=t*x*z-s*y, r21=t*y*z+s*x, r22=t*z*z+c;
+  var m=new Float32Array(16);
+  m[0]=r00; m[1]=r10; m[2]=r20; m[3]=0;
+  m[4]=r01; m[5]=r11; m[6]=r21; m[7]=0;
+  m[8]=r02; m[9]=r12; m[10]=r22; m[11]=0;
+  m[12]=0; m[13]=0; m[14]=0; m[15]=1;
+  return m;
+}
+function m4trans(x,y,z){
+  var m=new Float32Array(16);
+  m[0]=1; m[5]=1; m[10]=1; m[12]=x; m[13]=y; m[14]=z; m[15]=1;
+  return m;
+}
+function easeInOut(t){ return t<0.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2; }
+
+/* =========================================================
+   GEOMETRIA: poliedro convexo por meias-spaces
+   ========================================================= */
+function construirPoliedro(planos){
+  var ps=[],i,j,k;
+  for(i=0;i<planos.length;i++){
+    var n=norm(planos[i].n);
+    ps.push({n:n,d:planos[i].d});
+  }
+  var m=ps.length;
+  var verts=[];
+  function dentro(v){
+    for(var t=0;t<m;t++) if(dot(ps[t].n,v)-ps[t].d>1e-7) return false;
+    return true;
+  }
+  function repetido(v){
+    for(var t=0;t<verts.length;t++)
+      if(Math.abs(verts[t][0]-v[0])<1e-7 && Math.abs(verts[t][1]-v[1])<1e-7 &&
+         Math.abs(verts[t][2]-v[2])<1e-7) return true;
+    return false;
+  }
+  for(i=0;i<m;i++) for(j=i+1;j<m;j++) for(k=j+1;k<m;k++){
+    var A=ps[i].n,B=ps[j].n,C=ps[k].n;
+    var det=dot(A,cross(B,C));
+    if(Math.abs(det)<1e-9) continue;
+    var da=ps[i].d,db=ps[j].d,dc=ps[k].d;
+    var v=[
+      (da*(B[1]*C[2]-B[2]*C[1])+db*(C[1]*A[2]-C[2]*A[1])+dc*(A[1]*B[2]-A[2]*B[1]))/det,
+      (da*(B[2]*C[0]-B[0]*C[2])+db*(C[2]*A[0]-C[0]*A[1])+dc*(A[2]*B[0]-A[0]*B[1]))/det,
+      (da*(B[0]*C[1]-B[1]*C[0])+db*(C[0]*A[1]-C[0]*A[1]*0)+dc*(A[0]*B[1]-A[1]*B[0]))/det
+    ];
+    /* termo do eixo z reescrito corretamente abaixo */
+    v[2]=(da*(B[0]*C[1]-B[1]*C[0])+db*(C[0]*A[1]-C[1]*A[0])+dc*(A[0]*B[1]-A[1]*B[0]))/det;
+    if(!dentro(v)||repetido(v)) continue;
+    verts.push(v);
+  }
+  var faces=[];
+  for(i=0;i<m;i++){
+    var on=[];
+    for(j=0;j<verts.length;j++)
+      if(Math.abs(dot(ps[i].n,verts[j])-ps[i].d)<1e-7) on.push(verts[j]);
+    if(on.length<3) continue;
+    var n=ps[i].n;
+    var ref=Math.abs(n[1])<0.9?[0,1,0]:[1,0,0];
+    var e1=norm(cross(ref,n));
+    var e2=cross(n,e1);
+    var ctr=[0,0,0];
+    for(j=0;j<on.length;j++){ ctr[0]+=on[j][0]; ctr[1]+=on[j][1]; ctr[2]+=on[j][2]; }
+    ctr[0]/=on.length; ctr[1]/=on.length; ctr[2]/=on.length;
+    on.sort(function(p,q){
+      var rp=sub(p,ctr), rq=sub(q,ctr);
+      return Math.atan2(dot(rp,e2),dot(rp,e1))-Math.atan2(dot(rq,e2),dot(rq,e1));
+    });
+    faces.push({v:on,n:n});
+  }
+  return {verts:verts,faces:faces};
+}
+function poliedroTriangulos(pol){
+  var out=[];
+  for(var i=0;i<pol.faces.length;i++){
+    var f=pol.faces[i], vs=f.v, n=f.n, j;
+    for(j=1;j<vs.length-1;j++){
+      var a=vs[0],b=vs[j],c=vs[j+1];
+      var nn=cross(sub(b,a),sub(c,a));
+      var l=lenv(nn);
+      if(l<1e-12) continue;
+      nn=[nn[0]/l,nn[1]/l,nn[2]/l];
+      if(dot(nn,n)<0){ var t=b; b=c; c=t; }
+      out.push(a[0],a[1],a[2],n[0],n[1],n[2]);
+      out.push(b[0],b[1],b[2],n[0],n[1],n[2]);
+      out.push(c[0],c[1],c[2],n[0],n[1],n[2]);
+    }
+  }
+  return out;
+}
+/* cubo chanfrado: 6 planos de face + 12 planos de aresta */
+function planosCubie(h,cham){
+  var ps=[],ax=[[1,0,0],[0,1,0],[0,0,1]],i,s,s2;
+  for(i=0;i<3;i++) for(s=-1;s<=1;s+=2)
+    ps.push({n:[ax[i][0]*s,ax[i][1]*s,ax[i][2]*s],d:h});
+  var inv=Math.SQRT1_2;
+  for(i=0;i<3;i++){
+    var A=(i+1)%3;
+    for(s=-1;s<=1;s+=2) for(s2=-1;s2<=1;s2+=2){
+      var n=[0,0,0]; n[i]=inv*s; n[A]=inv*s2;
+      ps.push({n:n,d:(2*h-cham)*inv});
+    }
+  }
+  return ps;
+}
+/* quadro (direita, cima) tal que direita x cima = normal */
+function quadroFace(n){
+  var ax=Math.abs(n[0])>0.5?0:(Math.abs(n[1])>0.5?1:2);
+  var s=n[ax]>0?1:-1;
+  if(ax===1) return s>0?[[1,0,0],[0,0,-1]]:[[1,0,0],[0,0,1]];
+  if(ax===0) return s>0?[[0,0,-1],[0,1,0]]:[[0,0,1],[0,1,0]];
+  return s>0?[[1,0,0],[0,1,0]]:[[-1,0,0],[0,1,0]];
+}
+function pushTri(out,a,b,c,hint){
+  var n=cross(sub(b,a),sub(c,a));
+  var l=lenv(n);
+  if(l<1e-12) return;
+  n=[n[0]/l,n[1]/l,n[2]/l];
+  if(dot(n,hint)<0){ var t=b; b=c; c=t; n=[-n[0],-n[1],-n[2]]; }
+  out.push(a[0],a[1],a[2],n[0],n[1],n[2]);
+  out.push(b[0],b[1],b[2],n[0],n[1],n[2]);
+  out.push(c[0],c[1],c[2],n[0],n[1],n[2]);
+}
+function contornoArredondado(s,r,seg){
+  var pts=[],c;
+  var centros=[[s-r,s-r],[-(s-r),s-r],[-(s-r),-(s-r)],[s-r,-(s-r)]];
+  var inicia=[0,Math.PI/2,Math.PI,3*Math.PI/2];
+  for(c=0;c<4;c++) for(var i=0;i<seg;i++){
+    var t=inicia[c]+(i/seg)*Math.PI/2;
+    pts.push([centros[c][0]+r*Math.cos(t),centros[c][1]+r*Math.sin(t)]);
+  }
+  return pts;
+}
+function geoAdesivo(n,base,topo,s,r,seg){
+  var F=quadroFace(n), R=F[0], U=F[1];
+  var pts=contornoArredondado(s,r,seg), out=[], i;
+  function P(p,h){
+    return [n[0]*h+R[0]*p[0]+U[0]*p[1],
+            n[1]*h+R[1]*p[0]+U[1]*p[1],
+            n[2]*h+R[2]*p[0]+U[2]*p[1]];
+  }
+  var centro=P([0,0],topo);
+  for(i=0;i<pts.length;i++){
+    var a=pts[i], b=pts[(i+1)%pts.length];
+    pushTri(out,centro,P(a,topo),P(b,topo),n);
+  }
+  for(i=0;i<pts.length;i++){
+    var p1=pts[i], p2=pts[(i+1)%pts.length];
+    var e=[p2[0]-p1[0],p2[1]-p1[1]];
+    var l=Math.sqrt(e[0]*e[0]+e[1]*e[1])||1;
+    var nv=[e[1]/l,-e[0]/l];
+    var mid=[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2];
+    if(nv[0]*mid[0]+nv[1]*mid[1]<0) nv=[-nv[0],-nv[1]];
+    var outN=[R[0]*nv[0]+U[0]*nv[1],R[1]*nv[0]+U[1]*nv[1],R[2]*nv[0]+U[2]*nv[1]];
+    var b1=P(p1,base), b2=P(p2,base), t2=P(p2,topo), t1=P(p1,topo);
+    pushTri(out,b1,b2,t2,outN);
+    pushTri(out,b1,t2,t1,outN);
+  }
+  return out;
+}
+
+/* =========================================================
+   DIMENSOES E CORES
+   ========================================================= */
+var H=0.48;        /* meia-lateral da pecinha */
+var CHAM=0.11;     /* chanfro */
+var ST_S=0.30;     /* meia-lateral do adesivo */
+var ST_R=0.075;    /* raio do canto */
+var ST_BASE=H-0.02;
+var ST_TOPO=H+0.016;
+var PISO_Y=-1.9;
+var FOV=40*Math.PI/180;
+var RAIO_ESFERA=2.45;
+var FUNDO=[0.055,0.062,0.086];
+
+var LETRA=['U','R','F','D','L','B'];
+var COR={
+  U:[0.93,0.94,0.96],
+  R:[0.79,0.10,0.12],
+  F:[0.05,0.60,0.26],
+  D:[0.95,0.76,0.06],
+  L:[0.94,0.45,0.06],
+  B:[0.06,0.30,0.75]
+};
+var CORPO=[0.055,0.06,0.075];
+
+/* face: eixo da camada, coordenada da camada e sinal (sentido horario visto de fora) */
+var FACES=[
+  {axis:1,layer: 1,sgn:-1},
+  {axis:0,layer: 1,sgn:-1},
+  {axis:2,layer: 1,sgn:-1},
+  {axis:1,layer:-1,sgn: 1},
+  {axis:0,layer:-1,sgn: 1},
+  {axis:2,layer:-1,sgn: 1}
+];
+function faceDeNormal(n){
+  if(n[1]===1) return 0;
+  if(n[0]===1) return 1;
+  if(n[2]===1) return 2;
+  if(n[1]===-1) return 3;
+  if(n[0]===-1) return 4;
+  return 5;
+}
+function indiceCelula(f,p){
+  var x=p[0],y=p[1],z=p[2];
+  switch(f){
+    case 0: return (z+1)*3+(x+1);   /* U */
+    case 1: return (1-y)*3+(1-z);   /* R */
+    case 2: return (1-y)*3+(x+1);   /* F */
+    case 3: return (1-z)*3+(x+1);   /* D */
+    case 4: return (1-y)*3+(z+1);   /* L */
+    default:return (1-y)*3+(1-x);   /* B */
+  }
+}
+
+/* =========================================================
+   CONSTRUCAO DAS 26 PECAS
+   ========================================================= */
+var corpoArr=poliedroTriangulos(construirPoliedro(planosCubie(H,CHAM)));
+var ADES={};
+(function(){
+  var dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  for(var i=0;i<dirs.length;i++){
+    var d=dirs[i];
+    ADES[d.join(',')] = geoAdesivo(d,ST_BASE,ST_TOPO,ST_S,ST_R,4);
+  }
+})();
+
+var pecas=[], mapa={};
+(function(){
+  for(var x=-1;x<=1;x++) for(var y=-1;y<=1;y++) for(var z=-1;z<=1;z++){
+    if(x===0&&y===0&&z===0) continue;
+    var p={home:[x,y,z],pos:[x,y,z],o:ident3(),stickers:[]};
+    var dirs=[];
+    if(x!==0) dirs.push([x,0,0]);
+    if(y!==0) dirs.push([0,y,0]);
+    if(z!==0) dirs.push([0,0,z]);
+    for(var i=0;i<dirs.length;i++) p.stickers.push({d:dirs[i],f:faceDeNormal(dirs[i])});
+    /* monta o buffer: pos(3) nrm(3) cor(3) brilho(1) = 10 floats */
+    var dados=[],j;
+    for(j=0;j<corpoArr.length;j+=6){
+      dados.push(corpoArr[j],corpoArr[j+1],corpoArr[j+2],
+                 corpoArr[j+3],corpoArr[j+4],corpoArr[j+5],
+                 CORPO[0],CORPO[1],CORPO[2],0.07);
+    }
+    for(i=0;i<p.stickers.length;i++){
+      var st=p.stickers[i], geo=ADES[st.d.join(',')], cor=COR[LETRA[st.f]];
+      for(j=0;j<geo.length;j+=6){
+        dados.push(geo[j],geo[j+1],geo[j+2],
+                   geo[j+3],geo[j+4],geo[j+5],
+                   cor[0],cor[1],cor[2],1.0);
+      }
+    }
+    p.dados=new Float32Array(dados);
+    p.n=dados.length/10;
+    p.buf=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,p.buf);
+    gl.bufferData(gl.ARRAY_BUFFER,p.dados,gl.STATIC_DRAW);
+    pecas.push(p);
+    mapa[x+','+y+','+z]=p;
+  }
+})();
+
+var bufPiso=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,bufPiso);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-13,PISO_Y,-13, 13,PISO_Y,-13, 13,PISO_Y,13, -13,PISO_Y,13]),gl.STATIC_DRAW);
+
+/* =========================================================
+   SHADERS
+   ========================================================= */
+function compilar(tipo,src){
+  var s=gl.createShader(tipo);
+  gl.shaderSource(s,src);
+  gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))
+    throw new Error(gl.getShaderInfoLog(s)||'erro de shader');
+  return s;
+}
+function linkar(vs,fs){
+  var p=gl.createProgram();
+  gl.attachShader(p,compilar(gl.VERTEX_SHADER,vs));
+  gl.attachShader(p,compilar(gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))
+    throw new Error(gl.getProgramInfoLog(p)||'erro de link');
+  return p;
+}
+var progPeca,progPiso,uPeca={},aPeca={},uPiso={},aPiso={};
+try{
+  progPeca=linkar(
+    'attribute vec3 aPos;'+
+    'attribute vec3 aNrm;'+
+    'attribute vec4 aCol;'+
+    'attribute float aBril;'+
+    'uniform mat4 uProj; uniform mat4 uView; uniform mat4 uModel;'+
+    'varying vec3 vN; varying vec3 vP; varying vec4 vC; varying float vB;'+
+    'void main(){'+
+    '  vec4 wp=uModel*vec4(aPos,1.0);'+
+    '  vP=wp.xyz;'+
+    '  vN=mat3(uModel[0].xyz,uModel[1].xyz,uModel[2].xyz)*aNrm;'+
+    '  vC=aCol; vB=aBril;'+
+    '  gl_Position=uProj*uView*wp;'+
+    '}',
+    'precision mediump float;'+
+    'varying vec3 vN; varying vec3 vP; varying vec4 vC; varying float vB;'+
+    'uniform vec3 uEye;'+
+    'void main(){'+
+    '  vec3 n=normalize(vN);'+
+    '  vec3 k=normalize(vec3(0.42,0.88,0.55));'+
+    '  vec3 r=normalize(vec3(-0.65,0.30,-0.40));'+
+    '  float dk=max(dot(n,k),0.0);'+
+    '  float dr=max(dot(n,r),0.0);'+
+    '  vec3 v=normalize(uEye-vP);'+
+    '  vec3 h=normalize(k+v);'+
+    '  float sp=pow(max(dot(n,h),0.0),42.0)*vB*0.34;'+
+    '  vec3 col=vC.rgb*(0.30+0.72*dk+0.16*dr)+vec3(sp);'+
+    '  gl_FragColor=vec4(min(col,vec3(1.0)),1.0);'+
+    '}');
+  aPeca.pos=gl.getAttribLocation(progPeca,'aPos');
+  aPeca.nrm=gl.getAttribLocation(progPeca,'aNrm');
+  aPeca.col=gl.getAttribLocation(progPeca,'aCol');
+  aPeca.bril=gl.getAttribLocation(progPeca,'aBril');
+  uPeca.proj=gl.getUniformLocation(progPeca,'uProj');
+  uPeca.view=gl.getUniformLocation(progPeca,'uView');
+  uPeca.model=gl.getUniformLocation(progPeca,'uModel');
+  uPeca.eye=gl.getUniformLocation(progPeca,'uEye');
+
+  progPiso=linkar(
+    'attribute vec3 aPiso;'+
+    'uniform mat4 uVP;'+
+    'varying vec3 vQ;'+
+    'void main(){ vQ=aPiso; gl_Position=uVP*vec4(aPiso.x,aPiso.y,aPiso.z,1.0); }',
+    'precision mediump float;'+
+    'varying vec3 vQ;'+
+    'uniform vec3 uFundo;'+
+    'void main(){'+
+    '  float d=length(vQ.xz);'+
+    '  float fade=1.0-smoothstep(3.5,10.5,d);'+
+    '  vec2 c=vec2(-0.55,-0.75);'+
+    '  float rr=length((vQ.xz-c)/vec2(2.35,2.05));'+
+    '  float sh=1.0-smoothstep(0.30,1.30,rr);'+
+    '  vec3 col=vec3(0.085,0.095,0.130);'+
+    '  col*=1.0-0.58*sh;'+
+    '  col=mix(uFundo,col,fade);'+
+    '  gl_FragColor=vec4(col,1.0);'+
+    '}');
+  aPiso.p=gl.getAttribLocation(progPiso,'aPiso');
+  uPiso.vp=gl.getUniformLocation(progPiso,'uVP');
+  uPiso.fundo=gl.getUniformLocation(progPiso,'uFundo');
+}catch(erro){
+  elErro.style.display='flex';
+  elErro.textContent='Nao foi possivel compilar os shaders 3D deste cubo: '+erro.message;
+  return;
+}
+
+/* =========================================================
+   ESTADO LOGICO
+   ========================================================= */
+function reiniciarLogico(){
+  for(var i=0;i<pecas.length;i++){
+    var p=pecas[i];
+    p.pos=[p.home[0],p.home[1],p.home[2]];
+    p.o=ident3();
+  }
+}
+function girarLogico(axis,layer,k){
+  var M=rotPow(axis,k);
+  for(var i=0;i<pecas.length;i++){
+    var p=pecas[i];
+    if(p.pos[axis]!==layer) continue;
+    var np=mul3v(M,p.pos);
+    p.pos=[Math.round(np[0]),Math.round(np[1]),Math.round(np[2])];
+    var no=mul3(M,p.o), q=new Array(9), j;
+    for(j=0;j<9;j++) q[j]=Math.round(no[j]);
+    p.o=q;
+  }
+}
+function estado(){
+  var s=new Array(54),i,j;
+  for(i=0;i<54;i++) s[i]='?';
+  for(i=0;i<pecas.length;i++){
+    var p=pecas[i];
+    for(j=0;j<p.stickers.length;j++){
+      var st=p.stickers[j];
+      var n=mul3v(p.o,st.d);
+      var f=faceDeNormal(n);
+      s[f*9+indiceCelula(f,p.pos)]=LETRA[st.f];
+    }
+  }
+  return s.join('');
+}
+function estaResolvido(){
+  var s=estado();
+  for(var f=0;f<6;f++){
+    var L=LETRA[f];
+    for(var i=0;i<9;i++) if(s[f*9+i]!==L) return false;
+  }
+  return true;
+}
+
+/* =========================================================
+   MOVIMENTOS, FILA, HISTORICO, CRONOMETRO
+   ========================================================= */
+var fila=[], anim=null;
+var historia=[], refazer=[], embalhos=[];
+var movCont=0;
+var embaralhado=false, autoResolvendo=false;
+var tInicio=null, tFim=null, melhor=null;
+var vitoria=false, vitoriaT0=0;
+
+try{ var mv=localStorage.getItem('cubo3d.melhor'); if(mv!==null&&mv!==undefined) melhor=parseFloat(mv); }catch(e){}
+
+function enfileira(m){ fila.push(m); }
+function pedidoDeFace(face,turns){
+  var f=FACES[face];
+  var k=normalizaQuarto(f.sgn*turns);
+  enfileira({axis:f.axis,layer:f.layer,k:k,dur:250,fonte:'usuario'});
+  historia.push({axis:f.axis,layer:f.layer,k:k});
+  refazer.length=0;
+  movCont++;
+  autoResolvendo=false;
+  iniciarCrono();
+  atualizarHUD();
+}
+function iniciarCrono(){
+  if(embaralhado && tInicio===null && !autoResolvendo) tInicio=(window.performance?performance.now():Date.now());
+}
+function processarFila(agora){
+  if(!anim && fila.length){ anim=fila.shift(); anim.t0=agora; }
+  if(!anim) return;
+  var t=(agora-anim.t0)/anim.dur;
+  if(t>=1){
+    var m=anim; anim=null;
+    girarLogico(m.axis,m.layer,m.k);
+    checarResolvido(agora);
+  }
+}
+function checarResolvido(agora){
+  if(fila.length||anim) return;
+  if(!estaResolvido()) return;
+  if(!embaralhado){ atualizarHUD(); return; }
+  if(tInicio!==null){
+    tFim=agora-tInicio;
+    if(!autoResolvendo){
+      if(melhor===null||tFim<melhor){
+        melhor=tFim;
+        try{ localStorage.setItem('cubo3d.melhor',String(melhor)); }catch(e){}
+      }
+    }
+  }
+  tInicio=null;
+  embaralhado=false;
+  vitoria=true; vitoriaT0=agora;
+  mostrarAviso();
+  atualizarHUD();
+}
+function embaralhar(){
+  fila.length=0; anim=null;
+  historia.length=0; refazer.length=0; embalhos.length=0;
+  movCont=0; tInicio=null; tFim=null;
+  autoResolvendo=false; vitoria=false;
+  reiniciarLogico();
+  var ult=-1;
+  for(var i=0;i<25;i++){
+    var f;
+    do{ f=Math.floor(Math.random()*6); }while(f===ult);
+    ult=f;
+    var op=[1,1,2,3];
+    var turns=op[Math.floor(Math.random()*4)];
+    var ff=FACES[f];
+    var k=normalizaQuarto(ff.sgn*turns);
+    enfileira({axis:ff.axis,layer:ff.layer,k:k,dur:110,fonte:'embaralhar'});
+    embalhos.push({axis:ff.axis,layer:ff.layer,k:k});
+  }
+  embaralhado=true;
+  atualizarHUD();
+}
+function desfazer(){
+  if(!historia.length) return;
+  var m=historia.pop();
+  refazer.push(m);
+  enfileira({axis:m.axis,layer:m.layer,k:normalizaQuarto(-m.k),dur:220,fonte:'desfaz'});
+}
+function refazerUltimo(){
+  if(!refazer.length) return;
+  var m=refazer.pop();
+  historia.push(m);
+  enfileira({axis:m.axis,layer:m.layer,k:normalizaQuarto(m.k),dur:220,fonte:'refaz'});
+}
+function resolver(){
+  if(!historia.length && !embalhos.length) return;
+  var lista=embalhos.concat(historia);
+  historia.length=0; refazer.length=0; embalhos.length=0;
+  for(var i=lista.length-1;i>=0;i--){
+    var m=lista[i];
+    enfileira({axis:m.axis,layer:m.layer,k:normalizaQuarto(-m.k),dur:170,fonte:'resolver'});
+  }
+  autoResolvendo=true;
+  tInicio=null;
+}
+function reiniciarTudo(){
+  fila.length=0; anim=null;
+  historia.length=0; refazer.length=0; embalhos.length=0;
+  movCont=0; tInicio=null; tFim=null;
+  embaralhado=false; autoResolvendo=false; vitoria=false;
+  reiniciarLogico();
+  atualizarHUD();
+}
+
+/* =========================================================
+   HUD
+   ========================================================= */
+function formatar(ms){
+  var t=Math.max(0,ms||0);
+  var m=Math.floor(t/60000);
+  var s=Math.floor(t%60000/1000);
+  var d=Math.floor(t%1000/100);
+  return m+':'+(s<10?'0':'')+s+'.'+d;
+}
+function atualizarHUD(){
+  elMovs.textContent=String(movCont);
+  elMelhor.textContent=melhor!==null&&isFinite(melhor)?formatar(melhor):'—';
+}
+function atualizarTempo(agora){
+  if(tInicio!==null) elTempo.textContent=formatar(agora-tInicio);
+  else if(tFim!==null) elTempo.textContent=formatar(tFim);
+  else elTempo.textContent='0:00.0';
+}
+var avisoTimer=null;
+function mostrarAviso(){
+  var txt='Cubo resolvido!';
+  if(tFim!==null) txt+='  '+formatar(tFim);
+  if(melhor!==null&&isFinite(melhor)) txt+='   Melhor: '+formatar(melhor);
+  elAviso.textContent=txt;
+  elAviso.style.display='block';
+  if(avisoTimer) clearTimeout(avisoTimer);
+  avisoTimer=setTimeout(function(){ elAviso.style.display='none'; },3200);
+}
+
+/* =========================================================
+   CAMERA
+   ========================================================= */
+var YAW0=0.62, PITCH0=0.42;
+var camYaw=YAW0, camPitch=PITCH0, camDist=7.6;
+var baseDist=7.6, primeiroResize=true;
+var camTween=null;
+var velYaw=0, velPitch=0;
+var camE=[0,0,7.6], camF=[0,0,-1], camR=[1,0,0], camU=[0,1,0];
+var shiftNdc=0;
+var VP=null;
+
+function centralizar(){
+  var y=YAW0;
+  while(camYaw-y>Math.PI) y-=2*Math.PI;
+  while(camYaw-y<-Math.PI) y+=2*Math.PI;
+  camTween={t0:(window.performance?performance.now():Date.now()),dur:480,
+    de:{y:camYaw,p:camPitch,d:camDist},para:{y:y,p:PITCH0,d:baseDist}};
+  velYaw=0; velPitch=0;
+}
+function redimensionar(){
+  var dpr=Math.min(window.devicePixelRatio||1,3);
+  var cw=cv.clientWidth||window.innerWidth||1;
+  var chh=cv.clientHeight||window.innerHeight||1;
+  var w=Math.max(1,Math.round(cw*dpr)), h=Math.max(1,Math.round(chh*dpr));
+  if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; }
+  var rT=elTopo.getBoundingClientRect(), rB=elRod.getBoundingClientRect();
+  var livre=(rT.bottom+rB.top)/2;
+  shiftNdc=clamp(2*(chh/2-livre)/chh,-0.55,0.55);
+  var asp=cw/chh;
+  var fovH=2*Math.atan(Math.tan(FOV/2)*asp);
+  var fovMin=Math.min(FOV,fovH);
+  var novo=RAIO_ESFERA/Math.sin(fovMin/2)*0.98;
+  if(primeiroResize){ camDist=novo; primeiroResize=false; }
+  else{
+    camDist*=novo/baseDist;
+    camDist=clamp(camDist,baseDist*0.5,baseDist*2.6);
+  }
+  baseDist=novo;
+}
+
+/* =========================================================
+   SELECAO (raycasting) E ARRASTO
+   ========================================================= */
+function raioPixel(px,py){
+  var cw=cv.clientWidth||1, chh=cv.clientHeight||1;
+  var nx=2*px/cw-1, ny=1-2*py/chh;
+  var f=1/Math.tan(FOV/2);
+  var ax=cw/chh;
+  var d=[camR[0]*nx*ax/f+camU[0]*(ny-shiftNdc)/f+camF[0],
+         camR[1]*nx*ax/f+camU[1]*(ny-shiftNdc)/f+camF[1],
+         camR[2]*nx*ax/f+camU[2]*(ny-shiftNdc)/f+camF[2]];
+  return {o:[camE[0],camE[1],camE[2]],d:norm(d)};
+}
+function projetoNdc(p){
+  var m=VP;
+  var x=m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12];
+  var y=m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13];
+  var w=m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];
+  if(Math.abs(w)<1e-9) w=1e-9;
+  return [x/w,y/w];
+}
+function selecionar(px,py){
+  if(!VP) return null;
+  var r=raioPixel(px,py);
+  var LIM=1.52, tmin=-1e9, tmax=1e9, i;
+  for(i=0;i<3;i++){
+    var o=r.o[i], d=r.d[i];
+    if(Math.abs(d)<1e-9){ if(o<-LIM||o>LIM) return null; }
+    else{
+      var t1=(-LIM-o)/d, t2=(LIM-o)/d;
+      if(t1>t2){ var tt=t1; t1=t2; t2=tt; }
+      if(t1>tmin) tmin=t1;
+      if(t2<tmax) tmax=t2;
+    }
+  }
+  if(tmax<tmin||tmax<0) return null;
+  var t=(tmin>=0?tmin:tmax);
+  var p=[r.o[0]+r.d[0]*t, r.o[1]+r.d[1]*t, r.o[2]+r.d[2]*t];
+  var fa=0;
+  if(Math.abs(p[1])>Math.abs(p[fa])) fa=1;
+  if(Math.abs(p[2])>Math.abs(p[fa])) fa=2;
+  var sinal=p[fa]>0?1:-1;
+  var coord=[0,0,0];
+  for(i=0;i<3;i++) coord[i]=(i===fa)?sinal:clamp(Math.round(p[i]),-1,1);
+  var peca=mapa[coord.join(',')];
+  if(!peca) return null;
+  return {peca:peca,eixo:fa,sinal:sinal,p:p};
+}
+function escolherEixo(hit,dx,dy){
+  var cw=cv.clientWidth||1, chh=cv.clientHeight||1;
+  var melhorOp=null, melhorScore=0.12;
+  var dl=Math.sqrt(dx*dx+dy*dy)||1;
+  for(var a=0;a<3;a++){
+    if(a===hit.eixo) continue;
+    for(var s=-1;s<=1;s+=2){
+      var av=[0,0,0]; av[a]=s;
+      var v=cross(av,hit.p);
+      var l=lenv(v);
+      if(l<1e-6) continue;
+      var q=[hit.p[0]+v[0]/l*0.06,hit.p[1]+v[1]/l*0.06,hit.p[2]+v[2]/l*0.06];
+      var n1=projetoNdc(hit.p), n2=projetoNdc(q);
+      var sx=(n2[0]-n1[0])*cw*0.5, sy=-(n2[1]-n1[1])*chh*0.5;
+      var L=Math.sqrt(sx*sx+sy*sy);
+      if(L<1e-9) continue;
+      var sc=(sx*dx+sy*dy)/(L*dl);
+      if(sc>melhorScore){ melhorScore=sc; melhorOp={axis:a,k:s}; }
+    }
+  }
+  return melhorOp;
+}
+
+var ptrs={}, nPtr=0;
+var modo=null, hitAtual=null, girouArrasto=false, x0=0, y0=0, pinchD=0;
+
+cv.addEventListener('pointerdown',function(e){
+  e.preventDefault();
+  try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+  ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+  nPtr++;
+  camTween=null; velYaw=0; velPitch=0;
+  cv.classList.add('agarrando');
+  if(nPtr===1){
+    var h=selecionar(e.clientX,e.clientY);
+    if(h){ modo='camada'; hitAtual=h; girouArrasto=false; x0=e.clientX; y0=e.clientY; }
+    else { modo='camera'; hitAtual=null; }
+  }else if(nPtr===2){
+    modo='pinch'; hitAtual=null;
+    var ps=[],id;
+    for(id in ptrs) ps.push(ptrs[id]);
+    pinchD=Math.sqrt((ps[0].x-ps[1].x)*(ps[0].x-ps[1].x)+(ps[0].y-ps[1].y)*(ps[0].y-ps[1].y));
+  }
+},false);
+
+cv.addEventListener('pointermove',function(e){
+  var p=ptrs[e.pointerId];
+  if(!p) return;
+  var dx=e.clientX-p.x, dy=e.clientY-p.y;
+  p.x=e.clientX; p.y=e.clientY;
+  if(modo==='pinch'&&nPtr>=2){
+    var ps=[],id;
+    for(id in ptrs) ps.push(ptrs[id]);
+    var d=Math.sqrt((ps[0].x-ps[1].x)*(ps[0].x-ps[1].x)+(ps[0].y-ps[1].y)*(ps[0].y-ps[1].y));
+    if(pinchD>0&&d>0) camDist=clamp(camDist*pinchD/d,baseDist*0.5,baseDist*2.6);
+    pinchD=d;
+  }else if(modo==='camera'){
+    camYaw+=dx*0.006;
+    camPitch=clamp(camPitch+dy*0.006,-1.25,1.25);
+    velYaw=0.55*velYaw+0.45*dx*0.006;
+    velPitch=0.55*velPitch+0.45*dy*0.006;
+  }else if(modo==='camada'&&!girouArrasto&&hitAtual){
+    var ax=e.clientX-x0, ay=e.clientY-y0;
+    if(ax*ax+ay*ay>=64){
+      var sel=escolherEixo(hitAtual,ax,ay);
+      if(sel){
+        var layer=hitAtual.peca.pos[sel.axis];
+        pedidoDeFacePorCamada(layer,sel.axis,sel.k);
+        girouArrasto=true;
+      }
+      modo='camera'; hitAtual=null;
+    }
+  }
+},false);
+
+function pedidoDeFacePorCamada(layer,axis,k){
+  k=normalizaQuarto(k);
+  enfileira({axis:axis,layer:layer,k:k,dur:250,fonte:'usuario'});
+  historia.push({axis:axis,layer:layer,k:k});
+  refazer.length=0;
+  movCont++;
+  autoResolvendo=false;
+  iniciarCrono();
+  atualizarHUD();
+}
+
+function fimPonteiro(e){
+  if(!ptrs[e.pointerId]) return;
+  delete ptrs[e.pointerId];
+  nPtr--;
+  if(nPtr===1){ modo='camera'; pinchD=0; }
+  else if(nPtr<=0){ nPtr=0; modo=null; hitAtual=null; cv.classList.remove('agarrando'); }
+}
+cv.addEventListener('pointerup',fimPonteiro,false);
+cv.addEventListener('pointercancel',fimPonteiro,false);
+cv.addEventListener('wheel',function(e){
+  e.preventDefault();
+  camDist=clamp(camDist*Math.exp(e.deltaY*0.0012),baseDist*0.5,baseDist*2.6);
+},{passive:false});
+cv.addEventListener('contextmenu',function(e){ e.preventDefault(); },false);
+
+window.addEventListener('keydown',function(e){
+  if(e.repeat) return;
+  var k=e.key.toLowerCase();
+  var mapaTecla={u:0,r:1,f:2,d:3,l:4,b:5};
+  if(!(k in mapaTecla)) return;
+  pedidoDeFace(mapaTecla[k], e.shiftKey?3:1);
+},false);
+
+/* =========================================================
+   BOTOES
+   ========================================================= */
+document.getElementById('btnEmb').addEventListener('click',embaralhar);
+document.getElementById('btnDes').addEventListener('click',desfazer);
+document.getElementById('btnRef').addEventListener('click',refazerUltimo);
+document.getElementById('btnRei').addEventListener('click',reiniciarTudo);
+document.getElementById('btnRes').addEventListener('click',resolver);
+document.getElementById('btnCam').addEventListener('click',centralizar);
+(function(){
+  var bs=document.querySelectorAll('.faces button');
+  for(var i=0;i<bs.length;i++){
+    (function(b){
+      b.addEventListener('click',function(){
+        pedidoDeFace(parseInt(b.getAttribute('data-f'),10),parseInt(b.getAttribute('data-t'),10));
+      });
+    })(bs[i]);
+  }
+})();
+window.addEventListener('resize',redimensionar);
+
+/* =========================================================
+   RENDERIZACAO
+   ========================================================= */
+gl.enable(gl.DEPTH_TEST);
+gl.depthFunc(gl.LEQUAL);
+
+function modeloDe(p){
+  var o=p.o, q=p.pos;
+  var m=new Float32Array(16);
+  m[0]=o[0]; m[1]=o[3]; m[2]=o[6]; m[3]=0;
+  m[4]=o[1]; m[5]=o[4]; m[6]=o[7]; m[7]=0;
+  m[8]=o[2]; m[9]=o[5]; m[10]=o[8]; m[11]=0;
+  m[12]=q[0]; m[13]=q[1]; m[14]=q[2]; m[15]=1;
+  return m;
+}
+function desativarTodos(){
+  var l=[aPeca.pos,aPeca.nrm,aPeca.col,aPeca.bril,aPiso.p],i;
+  for(i=0;i<l.length;i++) if(l[i]>=0) gl.disableVertexAttribArray(l[i]);
+}
+
+function desenhar(agora){
+  /* camera */
+  if(camTween){
+    var tt=(agora-camTween.t0)/camTween.dur;
+    if(tt>=1){
+      camYaw=camTween.para.y; camPitch=camTween.para.p; camDist=camTween.para.d; camTween=null;
+    }else{
+      var e=easeInOut(tt);
+      camYaw=camTween.de.y+(camTween.para.y-camTween.de.y)*e;
+      camPitch=camTween.de.p+(camTween.para.p-camTween.de.p)*e;
+      camDist=camTween.de.d+(camTween.para.d-camTween.de.d)*e;
+    }
+  }else if(modo!=='camera'){
+    camYaw+=velYaw;
+    camPitch=clamp(camPitch+velPitch,-1.25,1.25);
+    velYaw*=0.90; velPitch*=0.90;
+    if(Math.abs(velYaw)<1e-4) velYaw=0;
+    if(Math.abs(velPitch)<1e-4) velPitch=0;
+  }
+  var cp=Math.cos(camPitch), sp=Math.sin(camPitch);
+  camE=[camDist*cp*Math.sin(camYaw),camDist*sp,camDist*cp*Math.cos(camYaw)];
+  camF=norm([-camE[0],-camE[1],-camE[2]]);
+  camR=norm(cross(camF,[0,1,0]));
+  camU=cross(camR,camF);
+
+  var asp=(cv.width||1)/(cv.height||1);
+  var proj=m4persp(FOV,asp,0.1,120,shiftNdc);
+  var view=m4look(camE,[0,0,0],[0,1,0]);
+  VP=m4mul(proj,view);
+
+  gl.viewport(0,0,cv.width,cv.height);
+  gl.clearColor(FUNDO[0],FUNDO[1],FUNDO[2],1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  desativarTodos();
+
+  /* piso com sombra suave */
+  if(camE[1]>-1.6){
+    gl.useProgram(progPiso);
+    gl.uniformMatrix4fv(uPiso.vp,false,VP);
+    gl.uniform3f(uPiso.fundo,FUNDO[0],FUNDO[1],FUNDO[2]);
+    gl.bindBuffer(gl.ARRAY_BUFFER,bufPiso);
+    gl.enableVertexAttribArray(aPiso.p);
+    gl.vertexAttribPointer(aPiso.p,3,gl.FLOAT,false,0,0);
+    gl.drawArrays(gl.TRIANGLE_FAN,0,4);
+    gl.disableVertexAttribArray(aPiso.p);
+  }
+
+  /* global da vitoria */
+  var glb=null;
+  if(vitoria){
+    var vt=(agora-vitoriaT0)/1500;
+    if(vt>=1){ vitoria=false; }
+    else{
+      var ve=easeInOut(vt);
+      var ang=ve*Math.PI*2;
+      var lift=Math.sin(Math.PI*vt)*0.30;
+      glb=m4mul(m4eixo([0.32,1,0.18],ang),m4trans(0,lift,0));
+    }
+  }
+
+  /* animacao de camada */
+  var rotM=null, axA=-1, layA=0;
+  if(anim){
+    var t=(agora-anim.t0)/anim.dur;
+    if(t>1) t=1;
+    var ang2=easeInOut(t)*anim.k*Math.PI/2;
+    var c=Math.cos(ang2), s=Math.sin(ang2);
+    var r=new Float32Array(16);
+    r[15]=1;
+    if(anim.axis===0){ r[0]=1; r[5]=c; r[6]=s; r[9]=-s; r[10]=c; }
+    else if(anim.axis===1){ r[0]=c; r[2]=-s; r[5]=1; r[8]=s; r[10]=c; }
+    else { r[0]=c; r[1]=s; r[4]=-s; r[5]=c; r[10]=1; }
+    rotM=r; axA=anim.axis; layA=anim.layer;
+  }
+
+  gl.useProgram(progPeca);
+  gl.uniformMatrix4fv(uPeca.proj,false,proj);
+  gl.uniformMatrix4fv(uPeca.view,false,view);
+  gl.uniform3f(uPeca.eye,camE[0],camE[1],camE[2]);
+  gl.enableVertexAttribArray(aPeca.pos);
+  gl.enableVertexAttribArray(aPeca.nrm);
+  gl.enableVertexAttribArray(aPeca.col);
+  gl.enableVertexAttribArray(aPeca.bril);
+
+  for(var i=0;i<pecas.length;i++){
+    var p=pecas[i];
+    var M=modeloDe(p);
+    if(rotM&&p.pos[axA]===layA) M=m4mul(rotM,M);
+    if(glb) M=m4mul(glb,M);
+    gl.uniformMatrix4fv(uPeca.model,false,M);
+    gl.bindBuffer(gl.ARRAY_BUFFER,p.buf);
+    gl.vertexAttribPointer(aPeca.pos,3,gl.FLOAT,false,40,0);
+    gl.vertexAttribPointer(aPeca.nrm,3,gl.FLOAT,false,40,12);
+    gl.vertexAttribPointer(aPeca.col,3,gl.FLOAT,false,40,24);
+    gl.vertexAttribPointer(aPeca.bril,1,gl.FLOAT,false,40,36);
+    gl.drawArrays(gl.TRIANGLES,0,p.n);
+  }
+  desativarTodos();
+}
+
+/* =========================================================
+   LACO PRINCIPAL
+   ========================================================= */
+function quadro(agora){
+  requestAnimationFrame(quadro);
+  redimensionar();
+  processarFila(agora);
+  desenhar(agora);
+  atualizarTempo(agora);
+}
+
+/* =========================================================
+   API PUBLICA
+   ========================================================= */
+function parsearMovimentos(str){
+  var toks=String(str).trim().split(/\s+/), res=[];
+  var mapaT={u:0,r:1,f:2,d:3,l:4,b:5};
+  for(var i=0;i<toks.length;i++){
+    var t=toks[i].toLowerCase();
+    if(!t) continue;
+    var f=mapaT[t.charAt(0)];
+    if(f===undefined) continue;
+    var turns=1;
+    if(t.length>1){
+      if(t.charAt(1)==="'") turns=3;
+      else if(t.charAt(1)==='2') turns=2;
+    }
+    res.push({f:f,turns:turns});
+  }
+  return res;
+}
+window.cubo={
+  reiniciar:function(){ reiniciarTudo(); },
+  aplicar:function(str){
+    fila.length=0; anim=null;
+    var lista=parsearMovimentos(str);
+    for(var i=0;i<lista.length;i++){
+      var f=FACES[lista[i].f];
+      var k=normalizaQuarto(f.sgn*lista[i].turns);
+      girarLogico(f.axis,f.layer,k);
+    }
+    checarResolvido(window.performance?performance.now():Date.now());
+  },
+  resolvido:function(){ return estaResolvido(); },
+  estado:function(){ return estado(); }
+};
+
+redimensionar();
+atualizarHUD();
+requestAnimationFrame(quadro);
+
+})();
+</script>
+</body>
+</html>

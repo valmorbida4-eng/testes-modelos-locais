@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Cubo Mágico 3x3x3</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#1a1a2e;color:#e0e0e0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;overflow:hidden;height:100vh;display:flex;flex-direction:column;align-items:center}
+#canvas-container{flex:1;width:100%;position:relative;min-height:0}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#ui{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;z-index:10;max-width:95vw}
+#ui button{background:rgba(30,30,60,0.85);color:#e0e0e0;border:1px solid rgba(255,255,255,0.15);padding:7px 12px;border-radius:8px;cursor:pointer;font-size:13px;transition:all .2s;white-space:nowrap;backdrop-filter:blur(4px)}
+#ui button:hover{background:rgba(60,60,120,0.9);border-color:rgba(255,255,255,0.3)}
+#ui button:active{transform:scale(0.95)}
+#info{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:15px;align-items:center;z-index:10;background:rgba(30,30,60,0.85);padding:8px 18px;border-radius:10px;backdrop-filter:blur(4px);font-size:14px;flex-wrap:wrap;justify-content:center}
+#info .label{color:#8888bb}
+#info .value{color:#fff;font-weight:bold}
+#moves-bar{position:absolute;top:50px;left:50%;transform:translateX(-50%);display:flex;gap:4px;flex-wrap:wrap;justify-content:center;z-index:10;max-width:90vw;max-height:60px;overflow-y:auto}
+#moves-bar span{background:rgba(30,30,60,0.7);padding:3px 8px;border-radius:5px;font-size:12px;color:#aaa}
+#win-msg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:36px;font-weight:bold;color:#ffd700;text-shadow:0 0 30px rgba(255,215,0,0.5);z-index:20;pointer-events:none;opacity:0;transition:opacity .5s}
+#win-msg.show{opacity:1}
+#no-webgl{display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;padding:30px;background:rgba(30,30,60,0.95);border-radius:15px;max-width:400px}
+#no-webgl h2{color:#ff6b6b;margin-bottom:10px}
+#no-webgl p{color:#aaa;font-size:14px}
+@media(max-width:600px){
+#ui button{padding:5px 8px;font-size:11px}
+#info{font-size:12px;padding:6px 12px}
+}
+</style>
+</head>
+<body>
+<div id="canvas-container">
+<canvas id="gl"></canvas>
+<div id="no-webgl"><h2>WebGL não disponível</h2><p>Seu navegador não suporta WebGL. Por favor, use um navegador moderno.</p></div>
+<div id="ui">
+<button id="btn-scramble">Embaralhar</button>
+<button id="btn-undo">Desfazer</button>
+<button id="btn-redo">Refazer</button>
+<button id="btn-solve">Resolver</button>
+<button id="btn-reset">Reiniciar</button>
+<button id="btn-center">Centralizar</button>
+<button class="move-btn" data-move="U">U</button>
+<button class="move-btn" data-move="D">D</button>
+<button class="move-btn" data-move="L">L</button>
+<button class="move-btn" data-move="R">R</button>
+<button class="move-btn" data-move="F">F</button>
+<button class="move-btn" data-move="B">B</button>
+</div>
+<div id="moves-bar"></div>
+<div id="win-msg">🎉 Resolvido! 🎉</div>
+<div id="info">
+<span><span class="label">Tempo:</span> <span class="value" id="timer">0.00</span></span>
+<span><span class="label">Movimentos:</span> <span class="value" id="move-count">0</span></span>
+<span><span class="label">Melhor:</span> <span class="value" id="best-time">--</span></span>
+</div>
+</div>
+<script>
+"use strict";
+(function(){
+// ===== MATRIX MATH =====
+const PI=Math.PI,TAU=PI*2;
+function mat4(){const m=new Float32Array(16);m[0]=m[5]=m[10]=m[15]=1;return m}
+function mat4Perspective(fov,asp,near,far){
+const f=1/Math.tan(fov/2),nf=1/(near-far),m=new Float32Array(16);
+m[0]=f/asp;m[5]=f;m[10]=(far+near)*nf;m[11]=-1;m[14]=2*far*near*nf;return m}
+function mat4LookAt(eye,ctr,up){
+const zx=eye[0]-ctr[0],zy=eye[1]-ctr[1],zz=eye[2]-ctr[2];
+let l=1/Math.sqrt(zx*zx+zy*zy+zz*zz);zx*=l;zy*=l;zz*=l;
+const xx=up[1]*zz-up[2]*zy,xy=up[2]*zx-up[0]*zz,xz=up[0]*zy-up[1]*zx;
+l=Math.sqrt(xx*xx+xy*xy+xz*xz);if(l){l=1/l;xx*=l;xy*=l;xz*=l}
+const yx=zy*xz-zz*xy,yy=zz*xx-zx*xz,yz=zx*xy-zy*xx;
+const m=new Float32Array(16);
+m[0]=xx;m[1]=yx;m[2]=zx;m[3]=0;
+m[4]=xy;m[5]=yy;m[6]=zy;m[7]=0;
+m[8]=xz;m[9]=yz;m[10]=zz;m[11]=0;
+m[12]=-(xx*eye[0]+xy*eye[1]+xz*eye[2]);
+m[13]=-(yx*eye[0]+yy*eye[1]+yz*eye[2]);
+m[14]=-(zx*eye[0]+zy*eye[1]+zz*eye[2]);
+m[15]=1;return m}
+function mat4Multiply(a,b){
+const m=new Float32Array(16);
+for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+m[j*4+i]=a[i]*b[j*4]+a[4+i]*b[j*4+1]+a[8+i]*b[j*4+2]+a[12+i]*b[j*4+3]}return m}
+function mat4RotateX(a,r){const c=Math.cos(r),s=Math.sin(r),m=mat4();
+m[5]=c;m[6]=s;m[9]=-s;m[10]=c;return mat4Multiply(a,m)}
+function mat4RotateY(a,r){const c=Math.cos(r),s=Math.sin(r),m=mat4();
+m[0]=c;m[2]=-s;m[8]=s;m[10]=c;return mat4Multiply(a,m)}
+function mat4RotateZ(a,r){const c=Math.cos(r),s=Math.sin(r),m=mat4();
+m[0]=c;m[1]=s;m[4]=-s;m[5]=c;return mat4Multiply(a,m)}
+function mat4Translate(a,t){const m=mat4();m[12]=t[0];m[13]=t[1];m[14]=t[2];return mat4Multiply(a,m)}
+function mat4FromRotation(axis,angle){
+const x=axis[0],y=axis[1],z=axis[2],c=Math.cos(angle),s=Math.sin(angle),t=1-c;
+const m=new Float32Array(16);
+m[0]=t*x*x+c;m[1]=t*x*y+s*z;m[2]=t*x*z-s*y;m[3]=0;
+m[4]=t*x*y-s*z;m[5]=t*y*y+c;m[6]=t*y*z+s*x;m[7]=0;
+m[8]=t*x*z+s*y;m[9]=t*y*z-s*x;m[10]=t*z*z+c;m[11]=0;
+m[12]=0;m[13]=0;m[14]=0;m[15]=1;return m}
+function mat4Invert(a){
+const m=new Float32Array(16);
+const a00=a[0],a01=a[1],a02=a[2],a03=a[3],a10=a[4],a11=a[5],a12=a[6],a13=a[7];
+const a20=a[8],a21=a[9],a22=a[10],a23=a[11],a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+const b00=a00*a11-a01*a10,b01=a00*a12-a02*a10,b02=a00*a13-a03*a10;
+const b03=a01*a12-a02*a11,b04=a01*a13-a03*a11,b05=a02*a13-a03*a12;
+const b06=a20*a31-a21*a30,b07=a20*a32-a22*a30,b08=a20*a33-a23*a30;
+const b09=a21*a32-a22*a31,b10=a21*a33-a23*a31,b11=a22*a33-a23*a32;
+let d=b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06;
+if(!d)return m;d=1/d;
+m[0]=(a11*b11-a12*b10+a13*b09)*d;m[1]=(a02*b10-a01*b11-a03*b09)*d;
+m[2]=(a31*b05-a32*b04+a33*b03)*d;m[3]=(a22*b04-a21*b05-a23*b03)*d;
+m[4]=(a12*b08-a10*b11-a13*b07)*d;m[5]=(a00*b11-a02*b08+a03*b07)*d;
+m[6]=(a32*b02-a30*b05-a33*b01)*d;m[7]=(a20*b05-a22*b02+a23*b01)*d;
+m[8]=(a10*b10-a11*b08+a13*b06)*d;m[9]=(a01*b08-a00*b10-a03*b06)*d;
+m[10]=(a30*b04-a31*b02+a33*b00)*d;m[11]=(a21*b02-a20*b04-a23*b00)*d;
+m[12]=(a11*b07-a10*b09-a12*b06)*d;m[13]=(a00*b09-a01*b07+a02*b06)*d;
+m[14]=(a31*b01-a30*b03-a32*b00)*d;m[15]=(a20*b03-a21*b01+a22*b00)*d;return m}
+function mat4TransformPoint(m,p){
+const w=m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];
+return[(m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12])/w,
+(m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13])/w,
+(m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14])/w]}
+function mat4TransformDir(m,d){
+return[m[0]*d[0]+m[4]*d[1]+m[8]*d[2],
+m[1]*d[0]+m[5]*d[1]+m[9]*d[2],
+m[2]*d[0]+m[6]*d[1]+m[10]*d[2]]}
+
+// ===== WEBGL SETUP =====
+const canvas=document.getElementById('gl');
+const gl=canvas.getContext('webgl',{antialias:true,alpha:false});
+if(!gl){document.getElementById('no-webgl').style.display='block';return}
+
+function resizeCanvas(){
+const dpr=Math.min(window.devicePixelRatio||1,2);
+const r=canvas.getBoundingClientRect();
+canvas.width=r.width*dpr;canvas.height=r.height*dpr;
+gl.viewport(0,0,canvas.width,canvas.height)}
+resizeCanvas();
+window.addEventListener('resize',resizeCanvas);
+
+// ===== SHADERS =====
+const vsSource=`
+attribute vec3 aPos;
+attribute vec3 aNorm;
+attribute vec3 aColor;
+attribute float aSticker;
+uniform mat4 uProj;
+uniform mat4 uView;
+uniform mat4 uModel;
+uniform mat3 uNormMat;
+varying vec3 vNorm;
+varying vec3 vColor;
+varying float vSticker;
+varying vec3 vWorldPos;
+void main(){
+vec4 wp=uModel*vec4(aPos,1.0);
+vWorldPos=wp.xyz;
+vNorm=normalize(uNormMat*aNorm);
+vColor=aColor;
+vSticker=aSticker;
+gl_Position=uProj*uView*wp;
+}`;
+
+const fsSource=`
+precision mediump float;
+varying vec3 vNorm;
+varying vec3 vColor;
+varying float vSticker;
+varying vec3 vWorldPos;
+uniform vec3 uLightDir1;
+uniform vec3 uLightDir2;
+uniform vec3 uCamPos;
+uniform float uTime;
+void main(){
+vec3 n=normalize(vNorm);
+vec3 baseCol=vColor;
+float stickerMask=vSticker;
+vec3 col;
+if(stickerMask>0.5){
+vec3 light1=normalize(uLightDir1);
+vec3 light2=normalize(uLightDir2);
+vec3 viewDir=normalize(uCamPos-vWorldPos);
+vec3 halfDir1=normalize(light1+viewDir);
+vec3 halfDir2=normalize(light2+viewDir);
+float diff1=max(dot(n,light1),0.0);
+float diff2=max(dot(n,light2),0.0);
+float spec1=pow(max(dot(n,halfDir1),0.0),32.0);
+float spec2=pow(max(dot(n,halfDir2),0.0),16.0);
+float amb=0.25;
+col=baseCol*(amb+diff1*0.5+diff2*0.3)+vec3(1.0)*spec1*0.4+vec3(1.0)*spec2*0.15;
+}else{
+float amb=0.15;
+col=baseCol*amb;
+}
+col=mix(col,baseCol*0.6,1.0-stickerMask);
+gl_FragColor=vec4(col,1.0);
+}`;
+
+function compileShader(src,type){
+const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){console.error(gl.getShaderInfoLog(s));return null}return s}
+const vs=compileShader(vsSource,gl.VERTEX_SHADER);
+const fs=compileShader(fsSource,gl.FRAGMENT_SHADER);
+const prog=gl.createProgram();gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog,gl.LINK_STATUS))console.error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+const aPos=gl.getAttribLocation(prog,'aPos');
+const aNorm=gl.getAttribLocation(prog,'aNorm');
+const aColor=gl.getAttribLocation(prog,'aColor');
+const aSticker=gl.getAttribLocation(prog,'aSticker');
+const uProj=gl.getUniformLocation(prog,'uProj');
+const uView=gl.getUniformLocation(prog,'uView');
+const uModel=gl.getUniformLocation(prog,'uModel');
+const uNormMat=gl.getUniformLocation(prog,'uNormMat');
+const uLightDir1=gl.getUniformLocation(prog,'uLightDir1');
+const uLightDir2=gl.getUniformLocation(prog,'uLightDir2');
+const uCamPos=gl.getUniformLocation(prog,'uCamPos');
+const uTime=gl.getUniformLocation(prog,'uTime');
+
+gl.enable(gl.DEPTH_TEST);
+gl.enable(gl.CULL_FACE);
+gl.cullFace(gl.BACK);
+
+// ===== GEOMETRY =====
+const CHAMFER=0.06, STICKER_OFFSET=0.52, STICKER_SIZE=0.78, STICKER_THICK=0.02;
+const PIECE_SIZE=0.48;
+
+function createPieceMesh(){
+const verts=[],norms=[],colors=[],stickers=[],indices=[];
+let vi=0;
+
+// Build a chamfered cube piece
+function addTri(a,b,c,nc,clr,stk){
+verts.push(...a,...b,...c);
+norms.push(...nc,...nc,...nc);
+colors.push(...clr,...clr,...clr);
+stickers.push(stk,...stk,...stk);
+indices.push(vi,vi+1,vi+2);vi+=3}
+
+// 6 faces of the base cube, with chamfered corners
+const s=PIECE_SIZE;
+const faces=[
+{dir:[0,0,1],u:[1,0,0],v:[0,1,1],n:[0,0,1],name:'F'},
+{dir:[0,0,-1],u:[-1,0,0],v:[0,1,-1],n:[0,0,-1],name:'B'},
+{dir:[1,0,0],u:[0,0,1],v:[0,1,1],n:[1,0,0],name:'R'},
+{dir:[-1,0,0],u:[0,0,-1],v:[0,1,-1],n:[-1,0,0],name:'L'},
+{dir:[0,1,0],u:[1,0,0],v:[0,0,1],n:[0,1,0],name:'U'},
+{dir:[0,-1,0],u:[1,0,0],v:[0,0,-1],n:[0,-1,0],name:'D'}
+];
+
+for(const face of faces){
+const cx=face.dir[0]*s, cy=face.dir[1]*s, cz=face.dir[2]*s;
+const u1=face.u[0]*s, u2=face.u[1]*s, u3=face.u[2]*s;
+const v1=face.v[0]*s, v2=face.v[1]*s, v3=face.v[2]*s;
+const nx=face.n[0],ny=face.n[1],nz=face.n[2];
+
+// Main face quad (with chamfer)
+const cham=s-CHAMFER;
+const corners=[
+[xs:cx+u1*cham+v1*cham, cy:cy+u2*cham+v2*cham, cz:cz+u3*cham+v3*cham],
+{x:cx+u1*cham+v1*(-cham), y:cy+u2*cham+v2*(-cham), z:cz+u3*cham+v3*(-cham)},
+{x:cx+u1*(-cham)+v1*(-cham), y:cy+u2*(-cham)+v2*(-cham), z:cz+u3*(-cham)+v3*(-cham)},
+{x:cx+u1*(-cham)+v1*cham, y:cy+u2*(-cham)+v2*cham, z:cz+u3*(-cham)+v3*cham}
+];
+
+// Actually let me simplify - create a simple cube with sticker
+// Base cube vertices (8 corners)
+const sv=[
+[-s,-s,-s],[s,-s,-s],[s,s,-s],[-s,s,-s],
+[-s,-s,s],[s,-s,s],[s,s,s],[-s,s,s]
+];
+
+// For each face, determine if it's an outer face (has sticker)
+const faceMap={
+'F':{idx:[4,5,6,7],stick:true},
+'B':{idx:[0,1,2,3],stick:true},
+'R':{idx:[1,5,6,2],stick:true},
+'L':{idx:[0,4,7,3],stick:true},
+'U':{idx:[3,7,6,2],stick:true},
+'D':{idx:[0,1,5,4],stick:true}
+};
+
+// Build the piece as a simple cube for now, we'll add stickers separately
+// Actually, let me build proper geometry with stickers as separate meshes
+}
+
+// Simpler approach: each piece is a cube mesh, stickers are separate
+return{verts:[],norms:[],colors:[],stickers:[],indices:[]};
+}
+
+// Let me rebuild geometry properly
+// Each piece: a cube with chamfered edges, plus sticker meshes on outer faces
+function buildPieceGeometry(){
+const allVerts=[],allNorms=[],allColors=[],allStickers=[],allIndices=[];
+let vOffset=0;
+
+const s=PIECE_SIZE;
+const cham=CHAMFER;
+
+// Build a chamfered cube: 6 faces, each is a square with cut corners
+// For each face, we create a ring of triangles around the edge, and a center quad for the sticker
+function addFace(cx,cy,cz, nx,ny,nz, ux,uy,uz, vx,vy,vz, outer){
+const hs=s;
+const ch=cham;
+// 8 points for this face: 4 outer + 4 chamfer corners
+const pts=[];
+for(let i=0;i<4;i++){
+const uSign=i<2?1:-1, vSign=i%2===0?1:-1;
+// Outer corner
+pts.push([cx+nx*0.001+ux*hs*uSign+vx*hs*vSign, cy+ny*0.001+uy*hs*uSign+vz*hs*vSign, cz+nz*0.001+uz*hs*uSign+vz*hs*vSign]);
+// Actually let me use a cleaner approach
+}
+
+// Simple cube face centered at (cx,cy,cz) with normal (nx,ny,nz)
+// and basis vectors (ux,uy,uz) and (vx,vy,vz)
+const half=s;
+const corners=[];
+const signs=[[-1,-1],[1,-1],[1,1],[-1,1]];
+for(const [su,sv] of signs){
+corners.push(
+cx+nx*0.001+ux*half*su+vx*half*sv,
+cy+ny*0.001+uy*half*su+vz*half*sv,
+cz+nz*0.001+uz*half*su+vz*half*sv);
+}
+// 4 corners
+const c0=corners.slice(0,3),c1=corners.slice(3,6),c2=corners.slice(6,9),c3=corners.slice(9,12);
+
+if(outer){
+// Face with sticker: create chamfered quad + sticker
+const stOff=STICKER_OFFSET;
+const stSize=STICKER_SIZE;
+const stThick=STICKER_THICK;
+const stH=stSize/2;
+
+// Sticker verts (raised plane)
+const stCorners=[];
+for(const [su,sv] of signs){
+const sx=ux*stH*su+vx*stH*sv;
+stCorners.push(
+cx+nx*stOff+sx[0],
+cy+ny*stOff+sx[1],
+cz+nz*stOff+sx[2]);
+}
+const st0=stCorners.slice(0,3),st1=stCorners.slice(3,6),st2=stCorners.slice(6,9),st3=stCorners.slice(9,12);
+
+// Sticker top face
+addTri(st0,st1,st2,nx,ny,nz,[1,1,1],1);
+addTri(st1,st3,st2,nx,ny,nz,[1,1,1],1);
+// Sticker sides (thin)
+const stTop=stCorners.slice(0,9);
+const stBot=[];
+for(let i=0;i<3;i++)stBot.push(stCorners[i]);
+for(let i=3;i<6;i++)stBot.push(stCorners[i]);
+for(let i=6;i<9;i++)stBot.push(stCorners[i]);
+// Actually let me just make the sticker a thin box
+const stHl=stH*0.95;
+const stCorners2=[];
+for(const [su,sv] of signs){
+const sx2=ux*stHl*su+vx*stHl*sv;
+stCorners2.push(
+cx+nx*(stOff-stThick)+sx2[0],
+cy+ny*(stOff-stThick)+sx2[1],
+cz+nz*(stOff-stThick)+sx2[2]);
+}
+
+// Build sticker as a small box
+// Top
+addTri(stCorners2.slice(0,3),stCorners2.slice(3,6),stCorners2.slice(6,9),nx,ny,nz,[1,1,1],1);
+addTri(stCorners2.slice(3,6),stCorners2.slice(9,12),stCorners2.slice(6,9),nx,ny,nz,[1,1,1],1);
+// Bottom
+const bn=[-nx,-ny,-nz];
+addTri(stCorners2.slice(9,12),stCorners2.slice(3,6),stCorners2.slice(0,3),bn[0],bn[1],bn[2],[0.3,0.3,0.3],0);
+addTri(stCorners2.slice(3,6),stCorners2.slice(6,9),stCorners2.slice(9,12),bn[0],bn[1],bn[2],[0.3,0.3,0.3],0);
+
+}else{
+// Plain black face
+addTri(c0,c1,c2,nx,ny,nz,[0.05,0.05,0.05],0);
+addTri(c1,c3,c2,nx,ny,nz,[0.05,0.05,0.05],0);
+}
+}
+
+// Face definitions: center, normal, u-basis, v-basis, which faces are outer
+const faceDefs=[
+// Front (z+)
+{center:[0,0,s],normal:[0,0,1],u:[1,0,0],v:[0,1,0],outer:true},
+// Back (z-)
+{center:[0,0,-s],normal:[0,0,-1],u:[-1,0,0],v:[0,1,0],outer:true},
+// Right (x+)
+{center:[s,0,0],normal:[1,0,0],u:[0,0,1],v:[0,1,0],outer:true},
+// Left (x-)
+{center:[-s,0,0],normal:[-1,0,0],u:[0,0,-1],v:[0,1,0],outer:true},
+// Up (y+)
+{center:[0,s,0],normal:[0,1,0],u:[1,0,0],v:[0,0,1],outer:true},
+// Down (y-)
+{center:[0,-s,0],normal:[0,-1,0],u:[1,0,0],v:[0,0,-1],outer:true},
+];
+
+for(const fd of faceDefs){
+addFace(fd.center[0],fd.center[1],fd.center[2],
+fd.normal[0],fd.normal[1],fd.normal[2],
+fd.u[0],fd.u[1],fd.u[2],
+fd.v[0],fd.v[1],fd.v[2],
+fd.outer);
+}
+
+return{verts:new Float32Array(allVerts),norms:new Float32Array(allNorms),
+colors:new Float32Array(allColors),stickers:new Float32Array(allStickers),
+indices:new Uint16Array(allIndices)};
+}
+
+function addTri(a,b,c,nx,ny,nz,clr,stk){
+const vi=allIndices.length;
+allIndices.push(vi,vi+1,vi+2);
+allVerts.push(...a,...b,...c);
+allNorms.push(nx,ny,nz,nx,ny,nz,nx,ny,nz);
+allColors.push(...clr,...clr,...clr);
+allStickers.push(stk,stk,stk);
+}
+
+// We need these in proper scope
+const allVerts=[],allNorms=[],allColors=[],allStickers=[],allIndices=[];
+
+function buildPieceMesh(){
+// Reset
+allVerts.length=0;allNorms.length=0;allColors.length=0;allStickers.length=0;allIndices.length=0;
+
+const s=PIECE_SIZE;
+const cham=CHAMFER;
+
+function addTri(a,b,c,nx,ny,nz,clr,stk){
+const vi=allIndices.length;
+allIndices.push(vi,vi+1,vi+2);
+allVerts.push(...a,...b,...c);
+allNorms.push(nx,ny,nz,nx,ny,nz,nx,ny,nz);
+allColors.push(...clr,...clr,...clr);
+allStickers.push(stk,stk,stk);
+}
+
+const faceDefs=[
+{center:[0,0,s],normal:[0,0,1],u:[1,0,0],v:[0,1,0],outer:true},
+{center:[0,0,-s],normal:[0,0,-1],u:[-1,0,0],v:[0,1,0],outer:true},
+{center:[s,0,0],normal:[1,0,0],u:[0,0,1],v:[0,1,0],outer:true},
+{center:[-s,0,0],normal:[-1,0,0],u:[0,0,-1],v:[0,1,0],outer:true},
+{center:[0,s,0],normal:[0,1,0],u:[1,0,0],v:[0,0,1],outer:true},
+{center:[0,-s,0],normal:[0,-1,0],u:[1,0,0],v:[0,0,-1],outer:true},
+];
+
+for(const fd of faceDefs){
+const cx=fd.center[0],cy=fd.center[1],cz=fd.center[2];
+const nx=fd.normal[0],ny=fd.normal[1],nz=fd.normal[2];
+const ux=fd.u[0],uy=fd.u[1],uz=fd.u[2];
+const vx=fd.v[0],vy=fd.v[1],vz=fd.v[2];
+
+if(fd.outer){
+// Sticker face
+const stOff=STICKER_OFFSET;
+const stH=STICKER_SIZE/2;
+const stThick=STICKER_THICK;
+const stHl=stH*0.92;
+
+// Sticker top corners
+const sc=[];
+const signs=[[-1,-1],[1,-1],[1,1],[-1,1]];
+for(const [su,sv] of signs){
+sc.push([cx+nx*stOff+ux*stHl*su+vx*stHl*sv,
+cy+ny*stOff+uy*stHl*su+vz*stHl*sv,
+cz+nz*stOff+uz*stHl*su+vz*stHl*sv]);
+}
+// Sticker bottom corners
+const sb=[];
+for(const [su,sv] of signs){
+sb.push([cx+nx*(stOff-stThick)+ux*stHl*su+vx*stHl*sv,
+cy+ny*(stOff-stThick)+uy*stHl*su+vz*stHl*sv,
+cz+nz*(stOff-stThick)+uz*stHl*su+vz*stHl*sv]);
+}
+
+// Sticker top
+addTri(sc[0],sc[1],sc[2],nx,ny,nz,[1,1,1],1);
+addTri(sc[1],sc[3],sc[2],nx,ny,nz,[1,1,1],1);
+// Sticker bottom
+const bn=[-nx,-ny,-nz];
+addTri(sb[2],sb[1],sb[0],bn[0],bn[1],bn[2],[0.3,0.3,0.3],0);
+addTri(sb[2],sb[3],sb[1],bn[0],bn[1],bn[2],[0.3,0.3,0.3],0);
+// Sticker sides
+for(let i=0;i<4;i++){
+const j=(i+1)%4;
+const topF=sc[i],topT=sc[j];
+const botF=sb[i],botT=sb[j];
+addTri(topF,topT,botF,nx,ny,nz,[0.8,0.8,0.8],0);
+addTri(topT,botT,botF,nx,ny,nz,[0.8,0.8,0.8],0);
+}
+
+// Face base (around sticker)
+const half=s;
+const fc=[];
+for(const [su,sv] of signs){
+fc.push([cx+nx*0.001+ux*half*su+vx*half*sv,
+cy+ny*0.001+uy*half*su+vz*half*sv,
+cz+nz*0.001+uz*half*su+vz*half*sv]);
+}
+// Chamfered corners - create ring around sticker
+const ch=cham;
+const chamPts=[];
+for(const [su,sv] of signs){
+const dx=ux*su+vx*sv;
+const dl=Math.sqrt(dx*dx);
+const chx=ux*(half*su)-ux*su*ch/vx*sv;
+// Actually just use simple quad for face
+}
+
+// Simple: fill the face with black triangles (the visible part around sticker)
+addTri(fc[0],fc[1],fc[2],nx,ny,nz,[0.08,0.08,0.08],0);
+addTri(fc[1],fc[3],fc[2],nx,ny,nz,[0.08,0.08,0.08],0);
+}else{
+// Plain black inner face
+const half=s;
+const signs=[[-1,-1],[1,-1],[1,1],[-1,1]];
+const fc=[];
+for(const [su,sv] of signs){
+fc.push([cx+nx*0.001+ux*half*su+vx*half*sv,
+cy+ny*0.001+uy*half*su+vz*half*sv,
+cz+nz*0.001+uz*half*su+vz*half*sv]);
+}
+addTri(fc[0],fc[1],fc[2],nx,ny,nz,[0.05,0.05,0.05],0);
+addTri(fc[1],fc[3],fc[2],nx,ny,nz,[0.05,0.05,0.05],0);
+}
+}
+}
+
+buildPieceMesh();
+
+const pieceVertCount=allIndices.length;
+const pieceVertBuf=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,pieceVertBuf);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(allVerts),gl.STATIC_DRAW);
+const pieceNormBuf=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,pieceNormBuf);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(allNorms),gl.STATIC_DRAW);
+const pieceColBuf=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,pieceColBuf);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(allColors),gl.STATIC_DRAW);
+const pieceStkBuf=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,pieceStkBuf);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(allStickers),gl.STATIC_DRAW);
+const pieceIdxBuf=gl.createBuffer();
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,pieceIdxBuf);
+gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(allIndices),gl.STATIC_DRAW);
+
+// Floor geometry
+const floorVerts=[-3,-0.6,-3, 3,-0.6,-3, 3,-0.6,3, -3,-0.6,3];
+const floorNorms=[0,1,0, 0,1,0, 0,1,0, 0,1,0];
+const floorColors=[0.15,0.15,0.2, 0.15,0.15,0.2, 0.15,0.15,0.2, 0.15,0.15,0.2];
+const floorIdx=[0,1,2,0,2,3];
+const floorVBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,floorVBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(floorVerts),gl.STATIC_DRAW);
+const floorNBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,floorNBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(floorNorms),gl.STATIC_DRAW);
+const floorCBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,floorCBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(floorColors),gl.STATIC_DRAW);
+const floorIBuf=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,floorIBuf);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(floorIdx),gl.STATIC_DRAW);
+
+// ===== CUBE STATE =====
+const COLORS={
+U:[1,1,1],D:[1,1,0],F:[0,0.7,0],B:[0,0,1],R:[0.9,0,0],L:[1,0.5,0]
+};
+
+// Piece positions in solved state: (x,y,z) each in {-1,0,1}, excluding (0,0,0)
+const piecePositions=[];
+for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){
+if(x===0&&y===0&&z===0)continue;
+piecePositions.push([x,y,z]);
+}
+
+// Each piece: {pos:[x,y,z], rot:[4x4 matrix], color:face colors}
+// State tracking: 54 sticker colors
+// Kociemba order: U(0-8), R(9-17), F(18-26), D(27-35), L(36-44), B(45-53)
+
+class CubeState{
+constructor(){
+this.pieces=[];
+for(let i=0;i<26;i++){
+const[x,y,z]=piecePositions[i];
+this.pieces.push({
+basePos:[x,y,z],
+pos:[x,y,z],
+rot:mat4(),
+stickerColors:null, // set per piece
+id:i
+});
+}
+this.moveHistory=[];
+this.redoStack=[];
+this.solved=true;
+}
+
+getPieceAt(x,y,z){
+return this.pieces.find(p=>{
+const rx=Math.round(p.pos[0]),ry=Math.round(p.pos[1]),rz=Math.round(p.pos[2]);
+return rx===x&&ry===y&&rz===z;
+});
+}
+
+getPieceIndex(x,y,z){
+for(let i=0;i<26;i++){
+const p=this.pieces[i];
+const rx=Math.round(p.pos[0]),ry=Math.round(p.pos[1]),rz=Math.round(p.pos[2]);
+if(rx===x&&ry===y&&rz===z)return i;
+}return -1;
+}
+
+// Get sticker color at face position (relative to piece)
+// For a piece at (x,y,z), the sticker colors depend on which faces are outer
+getStickerColors(piece){
+const[x,y,z]=piece.pos;
+const colors={};
+// Check each of the 6 directions
+if(x===1)colors.R=COLORS.R;
+if(x===-1)colors.L=COLORS.L;
+if(y===1)colors.U=COLORS.U;
+if(y===-1)colors.D=COLORS.D;
+if(z===1)colors.F=COLORS.F;
+if(z===-1)colors.B=COLORS.B;
+return colors;
+}
+
+// Apply a layer rotation
+// axis: 'x','y','z', layer: -1,0,1, dir: 1 (CW) or -1 (CCW)
+applyMove(axis,layer,dir,animate=true){
+const angle=dir*PI/2;
+const axisVec=axis==='x'?[1,0,0]:axis==='y'?[0,1,0]:[0,0,1];
+const rotMat=mat4FromRotation(axisVec,angle);
+
+// Find pieces in the layer
+const layerPieces=[];
+for(const p of this.pieces){
+const px=Math.round(p.pos[0]),py=Math.round(p.pos[1]),pz=Math.round(p.pos[2]);
+if(axis==='x'&&px===layer)layerPieces.push(p);
+else if(axis==='y'&&py===layer)layerPieces.push(p);
+else if(axis==='z'&&pz===layer)layerPieces.push(p);
+}
+
+// Store previous positions for undo
+const prevPositions=layerPieces.map(p=>[...p.pos,p.rot.slice()]);
+
+// Rotate
+for(const p of layerPieces){
+p.pos=mat4TransformPoint(rotMat,p.pos);
+p.rot=mat4Multiply(rotMat,p.rot);
+}
+
+// Snap to grid
+for(const p of this.pieces){
+p.pos=[Math.round(p.pos[0]),Math.round(p.pos[1]),Math.round(p.pos[2])];
+// Snap rotation to nearest 90-degree multiple
+p.rot=snapMatrix(p.rot);
+}
+
+const moveName=this.getMoveName(axis,layer,dir);
+this.moveHistory.push({axis,layer,dir,prevPositions});
+this.redoStack.length=0;
+this.solved=false;
+return moveName;
+}
+
+undo(){
+if(this.moveHistory.length===0)return;
+const move=this.moveHistory.pop();
+for(let i=0;i<move.prevPositions.length;i++){
+const p=this.pieces.find(pp=>pp.basePos===move.prevPositions[i][0]||
+Math.abs(pp.pos[0]-move.prevPositions[i][0][0])<0.01);
+if(p){
+p.pos=[...move.prevPositions[i][0]];
+p.rot=move.prevPositions[i][1];
+}
+}
+this.redoStack.push(move);
+this.solved=this.checkSolved();
+}
+
+redo(){
+if(this.redoStack.length===0)return;
+const move=this.redoStack.pop();
+const axisVec=move.axis==='x'?[1,0,0]:move.axis==='y'?[0,1,0]:[0,0,1];
+const rotMat=mat4FromRotation(axisVec,move.dir*PI/2);
+const layerPieces=this.pieces.filter(p=>{
+const px=Math.round(p.pos[0]),py=Math.round(p.pos[1]),pz=Math.round(p.pos[2]);
+if(move.axis==='x'&&px===move.layer)return true;
+if(move.axis==='y'&&py===move.layer)return true;
+if(move.axis==='z'&&pz===move.layer)return true;
+return false;
+});
+for(const p of layerPieces){
+p.pos=mat4TransformPoint(rotMat,p.pos);
+p.rot=mat4Multiply(rotMat,p.rot);
+}
+for(const p of this.pieces){
+p.pos=[Math.round(p.pos[0]),Math.round(p.pos[1]),Math.round(p.pos[2])];
+p.rot=snapMatrix(p.rot);
+}
+this.moveHistory.push(move);
+this.solved=this.checkSolved();
+}
+
+getMoveName(axis,layer,dir){
+const faceMap={
+'x':{1:'R',0:'M',-1:'L'},
+'y':{1:'U',0:'E',-1:'D'},
+'z':{1:'F',0:'S',-1:'B'}
+};
+const f=faceMap[axis][layer];
+let name=f;
+if(dir===-1)name+="'";
+return name;
+}
+
+checkSolved(){
+const state=this.getState();
+return state==='UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB';
+}
+
+getState(){
+// Returns 54-character string in Kociemba order
+// U(0-8) top face, R(9-17) right, F(18-26) front, D(27-35) down, L(36-44) left, B(45-53) back
+// Each face: 3x3 grid, left-to-right, top-to-bottom
+const faceOrder=[
+// U face (y=1): 9 positions (x,z) from (-1,1) to (1,-1)
+{axis:'y',val:1,dirs:[[-1,1],[0,1],[1,1],[-1,0],[0,0],[1,0],[-1,-1],[0,-1],[1,-1]],out:'y'},
+// R face (x=1): 9 positions (y,z)
+{axis:'x',val:1,dirs:[[1,1],[1,0],[1,-1],[0,1],[0,0],[0,-1],[-1,1],[-1,0],[-1,-1]],out:'x'},
+// F face (z=1): 9 positions (x,y)
+{axis:'z',val:1,dirs:[[-1,1],[0,1],[1,1],[-1,0],[0,0],[1,0],[-1,-1],[0,-1],[1,-1]],out:'z'},
+// D face (y=-1): 9 positions (x,z)
+{axis:'y',val:-1,dirs:[[-1,1],[0,1],[1,1],[-1,0],[0,0],[1,0],[-1,-1],[0,-1],[1,-1]],out:'y'},
+// L face (x=-1): 9 positions (y,z)
+{axis:'x',val:-1,dirs:[[1,1],[1,0],[1,-1],[0,1],[0,0],[0,-1],[-1,1],[-1,0],[-1,-1]],out:'x'},
+// B face (z=-1): 9 positions (x,y)
+{axis:'z',val:-1,dirs:[[-1,1],[0,1],[1,1],[-1,0],[0,0],[1,0],[-1,-1],[0,-1],[1,-1]],out:'z'},
+];
+
+const result=[];
+for(const face of faceOrder){
+for(let i=0;i<9;i++){
+const[dx,dy]=face.dirs[i];
+let px,py,pz;
+if(face.axis==='x'){px=face.val;py=dy;pz=dx}
+else if(face.axis==='y'){px=dx;py=face.val;pz=dy}
+else{px=dx;py=dy;pz=face.val}
+
+const piece=this.pieces.find(p=>{
+const rx=Math.round(p.pos[0]),ry=Math.round(p.pos[1]),rz=Math.round(p.pos[2]);
+return rx===px&&ry===py&&rz===pz;
+});
+
+if(!piece){result.push('?');continue}
+
+// Determine which face normal this position maps to
+// We need to find which of the 6 face normals this sticker points to
+let faceName='?';
+const rot=piece.rot;
+// Transform each face normal and see which one aligns with the face's outward direction
+const faceNormals=[
+{dir:[1,0,0],name:'R'},{dir:[-1,0,0],name:'L'},
+{dir:[0,1,0],name:'U'},{dir:[0,-1,0],name:'D'},
+{dir:[0,0,1],name:'F'},{dir:[0,0,-1],name:'B'}
+];
+
+let maxDot=-Infinity;
+for(const fn of faceNormals){
+const transformed=mat4TransformDir(rot,fn.dir);
+let dot;
+if(face.name==='U'||face.name==='D')dot=transformed[1];
+else if(face.name==='R'||face.name==='L')dot=transformed[0];
+else dot=transformed[2];
+// Actually we need to check which base face normal, after rotation, points in the direction
+// of this face's outward normal
+}
+
+// Simpler: check which base face (R/L/U/D/F/B) this sticker corresponds to
+// A sticker on a piece points outward in a direction. That direction, transformed by the
+// piece's rotation, tells us which face it now belongs to.
+// The base sticker direction (before any rotation) is determined by the piece's base position.
+// For a piece at basePos (bx,by,bz):
+//   if bx=1 it has an R sticker (base dir [1,0,0])
+//   if bx=-1 it has an L sticker (base dir [-1,0,0])
+// etc.
+
+const basePos=piece.basePos;
+const bx=basePos[0],by=basePos[1],bz=basePos[2];
+
+// Find which base face normal this position corresponds to
+// The position (dx,dy) on the face tells us which corner/edge/center of the piece
+// For the output face, we need the color of the sticker at this position.
+// The sticker color is determined by which base face normal, when transformed by the piece's
+// rotation, aligns with the output face's outward normal.
+
+let outNormal;
+if(face.name==='U')outNormal=[0,1,0];
+else if(face.name==='D')outNormal=[0,-1,0];
+else if(face.name==='R')outNormal=[1,0,0];
+else if(face.name==='L')outNormal=[-1,0,0];
+else if(face.name==='F')outNormal=[0,0,1];
+else outNormal=[0,0,-1];
+
+// Find which base face normal, after rotation, points in the direction of outNormal
+let bestName='?';
+let bestDot=-Infinity;
+const baseDirs=[
+{dir:[1,0,0],name:'R',condition:()=>bx===1},
+{dir:[-1,0,0],name:'L',condition:()=>bx===-1},
+{dir:[0,1,0],name:'U',condition:()=>by===1},
+{dir:[0,-1,0],name:'D',condition:()=>by===-1},
+{dir:[0,0,1],name:'F',condition:()=>bz===1},
+{dir:[0,0,-1],name:'B',condition:()=>bz===-1},
+];
+
+for(const bd of baseDirs){
+if(!bd.condition())continue;
+const transformed=mat4TransformDir(piece.rot,bd.dir);
+const dot=transformed[0]*outNormal[0]+transformed[1]*outNormal[1]+transformed[2]*outNormal[2];
+if(dot>bestDot){bestDot=dot;bestName=bd.name}
+}
+
+result.push(bestName);
+}
+}
+return result.join('');
+}
+
+applyMoves(moves){
+for(const m of moves){
+this.applyMove(m.axis,m.layer,m.dir,false);
+}
+}
+
+scramble(){
+const axes=['x','y','z'];
+const layers=[-1,0,1];
+const dirs=[1,-1];
+const moves=[];
+let lastFace='';
+for(let i=0;i<25;i++){
+let axis,layer;
+do{
+axis=axes[Math.floor(Math.random()*3)];
+layer=layers[Math.floor(Math.random()*3)];
+}while((axis==='x'&&layer===1)||(axis==='x'&&layer===-1)||(axis==='y'&&layer===1)||(axis==='y'&&layer===-1)||(axis==='z'&&layer===1)||(axis==='z'&&layer===-1)||(axis===lastFace));
+const dir=dirs[Math.floor(Math.random()*2)];
+moves.push({axis,layer,dir});
+lastFace=axis+(layer===1?'':layer===-1?'\'':'');
+}
+return moves;
+}
+
+solvedState(){
+// Reset all pieces to initial state
+for(let i=0;i<26;i++){
+const[x,y,z]=piecePositions[i];
+this.pieces[i].pos=[x,y,z];
+this.pieces[i].rot=mat4();
+}
+this.moveHistory.length=0;
+this.redoStack.length=0;
+this.solved=true;
+}
+}
+
+function snapMatrix(m){
+const result=new Float32Array(16);
+for(let i=0;i<16;i++){
+const v=m[i];
+if(Math.abs(v)<0.01)result[i]=0;
+else if(Math.abs(v-1)<0.01)result[i]=1;
+else if(Math.abs(v+1)<0.01)result[i]=-1;
+else if(Math.abs(v-0)<0.01)result[i]=0;
+else result[i]=Math.round(v*4)/4;
+}
+return result;
+}
+
+const cube=new CubeState();
+
+// ===== CAMERA =====
+let camDist=5,camTheta=0.6,camPhi=0.5;
+let camTarget=[0,0,0];
+let isDragging=false,lastMouse=[0,0];
+let isRotatingLayer=false,lastLayerDrag=[0,0];
+let cameraInertia=[0,0];
+
+function getCamPos(){
+return[
+camTarget[0]+camDist*Math.sin(camPhi)*Math.cos(camTheta),
+camTarget[1]+camDist*Math.cos(camPhi),
+camTarget[2]+camDist*Math.sin(camPhi)*Math.sin(camTheta)
+];
+}
+
+// ===== RAYCASTING =====
+function screenToRay(sx,sy){
+const rect=canvas.getBoundingClientRect();
+const x=(sx-rect.left)/rect.width*2-1;
+const y=1-(sy-rect.top)/rect.height*2;
+const aspect=rect.width/rect.height;
+const proj=mat4Perspective(PI/4,aspect,0.1,100);
+const camPos=getCamPos();
+const view=mat4LookAt(camPos,camTarget,[0,1,0]);
+const invProj=mat4Invert(proj);
+const invView=mat4Invert(view);
+
+const clipNear=[x,y,-1,1];
+const clipFar=[x,y,1,1];
+const eyeNear=mat4TransformPoint(invProj,clipNear);
+const eyeFar=mat4TransformPoint(invProj,clipFar);
+eyeNear[0]/=eyeNear[3];eyeNear[1]/=eyeNear[3];eyeNear[2]/=eyeNear[3];
+eyeFar[0]/=eyeFar[3];eyeFar[1]/=eyeFar[3];eyeFar[2]/=eyeFar[3];
+
+const worldNear=mat4TransformPoint(invView,[eyeNear[0],eyeNear[1],eyeNear[2]]);
+const worldFar=mat4TransformPoint(invView,[eyeFar[0],eyeFar[1],eyeFar[2]]);
+
+const dir=[worldFar[0]-worldNear[0],worldFar[1]-worldNear[1],worldFar[2]-worldNear[2]];
+const dl=Math.sqrt(dir[0]*dir[0]+dir[1]*dir[1]+dir[2]*dir[2]);
+dir[0]/=dl;dir[1]/=dl;dir[2]/=dl;
+return{origin:worldNear,dir};
+}
+
+function raySphereIntersect(origin,dir,center,radius){
+const oc=[origin[0]-center[0],origin[1]-center[1],origin[2]-center[2]];
+const a=dir[0]*dir[0]+dir[1]*dir[1]+dir[2]*dir[2];
+const b=2*(oc[0]*dir[0]+oc[1]*dir[1]+oc[2]*dir[2]);
+const c=oc[0]*oc[0]+oc[1]*oc[1]+oc[2]*oc[2]-radius*radius;
+const disc=b*b-4*a*c;
+if(disc<0)return null;
+const t=(-b-Math.sqrt(disc))/(2*a);
+return t>0?t:null;
+}
+
+function getLayerFromStickHit(sx,sy){
+const ray=screenToRay(sx,sy);
+const pieceRadius=0.6;
+let best=null,bestDist=Infinity;
+
+for(const p of cube.pieces){
+const t=raySphereIntersect(ray.origin,ray.dir,p.pos,pieceRadius);
+if(t!==null&&t<bestDist){
+bestDist=t;
+best=p;
+}
+}
+
+if(!best)return null;
+
+// Determine which face of the piece was hit
+const hitPoint=[
+ray.origin[0]+ray.dir[0]*bestDist,
+ray.origin[1]+ray.dir[1]*bestDist,
+ray.origin[2]+ray.dir[2]*bestDist
+];
+
+// Transform hit point to piece-local space
+const invRot=mat4Invert(best.rot);
+const localHit=mat4TransformPoint(invRot,[
+hitPoint[0]-best.pos[0],
+hitPoint[1]-best.pos[1],
+hitPoint[2]-best.pos[2]
+]);
+
+// Determine which face was hit based on the normal of the hit point
+let faceAxis,faceSign;
+const abs=[Math.abs(localHit[0]),Math.abs(localHit[1]),Math.abs(localHit[2])];
+if(abs[0]>=abs[1]&&abs[0]>=abs[2]){faceAxis=0;faceSign=localHit[0]>0?1:-1}
+else if(abs[1]>=abs[0]&&abs[1]>=abs[2]){faceAxis=1;faceSign=localHit[1]>0?1:-1}
+else{faceAxis=2;faceSign=localHit[2]>0?1:-1}
+
+const axes=['x','y','z'];
+const layer=best.pos[faceAxis];
+return{axis:axes[faceAxis],layer,sign:faceSign,piece:best};
+}
+
+// ===== ANIMATION =====
+let animQueue=[];
+let currentAnim=null;
+let animStartTime=0;
+let animDuration=250;
+let animStartRot=null;
+let animEndRot=null;
+let animLayerInfo=null;
+
+function queueMove(axis,layer,dir){
+animQueue.push({axis,layer,dir});
+}
+
+function processQueue(){
+if(currentAnim||animQueue.length===0)return;
+const move=animQueue.shift();
+startAnimation(move.axis,move.layer,move.dir);
+}
+
+function startAnimation(axis,layer,dir){
+const angle=dir*PI/2;
+const axisVec=axis==='x'?[1,0,0]:axis==='y'?[0,1,0]:[0,0,1];
+
+const layerPieces=[];
+for(const p of cube.pieces){
+const px=Math.round(p.pos[0]),py=Math.round(p.pos[1]),pz=Math.round(p.pos[2]);
+if(axis==='x'&&px===layer)layerPieces.push(p);
+else if(axis==='y'&&py===layer)layerPieces.push(p);
+else if(axis==='z'&&pz===layer)layerPieces.push(p);
+}
+
+animStartRot=layerPieces.map(p=>p.rot.slice());
+animEndRot=layerPieces.map(p=>mat4Multiply(mat4FromRotation(axisVec,angle),p.rot));
+animLayerInfo={axis,layer,dir,pieces:layerPieces};
+currentAnim={startTime:performance.now(),duration:animDuration};
+}
+
+function updateAnimation(now){
+if(!currentAnim)return;
+const elapsed=now-currentAnim.startTime;
+const t=Math.min(elapsed/currentAnim.duration,1);
+// Ease in-out
+const ease=t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+
+if(animLayerInfo){
+for(let i=0;i<animLayerInfo.pieces.length;i++){
+const p=animLayerInfo.pieces[i];
+const start=animStartRot[i];
+const end=animEndRot[i];
+// Interpolate rotation using quaternion representation
+const q1=mat4ToQuat(start);
+const q2=mat4ToQuat(end);
+const q=slerpQuat(q1,q2,ease);
+p.rot=quatToMat4(q);
+// Interpolate position
+p.pos=[
+startPos[0]+(endPos[0]-startPos[0])*ease,
+startPos[1]+(endPos[1]-startPos[1])*ease,
+startPos[2]+(endPos[2]-startPos[2])*ease
+];
+}
+}
+
+if(t>=1){
+// Complete the move
+completeMove();
+currentAnim=null;
+processQueue();
+}
+}
+
+let startPos=[],endPos=[];
+
+function completeMove(){
+if(!animLayerInfo)return;
+const move=animLayerInfo;
+const axisVec=move.axis==='x'?[1,0,0]:move.axis==='y'?[0,1,0]:[0,0,1];
+const rotMat=mat4FromRotation(axisVec,move.dir*PI/2);
+
+for(const p of move.pieces){
+p.pos=mat4TransformPoint(rotMat,p.pos);
+p.rot=mat4Multiply(rotMat,p.rot);
+}
+for(const p of cube.pieces){
+p.pos=[Math.round(p.pos[0]),Math.round(p.pos[1]),Math.round(p.pos[2])];
+p.rot=snapMatrix(p.rot);
+}
+
+cube.moveHistory.push({axis:move.axis,layer:move.layer,dir:move.dir});
+cube.redoStack.length=0;
+cube.solved=cube.checkSolved();
+}
+
+// Quaternion operations
+function mat4ToQuat(m){
+const trace=m[0]+m[5]+m[10];
+let q=[0,0,0,0];
+if(trace>0){
+const s=0.5/Math.sqrt(trace+1);
+q[3]=0.25/s;q[0]=(m[6]-m[9])*s;q[1]=(m[8]-m[2])*s;q[2]=(m[1]-m[4])*s;
+}else if(m[0]>m[5]&&m[0]>m[10]){
+const s=2*Math.sqrt(1+m[0]-m[5]-m[10]);
+q[0]=0.25*s;q[1]=(m[4]+m[1])/s;q[2]=(m[8]+m[2])/s;q[3]=(m[6]-m[9])/s;
+}else if(m[5]>m[10]){
+const s=2*Math.sqrt(1+m[5]-m[0]-m[10]);
+q[0]=(m[4]+m[1])/s;q[1]=0.25*s;q[2]=(m[9]+m[6])/s;q[3]=(m[8]-m[2])/s;
+}else{
+const s=2*Math.sqrt(1+m[10]-m[0]-m[5]);
+q[0]=(m[8]+m[2])/s;q[1]=(m[9]+m[6])/s;q[2]=0.25*s;q[3]=(m[1]-m[4])/s;
+}
+return q;
+}
+
+function quatToMat4(q){
+const x=q[0],y=q[1],z=q[2],w=q[3];
+const x2=x+x,y2=y+y,z2=z+z;
+const xx=x*x2,xy=x*y2,xz=x*z2;
+const yy=y*y2,yz=y*z2,zz=z*z2;
+const wx=w*x2,wy=w*y2,wz=w*z2;
+const m=new Float32Array(16);
+m[0]=1-(yy+zz);m[1]=xy+wz;m[2]=xz-wy;m[3]=0;
+m[4]=xy-wz;m[5]=1-(xx+zz);m[6]=yz+wx;m[7]=0;
+m[8]=xz+wy;m[9]=yz-wx;m[10]=1-(xx+yy);m[11]=0;
+m[12]=0;m[13]=0;m[14]=0;m[15]=1;
+return m;
+}
+
+function slerpQuat(a,b,t){
+let ax=a[0],ay=a[1],az=a[2],aw=a[3];
+let bx=b[0],by=b[1],bz=b[2],bw=b[3];
+let dot=ax*bx+ay*by+az*bz+aw*bw;
+if(dot<0){dot=-dot;bx=-bx;by=-by;bz=-bz;bw=-bw}
+if((1-dot)>0.0001){
+const theta=Math.acos(dot);
+const sinT=Math.sin(theta);
+const s0=Math.sin((1-t)*theta)/sinT;
+const s1=Math.sin(t*theta)/sinT;
+return[a[0]*s0+b[0]*s1,a[1]*s0+b[1]*s1,a[2]*s0+b[2]*s1,a[3]*s0+b[3]*s1];
+}
+return[ax+(bx-ax)*t,ay+(by-ay)*t,az+(bz-az)*t,aw+(bw-aw)*t];
+}
+
+// ===== RENDERING =====
+function render(now){
+now*=0.001;
+updateAnimation(now);
+
+const aspect=canvas.width/canvas.height;
+const proj=mat4Perspective(PI/4,aspect,0.1,100);
+const camPos=getCamPos();
+const view=mat4LookAt(camPos,camTarget,[0,1,0]);
+
+gl.clearColor(0.08,0.08,0.15,1);
+gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+
+gl.uniformMatrix4fv(uProj,false,proj);
+gl.uniformMatrix4fv(uView,false,view);
+gl.uniform3f(uLightDir1,0.5,0.8,0.3);
+gl.uniform3f(uLightDir2,-0.3,-0.2,-0.5);
+gl.uniform3fv(uCamPos,camPos);
+gl.uniform1f(uTime,now);
+
+// Draw floor
+gl.bindBuffer(gl.ARRAY_BUFFER,floorVBuf);
+gl.enableVertexAttribArray(aPos);
+gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+gl.bindBuffer(gl.ARRAY_BUFFER,floorNBuf);
+gl.vertexAttribPointer(aNorm,3,gl.FLOAT,false,0,0);
+gl.bindBuffer(gl.ARRAY_BUFFER,floorCBuf);
+gl.vertexAttribPointer(aColor,3,gl.FLOAT,false,0,0);
+gl.vertexAttrib1f(aSticker,0);
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,floorIBuf);
+const floorModel=mat4Translate(mat4(),[0,-0.6,0]);
+gl.uniformMatrix4fv(uModel,false,floorModel);
+const normMat=getNormalMatrix(floorModel);
+gl.uniformMatrix3fv(uNormMat,false,normMat);
+gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0);
+
+// Draw pieces
+for(const p of cube.pieces){
+const model=mat4Translate(mat4(),p.pos);
+const model2=mat4Multiply(model,p.rot);
+gl.uniformMatrix4fv(uModel,false,model2);
+const normMat=getNormalMatrix(model2);
+gl.uniformMatrix3fv(uNormMat,false,normMat);
+
+gl.bindBuffer(gl.ARRAY_BUFFER,pieceVertBuf);
+gl.enableVertexAttribArray(aPos);
+gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+gl.bindBuffer(gl.ARRAY_BUFFER,pieceNormBuf);
+gl.vertexAttribPointer(aNorm,3,gl.FLOAT,false,0,0);
+gl.bindBuffer(gl.ARRAY_BUFFER,pieceColBuf);
+gl.vertexAttribPointer(aColor,3,gl.FLOAT,false,0,0);
+gl.bindBuffer(gl.ARRAY_BUFFER,pieceStkBuf);
+gl.vertexAttribPointer(aSticker,1,gl.FLOAT,false,0,0);
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,pieceIdxBuf);
+gl.drawElements(gl.TRIANGLES,pieceVertCount,gl.UNSIGNED_SHORT,0);
+}
+}
+
+function getNormalMatrix(m){
+const inv=getInvertedTranspose(m);
+return[inv[0],inv[1],inv[2],inv[4],inv[5],inv[6],inv[8],inv[9],inv[10]];
+}
+
+function getInvertedTranspose(m){
+const inv=mat4Invert(m);
+return[inv[0],inv[4],inv[8],inv[1],inv[5],inv[9],inv[2],inv[6],inv[10]];
+}
+
+// ===== INPUT =====
+let touchStartDist=0;
+let lastPinchDist=0;
+
+canvas.addEventListener('mousedown',e=>{
+e.preventDefault();
+const hit=getLayerFromStickHit(e.clientX,e.clientY);
+if(hit){
+isRotatingLayer=true;
+lastLayerDrag=[e.clientX,e.clientY];
+}else{
+isDragging=true;
+lastMouse=[e.clientX,e.clientY];
+}
+});
+
+canvas.addEventListener('mousemove',e=>{
+if(isRotatingLayer){
+const dx=e.clientX-lastLayerDrag[0];
+const dy=e.clientY-lastLayerDrag[1];
+if(Math.abs(dx)+Math.abs(dy)>10){
+const hit=getLayerFromStickHit(e.clientX,e.clientY);
+if(hit){
+const absDx=Math.abs(dx),absDy=Math.abs(dy);
+let dir;
+if(absDx>absDy){
+dir=dx>0?1:-1;
+// Determine rotation direction based on face
+let rotDir=dir;
+if(hit.axis==='x')rotDir=-dir;
+if(hit.axis==='z')rotDir=dir;
+queueMove(hit.axis,hit.layer,rotDir);
+}else{
+dir=dy>0?1:-1;
+let rotDir=-dir;
+if(hit.axis==='x')rotDir=-rotDir;
+if(hit.axis==='z')rotDir=-rotDir;
+queueMove(hit.axis,hit.layer,rotDir);
+}
+}
+lastLayerDrag=[e.clientX,e.clientY];
+}
+}else if(isDragging){
+const dx=e.clientX-lastMouse[0];
+const dy=e.clientY-lastMouse[1];
+camTheta-=dx*0.005;
+camPhi=Math.max(0.1,Math.min(PI-0.1,camPhi+dy*0.005));
+lastMouse=[e.clientX,e.clientY];
+}
+});
+
+canvas.addEventListener('mouseup',()=>{isDragging=false;isRotatingLayer=false});
+canvas.addEventListener('mouseleave',()=>{isDragging=false;isRotatingLayer=false});
+
+canvas.addEventListener('wheel',e=>{
+e.preventDefault();
+camDist*=e.deltaY>0?1.1:0.9;
+camDist=Math.max(2.5,Math.min(12,camDist));
+},{passive:false});
+
+// Touch events
+canvas.addEventListener('touchstart',e=>{
+e.preventDefault();
+if(e.touches.length===1){
+const t=e.touches[0];
+const hit=getLayerFromStickHit(t.clientX,t.clientY);
+if(hit){
+isRotatingLayer=true;
+lastLayerDrag=[t.clientX,t.clientY];
+}else{
+isDragging=true;
+lastMouse=[t.clientX,t.clientY];
+}
+}else if(e.touches.length===2){
+const dx=e.touches[0].clientX-e.touches[1].clientX;
+const dy=e.touches[0].clientY-e.touches[1].clientY;
+lastPinchDist=Math.sqrt(dx*dx+dy*dy);
+}
+},{passive:false});
+
+canvas.addEventListener('touchmove',e=>{
+e.preventDefault();
+if(e.touches.length===1&&isRotatingLayer){
+const t=e.touches[0];
+const dx=t.clientX-lastLayerDrag[0];
+const dy=t.clientY-lastLayerDrag[1];
+if(Math.abs(dx)+Math.abs(dy)>10){
+const hit=getLayerFromStickHit(t.clientX,t.clientY);
+if(hit){
+const absDx=Math.abs(dx),absDy=Math.abs(dy);
+let dir;
+if(absDx>absDy){
+dir=dx>0?1:-1;
+let rotDir=dir;
+if(hit.axis==='x')rotDir=-dir;
+if(hit.axis==='z')rotDir=dir;
+queueMove(hit.axis,hit.layer,rotDir);
+}else{
+dir=dy>0?1:-1;
+let rotDir=-dir;
+if(hit.axis==='x')rotDir=-rotDir;
+if(hit.axis==='z')rotDir=-rotDir;
+queueMove(hit.axis,hit.layer,rotDir);
+}
+}
+lastLayerDrag=[t.clientX,t.clientY];
+}
+}else if(e.touches.length===1&&isDragging){
+const t=e.touches[0];
+const dx=t.clientX-lastMouse[0];
+const dy=t.clientY-lastMouse[1];
+camTheta-=dx*0.005;
+camPhi=Math.max(0.1,Math.min(PI-0.1,camPhi+dy*0.005));
+lastMouse=[t.clientX,t.clientY];
+}else if(e.touches.length===2){
+const dx=e.touches[0].clientX-e.touches[1].clientX;
+const dy=e.touches[0].clientY-e.touches[1].clientY;
+const dist=Math.sqrt(dx*dx+dy*dy);
+if(lastPinchDist>0){
+camDist*=lastPinchDist/dist;
+camDist=Math.max(2.5,Math.min(12,camDist));
+}
+lastPinchDist=dist;
+}
+},{passive:false});
+
+canvas.addEventListener('touchend',()=>{isDragging=false;isRotatingLayer=false});
+
+// ===== UI CONTROLS =====
+const moveBtns=document.querySelectorAll('.move-btn');
+moveBtns.forEach(btn=>{
+btn.addEventListener('click',()=>{
+const move=btn.dataset.move;
+const axisMap={U:'y',D:'y',L:'x',R:'x',F:'z',B:'z'};
+const layerMap={U:1,D:-1,L:-1,R:1,F:1,B:-1};
+const dirMap={U:1,D:-1,L:-1,R:1,F:1,B:-1};
+const isInverse=btn.dataset.inverse==='true';
+queueMove(axisMap[move],layerMap[move],isInverse?-dirMap[move]:dirMap[move]);
+btn.dataset.inverse='false';
+});
+});
+
+// Keyboard
+document.addEventListener('keydown',e=>{
+if(e.target.tagName==='INPUT')return;
+const key=e.key.toUpperCase();
+const axisMap={U:'y',D:'y',L:'x',R:'x',F:'z',B:'z'};
+const layerMap={U:1,D:-1,L:-1,R:1,F:1,B:-1};
+const dirMap={U:1,D:-1,L:-1,R:1,F:1,B:-1};
+if(axisMap[key]){
+const dir=dirMap[key]*(e.shiftKey?-1:1);
+queueMove(axisMap[key],layerMap[key],dir);
+}
+});
+
+// Buttons
+document.getElementById('btn-scramble').addEventListener('click',()=>scrambleCube());
+document.getElementById('btn-undo').addEventListener('click',()=>{cube.undo();updateMoveDisplay()});
+document.getElementById('btn-redo').addEventListener('click',()=>{cube.redo();updateMoveDisplay()});
+document.getElementById('btn-solve').addEventListener('click',()=>solveCube());
+document.getElementById('btn-reset').addEventListener('click',()=>{cube.solvedState();resetTimer();updateMoveDisplay()});
+document.getElementById('btn-center').addEventListener('click',()=>{camDist=5;camTheta=0.6;camPhi=0.5;camTarget=[0,0,0]});
+
+function scrambleCube(){
+cube.solvedState();
+const moves=cube.scramble();
+for(const m of moves){
+queueMove(m.axis,m.layer,m.dir);
+}
+startTimer();
+updateMoveDisplay();
+}
+
+function solveCube(){
+// Use move history to reverse
+while(cube.moveHistory.length>0){
+const move=cube.moveHistory.pop();
+queueMove(move.axis,move.layer,-move.dir);
+}
+cube.redoStack.length=0;
+if(cube.checkSolved()){
+cube.solved=true;
+winAnimation();
+}
+updateMoveDisplay();
+}
+
+function updateMoveDisplay(){
+const bar=document.getElementById('moves-bar');
+bar.innerHTML='';
+for(const m of cube.moveHistory){
+const span=document.createElement('span');
+const name=cube.getMoveName(m.axis,m.layer,m.dir);
+span.textContent=name;
+bar.appendChild(span);
+}
+document.getElementById('move-count').textContent=cube.moveHistory.length;
+}
+
+// ===== TIMER =====
+let timerInterval=null;
+let timerStart=0;
+let timerElapsed=0;
+let bestTime=parseFloat(localStorage.getItem('rubikBest'))||null;
+
+function startTimer(){
+if(timerInterval)return;
+timerStart=performance.now()-timerElapsed;
+timerInterval=setInterval(()=>{
+timerElapsed=performance.now()-timerStart;
+document.getElementById('timer').textContent=(timerElapsed/1000).toFixed(2);
+},50);
+}
+
+function stopTimer(){
+if(timerInterval){
+clearInterval(timerInterval);
+timerInterval=null;
+}
+if(timerElapsed>0){
+if(!bestTime||timerElapsed/1000<bestTime){
+bestTime=timerElapsed/1000;
+localStorage.setItem('rubikBest',bestTime.toString());
+}
+document.getElementById('best-time').textContent=bestTime.toFixed(2)+'s';
+}
+}
+
+function resetTimer(){
+stopTimer();
+timerElapsed=0;
+document.getElementById('timer').textContent='0.00';
+}
+
+function winAnimation(){
+stopTimer();
+const msg=document.getElementById('win-msg');
+msg.classList.add('show');
+setTimeout(()=>msg.classList.remove('show'),3000);
+}
+
+// Check solved periodically
+setInterval(()=>{
+if(cube.checkSolved()&&timerElapsed>0&&!cube.solved){
+cube.solved=true;
+winAnimation();
+}
+},200);
+
+// ===== API =====
+window.cubo={
+reiniciar:()=>{cube.solvedState();resetTimer();updateMoveDisplay()},
+aplicar:(str)=>{
+const moves=str.trim().split(/\s+/).filter(s=>s);
+for(const m of moves){
+const axisMap={U:'y',D:'y',L:'x',R:'x',F:'z',B:'z'};
+const layerMap={U:1,D:-1,L:-1,R:1,F:1,B:-1};
+let dir=1;
+if(m.endsWith("'")){dir=-1;m=m.slice(0,-1)}
+if(m.endsWith("2")){dir=2;m=m.slice(0,-1)}
+const axis=axisMap[m];
+const layer=layerMap[m];
+if(axis){
+cube.applyMove(axis,layer,dir,dir===1?false:false);
+}
+}
+cube.solved=cube.checkSolved();
+updateMoveDisplay();
+},
+resolvido:()=>cube.checkSolved(),
+estado:()=>cube.getState()
+};
+
+// ===== INIT =====
+document.getElementById('best-time').textContent=bestTime?bestTime.toFixed(2)+'s':'--';
+
+// ===== MAIN LOOP =====
+function mainLoop(now){
+render(now);
+requestAnimationFrame(mainLoop);
+}
+requestAnimationFrame(mainLoop);
+
+})();
+</script>
+</body>
+</html>

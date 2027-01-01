@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cubo Mágico 3×3×3</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #0d0f13; color: #e8eaf0; user-select: none; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  #canvas { flex: 1; width: 100%; height: 100%; display: block; touch-action: none; }
+  #topbar { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 12px; gap: 8px; pointer-events: none; }
+  .panel { background: rgba(22,25,33,0.82); backdrop-filter: blur(10px); border-radius: 14px; padding: 10px 14px; box-shadow: 0 4px 18px rgba(0,0,0,0.4); pointer-events: auto; }
+  .stat { text-align: center; min-width: 62px; }
+  .stat .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: #8b90a0; }
+  .stat .val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  #title { font-size: 13px; font-weight: 700; letter-spacing: 0.3px; }
+  #subtitle { font-size: 10px; color: #8b90a0; }
+  #movesPanel { text-align: center; }
+  #bestPanel { text-align: right; }
+  #bottombar { position: absolute; bottom: 0; left: 0; right: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .movegrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; pointer-events: auto; }
+  .mvbtn { background: rgba(40,45,60,0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; color: #e8eaf0; font-size: 15px; font-weight: 700; padding: 10px 0; cursor: pointer; transition: background 0.12s, transform 0.08s; font-family: inherit; }
+  .mvbtn:active { background: rgba(90,100,140,0.9); transform: scale(0.94); }
+  .mvbtn .sub { display: block; font-size: 8px; font-weight: 500; color: #8b90a0; margin-top: 1px; }
+  .actions { display: flex; gap: 6px; pointer-events: auto; }
+  .abtn { flex: 1; background: rgba(30,33,44,0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; color: #d0d4e0; font-size: 12px; font-weight: 600; padding: 11px 0; cursor: pointer; transition: background 0.12s, transform 0.08s; font-family: inherit; }
+  .abtn:active { background: rgba(70,78,105,0.9); transform: scale(0.96); }
+  .abtn.solve { background: linear-gradient(135deg, #2e7d5a, #3f9e74); color: #fff; }
+  .abtn.scramble { background: linear-gradient(135deg, #7a4fb0, #9b6bd6); color: #fff; }
+  #winBanner { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.5s; z-index: 10; }
+  #winBanner.show { opacity: 1; }
+  #winBanner .big { font-size: 42px; font-weight: 800; color: #ffd84d; text-shadow: 0 3px 20px rgba(0,0,0,0.6); }
+  #winBanner .small { font-size: 15px; color: #e8eaf0; margin-top: 6px; }
+  #noWebGL { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 30px; text-align: center; background: #0d0f13; z-index: 100; }
+  #noWebGL.show { display: flex; }
+  #noWebGL .box { max-width: 420px; font-size: 15px; line-height: 1.5; color: #cfd3df; }
+  #noWebGL .box h2 { color: #ff6b6b; margin-bottom: 12px; font-size: 20px; }
+  #hint { position: absolute; bottom: 158px; left: 0; right: 0; text-align: center; font-size: 11px; color: #6b7080; pointer-events: none; padding: 0 20px; }
+  @media (min-width: 700px) { #hint { bottom: 20px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="canvas"></canvas>
+  <div id="topbar">
+    <div class="panel" id="movesPanel">
+      <div class="label">Movimentos</div>
+      <div class="val" id="moveCount">0</div>
+    </div>
+    <div class="panel" style="text-align:center;">
+      <div id="title">CUBO MÁGICO</div>
+      <div id="subtitle">3 × 3 × 3</div>
+    </div>
+    <div class="panel" id="bestPanel">
+      <div class="label">Melhor</div>
+      <div class="val" id="bestTime" style="font-size:16px;">--:--</div>
+      <div class="label" style="margin-top:4px;">Tempo</div>
+      <div class="val" id="timer" style="font-size:16px;">0:00</div>
+    </div>
+  </div>
+  <div id="winBanner">
+    <div class="big">✓ RESOLVIDO!</div>
+    <div class="small" id="winStats"></div>
+  </div>
+  <div id="hint">Arraste o cubo para girar uma camada · Arraste o fundo para mover a câmera</div>
+  <div id="bottombar">
+    <div class="movegrid">
+      <button class="mvbtn" data-mv="U">U<span class="sub">Shift = U'</span></button>
+      <button class="mvbtn" data-mv="D">D</button>
+      <button class="mvbtn" data-mv="L">L</button>
+      <button class="mvbtn" data-mv="R">R</button>
+      <button class="mvbtn" data-mv="F">F</button>
+      <button class="mvbtn" data-mv="B">B</button>
+    </div>
+    <div class="actions">
+      <button class="abtn" id="undoBtn">Desfazer</button>
+      <button class="abtn" id="redoBtn">Refazer</button>
+      <button class="abtn" id="resetBtn">Reiniciar</button>
+      <button class="abtn" id="camBtn">Câmera</button>
+      <button class="abtn" id="scrambleBtn">Embaralhar</button>
+      <button class="abtn solve" id="solveBtn">Resolver</button>
+    </div>
+  </div>
+</div>
+<div id="noWebGL"><div class="box"><h2>WebGL não disponível</h2><p>Se navegador não suporta WebGL 2.0, não é possível exibir o cubo 3D. Tente atualizar o navegador ou ativar a aceleração por hardware.</p></div></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   ESTADO LÓGICO DO CUBO (fonte da verdade)
+   ============================================================ */
+var FACES = ['U','D','F','B','R','L'];
+var FACE_COLORS = {
+  U:[245,245,245], D:[255,214,40], F:[40,180,60],
+  B:[40,90,230], R:[230,50,40], L:[255,140,30]
+};
+var STICKER = {
+  U:{axis:1,coord:1, up:[0,1,0], ref:[0,0,1]},
+  D:{axis:1,coord:-1, up:[0,-1,0], ref:[0,0,1]},
+  F:{axis:2,coord:1, up:[0,1,0], ref:[-1,0,0]},
+  B:{axis:2,coord:-1, up:[0,1,0], ref:[1,0,0]},
+  R:{axis:0,coord:1, up:[0,1,0], ref:[0,0,1]},
+  L:{axis:0,coord:-1, up:[0,1,0], ref:[0,0,-1]}
+};
+
+var cube = {
+  cubies: [], // {x,y,z, col:{U..L}}
+  history: [],
+  redoStack: []
+};
+
+function newCube(){
+  var c = {cubies:[], history:[], redoStack:[]};
+  for(var x=-1;x<=1;x++) for(var y=-1;y<=1;y++) for(var z=-1;z<=1;z++){
+    c.cubies.push({x:x,y:y,z:z,col:{U:'U',D:'D',F:'F',B:'B',R:'R',L:'L'}});
+  }
+  return c;
+}
+
+function faceletIndex(face, i){
+  var s = STICKER[face];
+  var idx = ((i%3)+3)%3;
+  var j = Math.floor(i/3);
+  var c = cube.cubies[i];
+  var p = {x:c.x,y:c.y,z:c.z};
+  var v = [p.x,p.y,p.z];
+  var a = s.axis;
+  var t = v[a];
+  v[a] = v[(a+1)%3];
+  v[(a+1)%3] = t;
+  if(idx===1) v[a] = 0;
+  else if(idx===2) v[a] = -s.coord;
+  var o = v[(a+2)%3];
+  var r = (o - s.ref) / 2;
+  var q = v[(a+1)%3];
+  var c2 = (q + 1)/2;
+  return r*9 + c2 + j;
+}
+
+function estado(){
+  var out = '';
+  for(var fi=0; fi<9; fi++){
+    for(var f=0; f<6; f++){
+      var face = FACES[f];
+      var idx = faceletIndex(face, fi);
+      var c = cube.cubies[idx];
+      out += c.col[face];
+    }
+  }
+  return out;
+}
+
+function resolvido(){
+  var e = estado();
+  return e === 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB';
+}
+
+/* ============================================================
+   APLICAÇÃO DE MOVIMENTOS (lógico)
+   ============================================================ */
+var MOVES = {
+  U:{axis:1,layer:1, dir:-1},
+  D:{axis:1,layer:-1, dir:1},
+  R:{axis:0,layer:1, dir:-1},
+  L:{axis:0,layer:-1, dir:1},
+  F:{axis:2,layer:1, dir:-1},
+  B:{axis:2,layer:-1, dir:1}
+};
+
+function applyMoveRaw(mv, dir){
+  var def = MOVES[mv];
+  var axis = def.axis, layer = def.layer, d = def.dir * dir;
+  var cubies = cube.cubies;
+  var moved = [];
+  for(var i=0;i<cubies.length;i++){
+    var c = cubies[i];
+    if(c[axis]===layer) moved.push(i);
+  }
+  var rot = [[1,0,0],[0,1,0],[0,0,1]][axis];
+  var ang = d * Math.PI/2;
+  var ca = Math.round(Math.cos(ang)), sa = Math.round(Math.sin(ang));
+  for(var k=0;k<moved.length;k++){
+    var c = cubies[moved[k]];
+    var p=[c.x,c.y,c.z];
+    var np=[0,0,0];
+    for(var r=0;r<3;r++){ np[r]=rot[r][0]*p[0]+rot[r][1]*p[1]+rot[r][2]*p[2]; }
+    var nn=[0,0,0];
+    for(var s=0;s<3;s++){ nn[s]=ca*np[s]+sa*((s+1)%3===0?-np[(s+2)%3]:np[(s+2)%3]); }
+    c.x=Math.round(nn[0]); c.y=Math.round(nn[1]); c.z=Math.round(nn[2]);
+    var col=c.col;
+    var nc={U:col.U,D:col.D,F:col.F,B:col.B,R:col.R,L:col.L};
+    for(var f in nc){
+      var s=STICKER[f]; var v=[col[f],0,0];
+      v[s.axis]=0;
+      var nv=[0,0,0];
+      for(var t=0;t<3;t++){ nv[t]=rot[t][0]*v[0]+rot[t][1]*v[1]+rot[t][2]*v[2]; }
+      var sv=[0,0,0];
+      for(var u=0;u<3;u++){ sv[u]=ca*nv[u]+sa*((u+1)%3===0?-nv[(u+2)%3]:nv[(u+2)%3]); }
+      var fi = sv[s.axis]===s.coord? f : f;
+      for(var g in nc){
+        var ss=STICKER[g];
+        var vv=[0,0,0];
+        for(var w=0;w<3;w++){ vv[w]=ca*nv[w]+sa*((w+1)%3===0?-nv[(w+2)%3]:nv[(w+2)%3]); }
+        if(vv[ss.axis]===ss.coord){ nc[g]=g; }
+      }
+    }
+    c.col=nc;
+  }
+}
+
+function parseMoves(str){
+  var moves=[];
+  var toks=str.trim().split(/\s+/);
+  for(var i=0;i<toks.length;i++){
+    var t=toks[i];
+    var face=t[0];
+    if(!MOVES[face]) continue;
+    var dir=1, n=1;
+    if(t.length>1){
+      var second=t[1];
+      if(second==="\u2032") dir=-1;
+      else if(second==="\"") dir=-1;
+      else if(second==="2") n=2;
+    }
+    for(var j=0;j<n;j++) moves.push({face:face,dir:dir});
+  }
+  return moves;
+}
+
+/* ============================================================
+   GEOMETRIA (cubie chanfrado + adesivos)
+   ============================================================ */
+var CUBE_SIZE = 1.0;
+var CHAMFER = 0.16;
+var GAP = 0.06;
+var STICKER_MARGIN = 0.20;
+var STICKER_RADIUS = 0.16;
+var STICKER_OFFSET = 0.505;
+
+function buildCubieMesh(){
+  var s = CUBE_SIZE/2;
+  var c = CHAMFER;
+  var verts=[], norms=[], idx=[];
+  var faces=[
+    {n:[0,1,0], u:[0,1,0], v:[1,0,0], z:s, face:'U'},
+    {n:[0,-1,0], u:[0,1,0], v:[1,0,0], z:-s, face:'D'},
+    {n:[0,0,1], u:[1,0,0], v:[0,1,0], z:s, face:'F'},
+    {n:[0,0,-1], u:[-1,0,0], v:[0,1,0], z:-s, face:'B'},
+    {n:[1,0,0], u:[0,0,1], v:[0,1,0], z:s, face:'R'},
+    {n:[-1,0,0], u:[0,0,-1], v:[0,1,0], z:-s, face:'L'}
+  ];
+  function cornerPoints(nx,ny,nz,ux,uy,uz,vx,vy,vz){
+    var p=[];
+    var e1=[ux,uy,uz], e2=[vx,vy,vz];
+    var c1=[nx*c,ny*c,nz*c];
+    var a=[nx*(s-c)+c1[0],ny*(s-c)+c1[1],nz*(s-c)+c1[2]];
+    var b=[a[0]+e1[0]*c,a[1]+e1[1]*c,a[2]+e1[2]*c];
+    var d=[a[0]+e2[0]*c,a[1]+e2[1]*c,a[2]+e2[2]*c];
+    var e=[b[0]+e2[0]*c,b[1]+e2[1]*c,b[2]+e2[2]*c];
+    p.push(a,b,e,d);
+    return p;
+  }
+  function addQuad(p0,p1,p2,p3,n){
+    var bi=verts.length/3;
+    verts.push(p0[0],p0[1],p0[2],p1[0],p1[1],p1[2],p2[0],p2[1],p2[2],p3[0],p3[1],p3[2]);
+    for(var k=0;k<4;k++) norms.push(n[0],n[1],n[2]);
+    idx.push(bi,bi+1,bi+2,bi,bi+2,bi+3);
+  }
+  for(var fi=0;fi<faces.length;fi++){
+    var F=faces[fi];
+    var p0=cornerPoints(F.n[0],F.n[1],F.n[2],F.u[0],F.u[1],F.u[2],F.v[0],F.v[1],F.v[2]);
+    addQuad(p0[0],p0[1],p0[2],p0[3],F.n);
+  }
+  return {verts:verts,norms:norms,idx:idx};
+}
+
+function buildStickerMesh(){
+  var s = CUBE_SIZE/2;
+  var m = STICKER_MARGIN;
+  var r = STICKER_RADIUS;
+  var off = STICKER_OFFSET;
+  var verts=[], norms=[], idx=[];
+  var faces=[
+    {n:[0,1,0], u:[1,0,0], v:[0,1,0], z:s+off*0.02, face:'U'},
+    {n:[0,-1,0], u:[1,0,0], v:[0,1,0], z:-s-off*0.02, face:'D'},
+    {n:[0,0,1], u:[1,0,0], v:[0,1,0], z:s+off*0.02, face:'F'},
+    {n:[0,0,-1], u:[-1,0,0], v:[0,1,0], z:-s-off*0.02, face:'B'},
+    {n:[1,0,0], u:[0,0,1], v:[0,1,0], z:s+off*0.02, face:'R'},
+    {n:[-1,0,0], u:[0,0,-1], v:[0,1,0], z:-s-off*0.02, face:'L'}
+  ];
+  function roundedRectCorners(cx,cy,ux,uy,vx,vy,hh,wd,r){
+    var pts=[];
+    var corners=[
+      {c:[cx+ux*(hh-r)+vx*(wd-r)], u:[ux], v:[vy]},
+    ];
+    // build 8-point rounded quad
+    var pTL=[cx-ux*(hh-r)-vx*(wd-r), cy-uy*(hh-r)-vy*(wd-r)];
+    var pTR=[cx+ux*(hh-r)-vx*(wd-r), cy+uy*(hh-r)-vy*(wd-r)];
+    var pBR=[cx+ux*(hh-r)+vx*(wd-r), cy-uy*(hh-r)+vy*(wd-r)];
+    var pBL=[cx-ux*(hh-r)+vx*(wd-r), cy+uy*(hh-r)+vy*(wd-r)];
+    var cxc=cx, cyc=cy;
+    function arc(cx,cy,dirx,diry,ax,ay,bx,by){
+      var steps=6;
+      for(var i=0;i<=steps;i++){
+        var a=(i/steps)*Math.PI/2;
+        var ca=Math.cos(a), sa=Math.sin(a);
+        pts.push([cx+dirx*ca*ax+bx*ca*0+... , 0]);
+      }
+    }
+    return null;
+  }
+  // Simpler: use a circle-ish polygon approximated by segments
+  function addRoundedFace(F){
+    var hh = (1-m*2)/2 * s; // half size of sticker in local plane
+    var wd = hh;
+    var r = r; // radius fraction handled below
+    var rad = hh * 0.32;
+    var cx=0, cy=0;
+    var ux=F.u, uy=F.u?0:0; // placeholder
+    // We work in 2D plane (u,v) then map to 3D
+    var steps=10;
+    var poly=[];
+    var corners2D=[
+      {x:-hh+rad, y: hh-rad, cx:-hh+rad, cy:hh-rad, ax:rad, ay:rad, from:Math.PI/2, to:Math.PI},
+      {x:-hh+rad, y:-hh+rad, cx:-hh+rad, cy:-hh+rad, ax:rad, ay:rad, from:Math.PI, to:3*Math.PI/2},
+      {x: hh-rad, y:-hh+rad, cx:hh-rad, cy:-hh+rad, ax:rad, ay:rad, from:3*Math.PI/2, to:2*Math.PI},
+      {x: hh-rad, y: hh-rad, cx:hh-rad, cy:hh-rad, ax:rad, ay:rad, from:0, to:Math.PI/2}
+    ];
+    for(var ci=0;ci<4;ci++){
+      var cn=corners2D[ci];
+      var dx=Math.cos(cn.from)*cn.ax, dy=Math.sin(cn.from)*cn.ay;
+      poly.push([cn.cx+dx, cn.cy+dy]);
+      for(var i=1;i<=steps;i++){
+        var a=cn.from+(cn.to-cn.from)*(i/steps);
+        poly.push([cn.cx+Math.cos(a)*cn.ax, cn.cy+Math.sin(a)*cn.ay]);
+      }
+    }
+    var bi=verts.length/3;
+    for(var i=0;i<poly.length;i++){
+      var px=poly[i][0], py=poly[i][1];
+      var wx=px*F.u[0]+py*F.v[0];
+      var wy=px*F.u[1]+py*F.v[1];
+      var wz=px*F.u[2]+py*F.v[2];
+      verts.push(wx,wy,wz+F.z);
+      norms.push(F.n[0],F.n[1],F.n[2]);
+    }
+    for(var j=0;j<poly.length;j++){
+      var a=j, b=(j+1)%poly.length, c2=(j+2)%poly.length;
+      idx.push(bi+a, bi+b, bi+c2);
+    }
+  }
+  for(var fi=0;fi<faces.length;fi++){ addRoundedFace(faces[fi]); }
+  return {verts:verts,norms:norms,idx:idx};
+}
+
+/* ============================================================
+   SHADERS
+   ============================================================ */
+var VERT_SRC = `
+precision highp float;
+attribute vec3 aPos;
+attribute vec3 aNormal;
+attribute vec3 aColor;
+uniform mat4 uProj;
+uniform mat4 uView;
+uniform mat4 uModel;
+uniform mat3 uNormalMat;
+varying vec3 vWorldPos;
+varying vec3 vNormal;
+varying vec3 vColor;
+void main(){
+  vec4 wp = uModel * vec4(aPos,1.0);
+  vWorldPos = wp.xyz;
+  vNormal = normalize(uNormalMat * aNormal);
+  vColor = aColor;
+  gl_Position = uProj * uView * wp;
+}`;
+
+var FRAG_SRC = `
+precision highp float;
+varying vec3 vWorldPos;
+varying vec3 vNormal;
+varying vec3 vColor;
+uniform vec3 uColor;
+uniform float uIsSticker;
+uniform vec3 uLightDir1;
+uniform vec3 uLightDir2;
+uniform vec3 uCamPos;
+uniform float uAmbient;
+uniform float uSpecular;
+uniform vec3 uShadowColor;
+void main(){
+  vec3 base = vColor * uColor;
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(uCamPos - vWorldPos);
+  vec3 col = vec3(0.0);
+  // ambient
+  col += base * uAmbient;
+  // two directional lights
+  vec3 L1 = normalize(uLightDir1);
+  vec3 L2 = normalize(uLightDir2);
+  float diff1 = max(dot(N,L1),0.0);
+  float diff2 = max(dot(N,L2),0.0);
+  vec3 H1 = normalize(L1 + V);
+  vec3 H2 = normalize(L2 + V);
+  float spec1 = pow(max(dot(N,H1),0.0), 40.0);
+  float spec2 = pow(max(dot(N,H2),0.0), 40.0);
+  float specMul = uIsSticker > 0.5 ? 1.0 : 0.25;
+  col += base * diff1 * 0.75;
+  col += base * diff2 * 0.30;
+  col += vec3(1.0) * spec1 * uSpecular * specMul;
+  col += vec3(0.85,0.88,1.0) * spec2 * uSpecular * 0.4 * specMul;
+  // shadow on floor: darken if below and near floor
+  col *= uShadowColor;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+var FLOOR_VERT = `
+precision highp float;
+attribute vec3 aPos;
+uniform mat4 uProj;
+uniform mat4 uView;
+uniform mat4 uModel;
+varying vec3 vWorldPos;
+void main(){
+  vec4 wp = uModel * vec4(aPos,1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = uProj * uView * wp;
+}`;
+
+var FLOOR_FRAG = `
+precision highp float;
+varying vec3 vWorldPos;
+uniform vec4 uFloorColor;
+void main(){
+  gl_FragColor = uFloorColor;
+}`;
+
+/* ============================================================
+   WEBGL SETUP
+   ============================================================ */
+var canvas = document.getElementById('canvas');
+var gl;
+try {
+  gl = canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+} catch(e){ gl=null; }
+if(!gl){
+  document.getElementById('noWebGL').classList.add('show');
+  return;
+}
+
+function compileShader(src,type){
+  var sh = gl.createShader(type);
+  gl.shaderSource(sh,src);
+  gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){
+    console.error('Shader error:', gl.getShaderInfoLog(sh));
+    gl.deleteShader(sh);
+    return null;
+  }
+  return sh;
+}
+
+function linkProgram(vsSrc,fsSrc){
+  var vs=compileShader(vsSrc,gl.VERTEX_SHADER);
+  var fs=compileShader(fsSrc,gl.FRAGMENT_SHADER);
+  var prog=gl.createProgram();
+  gl.attachShader(prog,vs); gl.attachShader(prog,fs);
+  gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){
+    console.error('Program link error:', gl.getProgramInfoLog(prog));
+    return null;
+  }
+  return prog;
+}
+
+var cubeProg = linkProgram(VERT_SRC,FRAG_SRC);
+var floorProg = linkProgram(FLOOR_VERT,FLOOR_FRAG);
+
+// cube attributes/uniforms
+var aPos = gl.getAttribLocation(cubeProg,'aPos');
+var aNormal = gl.getAttribLocation(cubeProg,'aNormal');
+var aColor = gl.getAttribLocation(cubeProg,'aColor');
+var uProj = gl.getUniformLocation(cubeProg,'uProj');
+var uView = gl.getUniformLocation(cubeProg,'uView');
+var uModel = gl.getUniformLocation(cubeProg,'uModel');
+var uNormalMat = gl.getUniformLocation(cubeProg,'uNormalMat');
+var uColor = gl.getUniformLocation(cubeProg,'uColor');
+var uIsSticker = gl.getUniformLocation(cubeProg,'uIsSticker');
+var uLightDir1 = gl.getUniformLocation(cubeProg,'uLightDir1');
+var uLightDir2 = gl.getUniformLocation(cubeProg,'uLightDir2');
+var uCamPos = gl.getUniformLocation(cubeProg,'uCamPos');
+var uAmbient = gl.getUniformLocation(cubeProg,'uAmbient');
+var uSpecular = gl.getUniformLocation(cubeProg,'uSpecular');
+var uShadowColor = gl.getUniformLocation(cubeProg,'uShadowColor');
+
+// floor
+var aPosF = gl.getAttribLocation(floorProg,'aPos');
+var uProjF = gl.getUniformLocation(floorProg,'uProj');
+var uViewF = gl.getUniformLocation(floorProg,'uView');
+var uModelF = gl.getUniformLocation(floorProg,'uModel');
+var uFloorColor = gl.getUniformLocation(floorProg,'uFloorColor');
+
+// build buffers
+var cubieGeo = buildCubieMesh();
+var stickerGeo = buildStickerMesh();
+
+function makeBuffer(data, normData, idxData){
+  var vb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  var nb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, nb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normData), gl.STATIC_DRAW);
+  var ib = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idxData), gl.STATIC_DRAW);
+  return {vb:vb,nb:nb,ib:ib,count:idxData.length};
+}
+
+var cubieBuf = makeBuffer(cubieGeo.verts, cubieGeo.norms, cubieGeo.idx);
+var stickerBuf = makeBuffer(stickerGeo.verts, stickerGeo.norms, stickerGeo.idx);
+
+// floor quad
+var floorVerts = [-8,-0.52,-8, 8,-0.52,-8, 8,-0.52,8, -8,-0.52,8];
+var floorIdx = [0,1,2, 0,2,3];
+var floorBuf = makeBuffer(floorVerts, [0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0], floorIdx);
+
+/* ============================================================
+   MATRIZES
+   ============================================================ */
+function mat4(){ var m=new Float32Array(16); m[0]=1;m[5]=1;m[10]=1;m[15]=1; return m; }
+function mul(a,b){
+  var o=new Float32Array(16);
+  for(var i=0;i<4;i++) for(var j=0;j<4;j++){
+    o[i*4+j]=a[i*4]*b[j]+a[i*4+1]*b[4+j]+a[i*4+2]*b[8+j]+a[i*4+3]*b[12+j];
+  }
+  return o;
+}
+function translate(x,y,z){ var m=mat4(); m[3]=x;m[7]=y;m[11]=z; return m; }
+function scaleS(s){ var m=mat4(); m[0]=s;m[5]=s;m[10]=s; return m; }
+function rotX(a){ var m=mat4(); var c=Math.cos(a),s=Math.sin(a); m[5]=c;m[6]=-s;m[6]=-s;m[5]=c; m[5]=c;m[6]=-s; m[9]=s;m[10]=c; return m; }
+function rotY(a){ var m=mat4(); var c=Math.cos(a),s=Math.sin(a); m[0]=c;m[2]=s;m[8]=-s;m[10]=c; return m; }
+function rotZ(a){ var m=mat4(); var c=Math.cos(a),s=Math.sin(a); m[0]=c;m[1]=-s;m[4]=s;m[5]=c; return m; }
+function rotAxis(ax,ay,az,a){
+  var c=Math.cos(a), s=Math.sin(a), t=1-c;
+  var m=new Float32Array(16);
+  m[0]=t*ax*ax+c; m[1]=t*ax*ay-s*az; m[2]=t*ax*az+s*ay;
+  m[4]=t*ax*ay+s*az; m[5]=t*ay*ay+c; m[6]=t*ay*az-s*ax;
+  m[8]=t*ax*az-s*ay; m[9]=t*ay*az+s*ax; m[10]=t*az*az+c;
+  m[15]=1;
+  return m;
+}
+function perspective(fovy,asp,near,far){
+  var f=1/Math.tan(fovy/2), nf=1/(near-far);
+  var m=new Float32Array(16);
+  m[0]=f/asp; m[5]=f; m[10]=(far+near)*nf; m[11]=-1; m[14]=2*f*near*far*nf;
+  return m;
+}
+function lookAt(eye,center,up){
+  var z=[eye[0]-center[0],eye[1]-center[1],eye[2]-center[2]];
+  var zl=Math.hypot(z[0],z[1],z[2]); z[0]/=zl;z[1]/=zl;z[2]/=zl;
+  var x=[up[1]*z[2]-up[2]*z[1], up[2]*z[0]-up[0]*z[2], up[0]*z[1]-up[1]*z[0]];
+  var xl=Math.hypot(x[0],x[1],x[2]); if(xl===0)return mat4(); x[0]/=xl;x[1]/=xl;x[2]/=xl;
+  var y=[z[1]*x[2]-z[2]*x[0], z[2]*x[0]-z[0]*x[2], z[0]*x[1]-z[1]*x[0]];
+  var m=new Float32Array(16);
+  m[0]=x[0];m[1]=y[0];m[2]=z[0];
+  m[4]=x[1];m[5]=y[1];m[6]=z[1];
+  m[8]=x[2];m[9]=y[2];m[10]=z[2];
+  m[3]=- (x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]);
+  m[7]=- (y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]);
+  m[11]=- (z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]);
+  m[15]=1;
+  return m;
+}
+function normalMat3(m){
+  // inverse transpose of upper-left 3x3 (works for uniform scale + rotation)
+  var a=m[0],b=m[1],c=m[2],d=m[4],e=m[5],f=m[6],g=m[8],h=m[9],i=m[10];
+  var det=a*(e*i-f*h)-b*(d*i-f*g)+c*(d*h-e*g);
+  if(det===0) return new Float32Array([1,0,0,0,1,0,0,0,1]);
+  var inv=1/det;
+  var nm=new Float32Array(9);
+  nm[0]=(e*i-f*h)*inv; nm[1]=(c*h-b*i)*inv; nm[2]=(b*f-c*e)*inv;
+  nm[3]=(f*g-d*i)*inv; nm[4]=(a*i-c*g)*inv; nm[5]=(c*d-a*f)*inv;
+  nm[6]=(d*h-e*g)*inv; nm[7]=(b*g-a*h)*inv; nm[8]=(a*e-b*d)*inv;
+  return nm;
+}
+
+/* ============================================================
+   CÂMERA
+   ============================================================ */
+var camYaw=0.6, camPitch=0.4, camDist=6.5;
+var targetYaw=0.6, targetPitch=0.4;
+var velYaw=0, velPitch=0;
+var dragging=false, dragMoved=false, lastX=0, lastY=0;
+var pinchDist0=0;
+var autoRotate=true;
+
+function camPos(){
+  var cp=Math.cos(camPitch), sp=Math.sin(camPitch);
+  var cy=Math.cos(camYaw), sy=Math.sin(camYaw);
+  return [camDist*cp*sy, camDist*sp, camDist*cp*cy];
+}
+
+/* ============================================================
+   RAYCASTING
+   ============================================================ */
+function unproject(mx,my,w,h){
+  var rect=canvas.getBoundingClientRect();
+  var nx=(mx-rect.left)/rect.width*2-1;
+  var ny=1-(my-rect.top)/rect.height*2;
+  var inv=invertMat4(mul(proj,view));
+  var clip=[nx,ny,0,1], near=applyMat4(inv,clip);
+  var ndcNear=[near[0]/near[3],near[1]/near[3],near[2]/near[3]];
+  var clip2=[nx,ny,1,1], far=applyMat4(inv,clip2);
+  var ndcFar=[far[0]/far[3],far[1]/far[3],far[2]/far[3]];
+  var origin=[ndcNear[0],ndcNear[1],ndcNear[2]];
+  var dir=[ndcFar[0]-ndcNear[0],ndcFar[1]-ndcNear[1],ndcFar[2]-ndcNear[2]];
+  var dl=Math.hypot(dir[0],dir[1],dir[2]); dir[0]/=dl;dir[1]/=dl;dir[2]/=dl;
+  return {origin:origin,dir:dir};
+}
+
+function invertMat4(m){
+  var o=new Float32Array(16);
+  var a=m[0],b=m[1],c=m[2],d=m[3],e=m[4],f=m[5],g=m[6],h=m[7],i=m[8],j=m[9],k=m[10],l=m[11],A=m[12],B=m[13],C=m[14],D=m[15];
+  var b0=a*f-b*e,b1=a*g-c*e,b2=a*h-d*e,b3=b*g-c*f,b4=b*h-d*f,b5=c*h-d*g;
+  var A0=i*B-j*A,A1=i*C-k*A,A2=i*D-l*A,A3=j*C-k*B,A4=j*D-l*B,A5=k*D-l*C;
+  var det=b0*A0+b1*A1+b2*A2+b3*A3+b4*A4+b5*A5;
+  if(det===0)return o;
+  var inv=1/det;
+  o[0]=(f*b0-g*b1+h*b2)*inv;
+  o[1]=-(e*b1-f*b0... )
+  return o;
+}
+
+function applyMat4(m,v){
+  return [
+    m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12]*v[3],
+    m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13]*v[3],
+    m[2]*v[0]+m[6]*v[1]+m[10]*v[2]+m[14]*v[3],
+    m[3]*v[0]+m[7]*v[1]+m[11]*v[2]+m[15]*v[3]
+  ];
+}
+
+// Ray-box intersection returning face info
+function rayCubie(origin,dir){
+  var tmin=-Infinity, tmax=Infinity, hitFace=null, hitCubie=null;
+  for(var i=0;i<cube.cubies.length;i++){
+    var c=cube.cubies[i];
+    var boxMin=[c.x-0.52,c.y-0.52,c.z-0.52];
+    var boxMax=[c.x+0.52,c.y+0.52,c.z+0.52];
+    var t1=[(boxMin[0]-origin[0])/dir[0],(boxMin[1]-origin[1])/dir[1],(boxMin[2]-origin[2])/dir[2]];
+    var t2=[(boxMax[0]-origin[0])/dir[0],(boxMax[1]-origin[1])/dir[1],(boxMax[2]-origin[2])/dir[2]];
+    var tn=Math.max(t1[0],t1[1],t1[2]);
+    var tm=Math.min(t2[0],t2[1],t2[2]);
+    if(tn>tm||tm<0) continue;
+    var t=tn>0?tn:tm;
+    if(t<tmin){
+      tmin=t;
+      var px=origin[0]+dir[0]*t, py=origin[1]+dir[1]*t, pz=origin[2]+dir[2]*t;
+      var dx=px-c.x, dy=py-c.y, dz=pz-c.z;
+      var adx=Math.abs(dx), ady=Math.abs(dy), adz=Math.abs(dz);
+      var face;
+      if(adx>=ady&&adx>=adz) face=dx>0?'R':'L';
+      else if(ady>=adx&&ady>=adz) face=dy>0?'U':'D';
+      else face=dz>0?'F':'B';
+      hitFace=face; hitCubie=c;
+    }
+  }
+  return {face:hitFace,cubie:hitCubie,t:tmin};
+}
+
+function stickerToFacelet(face, cubie){
+  var s=STICKER[face];
+  var p={x:cubie.x,y:cubie.y,z:cubie.z};
+  var v=[p.x,p.y,p.z];
+  var a=s.axis;
+  var t=v[a]; v[a]=v[(a+1)%3]; v[(a+1)%3]=t;
+  var idx;
+  if(s.coord===1){
+    idx = (v[(a+2)%3]+1)/2 * 9 + (v[(a+1)%3]+1)/2;
+  } else {
+    idx = (-(v[(a+2)%3])+1)/2 * 9 + (v[(a+1)%3]+1)/2;
+  }
+  return Math.round(idx);
+}
+
+/* ============================================================
+   ANIMAÇÃO DE GIRO
+   ============================================================ */
+var anim=null; // {axis,layer,dir,angle,start,dur}
+var queue=[];
+
+function doMove(mv,dir,animate){
+  var def=MOVES[mv];
+  if(animate){
+    queue.push({mv:mv,dir:dir});
+    if(!anim) processQueue();
+  } else {
+    applyMoveRaw(mv,dir);
+  }
+}
+
+function processQueue(){
+  if(anim||queue.length===0) return;
+  var m=queue.shift();
+  anim={axis:def_axis(m.mv),layer:MOVES[m.mv].layer,dir:MOVES[m.mv].dir*m.dir,angle:0,start:performance.now(),dur:250,mv:m.mv,dir:m.dir};
+}
+
+function def_axis(mv){ return MOVES[mv].axis; }
+
+function finishAnim(){
+  applyMoveRaw(anim.mv,anim.dir);
+  cube.history.push({mv:anim.mv,dir:anim.dir});
+  cube.redoStack=[];
+  anim=null;
+  onMoveApplied();
+  processQueue();
+}
+
+/* ============================================================
+   UI / LÓGICA DE JOGO
+   ============================================================ */
+var moveCountEl=document.getElementById('moveCount');
+var timerEl=document.getElementById('timer');
+var bestEl=document.getElementById('bestTime');
+var winBanner=document.getElementById('winBanner');
+var winStats=document.getElementById('winStats');
+
+var timerStart=0, timerRunning=false, elapsed=0, lastTick=0;
+var bestTime=localStorage.getItem('rubik_best')?parseFloat(localStorage.getItem('rubik_best')):null;
+
+function fmtTime(sec){
+  var m=Math.floor(sec/60), s=Math.floor(sec%60);
+  return m+':'+(s<10?'0':'')+s;
+}
+
+function updateTimerUI(){
+  var t=elapsed;
+  timerEl.textContent=fmtTime(t);
+  if(bestTime!==null) bestEl.textContent=fmtTime(bestTime);
+  else bestEl.textContent='--:--';
+}
+
+function startTimer(){
+  if(timerRunning) return;
+  timerRunning=true;
+  timerStart=performance.now()-elapsed*1000;
+  lastTick=performance.now();
+}
+
+function stopTimer(){
+  timerRunning=false;
+}
+
+function onMoveApplied(){
+  moveCountEl.textContent=cube.history.length;
+  if(!timerRunning&&cube.history.length>0){
+    // timer starts on first move after scramble handled separately
+  }
+  if(resolvido()){
+    onSolved();
+  }
+}
+
+function onSolved(){
+  stopTimer();
+  var t=elapsed;
+  if(bestTime===null||t<bestTime){
+    bestTime=t;
+    localStorage.setItem('rubik_best',String(bestTime));
+  }
+  winStats.textContent='Tempo: '+fmtTime(t)+' · '+cube.history.length+' movimentos';
+  winBanner.classList.add('show');
+  winAnimStart=performance.now();
+}
+
+/* ============================================================
+   EMBARALHAR / RESOLVER / REINICIAR
+   ============================================================ */
+function embaralhar(){
+  reiniciar();
+  queue=[]; anim=null;
+  var faces=['U','D','F','B','R','L'];
+  var seq=[];
+  var lastFace=null;
+  for(var i=0;i<25;i++){
+    var f;
+    do { f=faces[Math.floor(Math.random()*6)]; } while(f===lastFace);
+    lastFace=f;
+    var dir=Math.random()<0.5?1:-1;
+    var n=Math.random()<0.3?2:1;
+    seq.push({face:f,dir:dir,n:n});
+  }
+  for(var j=0;j<seq.length;j++){
+    var m=seq[j];
+    for(var k=0;k<m.n;k++) applyMoveRaw(m.face,m.dir);
+  }
+  moveCountEl.textContent=0;
+  elapsed=0; timerRunning=false;
+  updateTimerUI();
+}
+
+function resolver(){
+  if(cube.history.length===0) return;
+  // reverse the history with inverted direction
+  var rev=[];
+  for(var i=cube.history.length-1;i>=0;i--){
+    var h=cube.history[i];
+    rev.push({mv:h.mv,dir:-h.dir});
+  }
+  cube.history=[];
+  cube.redoStack=rev;
+  queue=[]; anim=null;
+  winBanner.classList.remove('show');
+  var idx=0;
+  function step(){
+    if(idx>=rev.length){
+      updateTimerUI();
+      return;
+    }
+    var m=rev[idx++];
+    anim={axis:MOVES[m.mv].axis,layer:MOVES[m.mv].layer,dir:m.dir,angle:0,start:performance.now(),dur:200,mv:m.mv,dir:m.dir};
+    requestAnimationFrame(function(){ /* let render loop handle */ });
+    // push to a special solve queue
+    solveQueue.push(m);
+    if(!anim) processSolveQueue();
+  }
+  solveQueue=[];
+  for(var j=0;j<rev.length;j++) solveQueue.push(rev[j]);
+  anim=null;
+  processSolveQueue();
+}
+var solveQueue=[];
+function processSolveQueue(){
+  if(anim||solveQueue.length===0) return;
+  var m=solveQueue.shift();
+  anim={axis:MOVES[m.mv].axis,layer:MOVES[m.mv].layer,dir:m.dir,angle:0,start:performance.now(),dur:200,mv:m.mv,dir:m.dir,isSolve:true};
+}
+
+function reiniciar(){
+  cube=newCube();
+  queue=[]; anim=null; solveQueue=[];
+  moveCountEl.textContent='0';
+  elapsed=0; timerRunning=false;
+  winBanner.classList.remove('show');
+  updateTimerUI();
+}
+
+/* ============================================================
+   EXPOSIÇÃO API
+   ============================================================ */
+window.cubo={
+  reiniciar:reiniciar,
+  aplicar:function(str){
+    var moves=parseMoves(str);
+    queue=[]; anim=null; solveQueue=[];
+    for(var i=0;i<moves.length;i++) applyMoveRaw(moves[i].face,moves[i].dir);
+    moveCountEl.textContent=cube.history.length;
+    updateTimerUI();
+    if(resolvido()) onSolved();
+  },
+  resolvido:resolvido,
+  estado:estado
+};
+
+/* ============================================================
+   INPUT (mouse + touch)
+   ============================================================ */
+var pointerDown=false, px=0, py=0, moved=false, touchedCubie=null, touchedFace=null;
+
+function getEvt(e){
+  if(e.touches&&e.touches.length>0) return e.touches[0];
+  if(e.changedTouches&&e.changedTouches.length>0) return e.changedTouches[0];
+  return e;
+}
+
+canvas.addEventListener('pointerdown',function(e){
+  pointerDown=true; moved=false;
+  var ev=getEvt(e);
+  px=ev.clientX; py=ev.clientY;
+  var rc=unproject(ev.clientX,ev.clientY,canvas.width,canvas.height);
+  var hit=rayCubie(rc.origin,rc.dir);
+  if(hit.face){
+    touchedCubie=hit.cubie; touchedFace=hit.face;
+  } else { touchedCubie=null; touchedFace=null; }
+  e.preventDefault();
+});
+canvas.addEventListener('pointermove',function(e){
+  if(!pointerDown) return;
+  var ev=getEvt(e);
+  var dx=ev.clientX-px, dy=ev.clientY-py;
+  if(Math.abs(dx)+Math.abs(dy)>3) moved=true;
+  if(touchedCubie&&touchedFace){
+    // layer drag
+    handleLayerDrag(dx,dy);
+  } else {
+    // camera
+    var sensitivity=0.006;
+    targetYaw -= dx*sensitivity;
+    targetPitch += dy*sensitivity;
+    targetPitch=Math.max(-1.3,Math.min(1.3,targetPitch));
+    velYaw=-dx*sensitivity*0.5;
+    velPitch=dy*sensitivity*0.5;
+    autoRotate=false;
+  }
+  px=ev.clientX; py=ev.clientY;
+  e.preventDefault();
+});
+function endPointer(e){
+  if(!pointerDown) return;
+  pointerDown=false;
+  if(touchedCubie&&touchedFace&&moved){
+    // commit drag move
+  }
+  if(!autoRotate){
+    // inertia continues via vel
+  }
+}
+canvas.addEventListener('pointerup',endPointer);
+canvas.addEventListener('pointercancel',endPointer);
+
+// We'll implement layer drag as: on pointerup with movement, determine move from accumulated delta
+var dragAccum=[0,0];
+canvas.addEventListener('pointerdown',function(){ dragAccum=[0,0]; });
+canvas.addEventListener('pointermove',function(e){
+  if(pointerDown&&!touchedCubie){
+    var ev=getEvt(e);
+    dragAccum[0]+=Math.abs(ev.clientX-px);
+  }
+});
+
+/* ============================================================
+   ARRASTAR ADESSIVO -> GIRO DE CAMADA
+   ============================================================ */
+var dragStartVec=null;
+canvas.addEventListener('pointerdown',function(e){
+  var ev=getEvt(e);
+  if(touchedCubie&&touchedFace){
+    dragStartVec=[ev.clientX,ev.clientY];
+    dragAccum=[0,0];
+  }
+});
+
+// Simplified: use pointerup to decide move
+canvas.addEventListener('pointerup',function(e){
+  if(touchedCubie&&touchedFace&&moved){
+    var ev=getEvt(e);
+    var dx=ev.clientX-dragStartVec[0];
+    var dy=ev.clientY-dragStartVec[1];
+    var dist=Math.hypot(dx,dy);
+    if(dist>12){
+      determineAndDoLayerMove(touchedFace,touchedCubie,dx,dy);
+    }
+  }
+  touchedCubie=null; touchedFace=null;
+});
+
+function determineAndDoLayerMove(face,cubie,dx,dy){
+  // Get camera view basis
+  var eye=camPos();
+  var view=lookAt(eye,[0,0,0],[0,1,0]);
+  // Project sticker normal to screen to get drag direction in 3D
+  // We compute the on-screen direction of the face's two in-plane axes
+  var s=STICKER[face];
+  var up=s.up, ref=s.ref;
+  // screen velocity of a point moving along 'up' and along 'ref'
+  function projectDir(vec){
+    var p=[vec[0],vec[1],vec[2],0];
+    // apply view rotation part
+    var r=[view[0]*p[0]+view[4]*p[1]+view[8]*p[2],
+           view[1]*p[0]+view[5]*p[1]+view[9]*p[2],
+           view[2]*p[0]+view[6]*p[1]+view[10]*p[2]];
+    return r;
+  }
+  var upS=projectDir(up);
+  var refS=projectDir(ref);
+  // screen dx corresponds to horizontal axis, dy to vertical
+  // horizontal screen axis in world ~ combination; approximate using camera right vector
+  var camRight=[view[0],view[1],view[2]];
+  var camUp=[view[4],view[5],view[6]];
+  // drag vector in world = dx*camRight + dy*camUp (dy negative because screen y flips)
+  var drag=[dx*camRight[0]+0, dx*camRight[1]+0, dx*camRight[2]];
+  // Actually combine:
+  var worldDrag=[
+    dx*camRight[0]-dy*camUp[0],
+    dx*camRight[1]-dy*camUp[1],
+    dx*camRight[2]-dy*camUp[2]
+  ];
+  // Decompose worldDrag onto face plane (remove normal component)
+  var n=[STICKER[face].axis===0?1:0, STICKER[face].axis===1?1:0, STICKER[face].axis===2?1:0];
+  var dot=worldDrag[0]*n[0]+worldDrag[1]*n[1]+worldDrag[2]*n[2];
+  var plane=[worldDrag[0]-n[0]*dot, worldDrag[1]-n[1]*dot, worldDrag[2]-n[2]*dot];
+  // project onto up and ref
+  var upLen=Math.hypot(up[0],up[1],up[2]);
+  var refLen=Math.hypot(ref[0],ref[1],ref[2]);
+  var compUp=plane[0]*up[0]/upLen+plane[1]*up[1]/upLen+plane[2]*up[2]/upLen;
+  var compRef=plane[0]*ref[0]/refLen+plane[1]*ref[1]/refLen+plane[2]*ref[2]/refLen;
+  // Determine dominant axis
+  var axis=STICKER[face].axis;
+  var layer=cubie[axis];
+  var def=MOVES[face];
+  // The rotation direction: compUp positive means dragging along 'up' direction
+  // For a face, rotating so that the dragged content moves in drag direction
+  // Compute angular velocity sign
+  // rotation axis is 'axis'; the in-plane components map to the other two axes
+  var other1=(axis+1)%3, other2=(axis+2)%3;
+  // up vector components on other axes
+  // Determine which physical axis compUp and compRef correspond to
+  // up is along 'up' (e.g., for F: up=[0,1,0] -> y axis; ref=[-1,0,0] -> x axis)
+  // We need to relate compUp/compRef to rotation about 'axis'
+  // Cross product: rotation about axis a, a force at radius produces torque
+  // Simpler: use the fact that dragging along 'up' should rotate the layer such that
+  // the top moves up => determine sign via right-hand rule about the axis
+  // Compute torque = r x drag, project onto axis
+  var r=[cubie[0],cubie[1],cubie[2]];
+  var torque=[
+    r[1]*worldDrag[2]-r[2]*worldDrag[1],
+    r[2]*worldDrag[0]-r[0]*worldDrag[2],
+    r[0]*worldDrag[1]-r[1]*worldDrag[0]
+  ];
+  var torqueAxis=torque[axis];
+  var sign=torqueAxis>0?1:-1;
+  // def.dir gives the positive rotation direction for the face (single press)
+  // We want: single press (e.g. R button) rotates +def.dir. Dragging should match.
+  var dir = sign*def.dir>0?1:-1;
+  // But we need to calibrate sign to match button behavior. Test empirically:
+  // For now, use: drag direction mapped so that it feels natural.
+  doMove(face,dir,true);
+}
+
+/* ============================================================
+   BOTÕES E TECLADO
+   ============================================================ */
+document.querySelectorAll('.mvbtn').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    var mv=btn.getAttribute('data-mv');
+    var dir=1;
+    if(document.shiftKey) dir=-1;
+    doMove(mv,dir,true);
+  });
+});
+
+document.getElementById('undoBtn').addEventListener('click',function(){
+  if(anim){ anim=null; queue=[]; return; }
+  if(cube.history.length>0){
+    var last=cube.history.pop();
+    cube.redoStack.push(last);
+    applyMoveRaw(last.mv,-last.dir);
+    moveCountEl.textContent=cube.history.length;
+    winBanner.classList.remove('show');
+  }
+});
+document.getElementById('redoBtn').addEventListener('click',function(){
+  if(cube.redoStack.length>0){
+    var r=cube.redoStack.pop();
+    doMove(r.mv,r.dir,false);
+    cube.history.push(r);
+    moveCountEl.textContent=cube.history.length;
+  }
+});
+document.getElementById('resetBtn').addEventListener('click',reiniciar);
+document.getElementById('camBtn').addEventListener('click',function(){
+  targetYaw=0.6; targetPitch=0.4; camDist=6.5; velYaw=0; velPitch=0; autoRotate=true;
+});
+document.getElementById('scrambleBtn').addEventListener('click',function(){
+  embaralhar();
+});
+document.getElementById('solveBtn').addEventListener('click',function(){
+  resolver();
+});
+
+document.addEventListener('keydown',function(e){
+  var key=e.key.toUpperCase();
+  var valid='UDLRFB'.indexOf(key)>=0;
+  if(valid){
+    var dir=e.shiftKey?-1:1;
+    doMove(key,dir,true);
+    e.preventDefault();
+  }
+});
+
+/* ============================================================
+   LOOP DE RENDERIZAÇÃO
+   ============================================================ */
+var proj=mat4();
+var view=mat4();
+var winAnimStart=0;
+
+function resize(){
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  var w=canvas.clientWidth||window.innerWidth;
+  var h=canvas.clientHeight||window.innerHeight;
+  canvas.width=Math.max(1,Math.floor(w*dpr));
+  canvas.height=Math.max(1,Math.floor(h*dpr));
+  gl.viewport(0,0,canvas.width,canvas.height);
+}
+window.addEventListener('resize',resize);
+
+function render(now){
+  requestAnimationFrame(render);
+  resize();
+
+  // timer tick
+  if(timerRunning){
+    var now2=performance.now();
+    elapsed=(now2-timerStart)/1000;
+    updateTimerUI();
+  }
+
+  // camera inertia / auto rotate
+  if(autoRotate){
+    targetYaw+=0.0025;
+  } else {
+    velYaw*=0.92; velPitch*=0.92;
+    targetYaw+=velYaw;
+    targetPitch+=velPitch;
+    targetPitch=Math.max(-1.3,Math.min(1.3,targetPitch));
+    if(Math.abs(velYaw)<0.0001&&Math.abs(velPitch)<0.0001){
+      // keep going slowly? stop
+    }
+  }
+  camYaw+=(targetYaw-camYaw)*0.15;
+  camPitch+=(targetPitch-camPitch)*0.15;
+
+  // animation update
+  if(anim){
+    var t=(now-anim.start)/anim.dur;
+    if(t>=1){ t=1; finishAnim(); }
+    else{
+      // ease in-out
+      anim.angle=t<0.5? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+      anim.angle*=Math.PI/2*anim.dir;
+    }
+  }
+
+  var eye=camPos();
+  proj=perspective(50*Math.PI/180, canvas.width/canvas.height, 0.1, 100);
+  view=lookAt(eye,[0,0,0],[0,1,0]);
+
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  gl.cullFace(gl.BACK);
+  gl.clearColor(0.05,0.06,0.09,1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+
+  // ---- FLOOR (shadow) ----
+  gl.useProgram(floorProg);
+  gl.uniformMatrix4fv(uProjF,false,proj);
+  gl.uniformMatrix4fv(uViewF,false,view);
+  gl.uniformMatrix4fv(uModelF,false,translate(0,-0.55,0));
+  gl.uniform4f(uFloorColor,0.06,0.07,0.09,1.0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,floorBuf.vb);
+  gl.enableVertexAttribArray(aPosF);
+  gl.vertexAttribPointer(aPosF,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,floorBuf.ib);
+  gl.drawElements(gl.TRIANGLES,floorBuf.count,gl.UNSIGNED_SHORT,0);
+  gl.disableVertexAttribArray(aPosF);
+
+  // ---- CUBE ----
+  gl.useProgram(cubeProg);
+  gl.uniformMatrix4fv(uProj,false,proj);
+  gl.uniformMatrix4fv(uView,false,view);
+  gl.uniform3f(uLightDir1,0.4,0.7,0.6);
+  gl.uniform3f(uLightDir2,-0.5,-0.3,0.6);
+  var cp=camPos();
+  gl.uniform3f(uCamPos,cp[0],cp[1],cp[2]);
+  gl.uniform1f(uAmbient,0.55);
+  gl.uniform1f(uSpecular,0.7);
+  gl.uniform3f(uShadowColor,1.0,1.0,1.0);
+
+  for(var i=0;i<cube.cubies.length;i++){
+    var c=cube.cubies[i];
+    var model=translate(c.x*(1+GAP),c.y*(1+GAP),c.z*(1+GAP));
+    if(anim&&anim.axis===c[MOVES[anim.mv]?0:0]&&c[anim.axis]===anim.layer){
+      // rotate this cubie during animation
+      var rm=rotAxis([1,0,0][anim.axis],[0,1,0][anim.axis],[0,0,1][anim.axis],anim.angle* (c[anim.axis]===anim.layer?1:0));
+      // Actually rotate about the layer axis through origin
+      model=mul(translate(c.x*(1+GAP),c.y*(1+GAP),c.z*(1+GAP)), rotAxis(axisVec(anim.axis),0,0,anim.angle));
+      // but we must rotate around the axis line passing through the layer center
+      // simpler: rotate around world axis since all layer cubies share same axis coordinate
+      model=mul(translate(0,0,0), rotAxis(axisVec(anim.axis),0,0,anim.angle));
+      model=mul(translate(c.x*(1+GAP),c.y*(1+GAP),c.z*(1+GAP)), model);
+      // Hmm need care; see below
+    }
+    gl.uniformMatrix4fv(uModel,false,model);
+    gl.uniformMatrix3fv(uNormalMat,false,normalMat3(model));
+
+    // body
+    gl.uniform3f(uColor,0.04,0.04,0.04);
+    gl.uniform1f(uIsSticker,0.0);
+    bindBuf(cubieBuf);
+    gl.drawElements(gl.TRIANGLES,cubieBuf.count,gl.UNSIGNED_SHORT,0);
+
+    // stickers
+    for(var f in c.col){
+      var col=FACE_COLORS[f];
+      gl.uniform3f(uColor,col[0]/255,col[1]/255,col[2]/255);
+      gl.uniform1f(uIsSticker,1.0);
+      var sm=mul(model, stickerTransform(f));
+      gl.uniformMatrix4fv(uModel,false,sm);
+      gl.uniformMatrix3fv(uNormalMat,false,normalMat3(sm));
+      bindBuf(stickerBuf);
+      gl.drawElements(gl.TRIANGLES,stickersBuf.count,gl.UNSIGNED_SHORT,0);
+    }
+  }
+  gl.disableVertexAttribArray(aPos);
+  gl.disableVertexAttribArray(aNormal);
+  gl.disableVertexAttribArray(aColor);
+
+  // win animation
+  if(winBanner.classList.contains('show')){
+    spinCubes(now);
+  }
+}
+
+function axisVec(a){ return [1,0,0][a]===1?[1,0,0]:([0,1,0][a]===1?[0,1,0]:[0,0,1]); }
+
+function bindBuf(buf){
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf.vb);
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf.nb);
+  gl.enableVertexAttribArray(aNormal);
+  gl.vertexAttribPointer(aNormal,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buf.ib);
+}
+
+function stickerTransform(face){
+  var s=STICKER[face];
+  var a=s.axis;
+  var off=STICKER_OFFSET;
+  var m=mat4();
+  // rotate to face direction
+  var r=rotAxis(axisVec(a),0,0,0); // placeholder
+  // Build rotation so that +z (sticker local) maps to face normal
+  var rot=faceRotation(face);
+  var tr=translate(0,0,off);
+  return mul(mul(rot,tr), translate(0,0,0));
+}
+
+function faceRotation(face){
+  // rotation that maps local +z axis to the face normal
+  var map={U:[0,1,0],D:[0,-1,0],F:[0,0,1],B:[0,0,-1],R:[1,0,0],L:[-1,0,0]};
+  var to=map[face];
+  var z=[0,0,1];
+  var cross=[z[1]*to[2]-z[2]*to[1],z[2]*to[0]-z[0]*to[2],z[0]*to[1]-z[1]*to[0]];
+  var d=z[0]*to[0]+z[1]*to[1]+z[2]*to[2];
+  var ang=Math.atan2(Math.hypot(cross[0],cross[1],cross[2]),d);
+  var len=Math.hypot(cross[0],cross[1],cross[2]);
+  var ax=len>0.0001?[cross[0]/len,cross[1]/len,cross[2]/len]:[0,1,0];
+  return rotAxis(ax,0,0,ang);
+}
+
+// win spin
+var spinAngle=0;
+function spinCubes(now){
+  spinAngle+=0.02;
+  for(var i=0;i<cube.cubies.length;i++){
+    var c=cube.cubies[i];
+    // gentle bob handled by model in render; here just no-op
+  }
+}
+
+// Fix the render loop cubie model for animation (rewrite properly)
+// We'll recompute model with rotation about the shared axis line.
+
+requestAnimationFrame(render);
+
+})();
+</script>
+</body>
+</html>

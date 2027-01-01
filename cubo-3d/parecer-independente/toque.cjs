@@ -1,0 +1,13 @@
+const {list,launch}=require('./teste.cjs'),fs=require('fs'),path=require('path'),url=require('url')
+;(async()=>{let b=await launch()
+for(let id of [0,5,6,9,11,13,17,29,51,52,91,36,15,28,19,8]){
+let u=url.pathToFileURL(path.resolve('..',list[id].file)).href,p=await b.newPage({offline:true})
+await p.addInitScript(()=>{let old=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,...a){return /webgl/i.test(k)?null:old.call(this,k,...a)}})
+await p.goto(u);let msg=await p.evaluate(()=>document.body.innerText.split('\n').filter(x=>/webgl|acelera|compatível|3D não|gráfico/i.test(x)).join(' ').slice(0,300));await p.close()
+p=await b.newPage({offline:true,hasTouch:true,viewport:{width:390,height:844}})
+await p.goto(u);await p.waitForTimeout(300)
+let c=await p.context().newCDPSession(p),box=await p.locator('canvas').first().boundingBox(),x=195,y=Math.round(box.y+box.height*.47)
+for(let d of [50,60,73,85,95,0])await c.send('Input.dispatchTouchEvent',{type:d===50?'touchStart':d?'touchMove':'touchEnd',touchPoints:d?[{x:x-d,y,id:1},{x:x+d,y,id:2}]:[]})
+await p.waitForTimeout(450);await p.screenshot({path:'zoom'+id+'.jpg',timeout:12000})
+fs.writeFileSync('t'+id+'.json',JSON.stringify({id,msg,solved:await p.evaluate(()=>window.cubo.resolvido())}));await p.close()
+}await b.close()})()

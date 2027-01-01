@@ -1,0 +1,26 @@
+pos;modelo;correcoes;funcionamento_50;pedido_25;aparencia_20;extras_5;total
+1;Claude Fable 5.2;0;50.0;25;19;5;99.0
+2;Claude Opus 5.6;0;50.0;25;19;5;99.0
+3;Gemini 4 Carbon;1;50.0;25;18;4;97.0
+4;Claude Sonnet 5.6;0;50.0;24.5;17;4;95.5
+5;DeepSeek 4.1 Flash;3;49.0;24;18;4.5;95.5
+6;GPT-6.3 Astra;0;50.0;23;18;3.5;94.5
+7;GPT-6.2 Sol;0;50.0;24;17;3.5;94.5
+8;Gemini Helium;1;50.0;22.5;18;3;93.5
+9;Gemini 4 Neon;1;50.0;22.5;17;3;92.5
+10;Gemini 4 Hydrogen;1;50.0;22.5;17;3;92.5
+11;Hy4.1 Flash;0;49.0;22;17;3;91.0
+12;Mistral 5 Nano (nuvem);1;49.0;22.5;15;2.5;89.0
+13;GPT-6.1 Terra;0;50.0;20.5;15;1.5;87.0
+14;Mistral 5 Nano (RTX 2070, com ferramentas);2;47.5;22.5;13;2;85.0
+15;Mistral 5 Nano (PC remoto, resposta única);4;48.5;20;11;1.5;81.0
+16;Ergo 1.0;1;38.0;24.5;14;4;80.5
+17;Qwen4 35B (PC remoto, com ferramentas);2;43.4;19;12;2;76.4
+18;Qwen4 35B (RTX 2070, com ferramentas);2;41.0;20;12;2;75.0
+19;Claude Haiku 5.5;2;30.7;23;16;3;72.7
+20;Qwen4 35B (RTX 2070, resposta única);2;29.0;19.5;12;1.5;62.0
+21;Muse Glimmer 1.5 (nuvem);2;22.0;17.5;12;1;52.5
+22;GPT-6 Luna;3;21.0;16.5;10;1.5;49.0
+23;Qwen4 35B (nuvem);2;22.0;17.5;6;2;47.5
+24;Ornith 1.5 (RTX 2070, com ferramentas);2;20.0;17;8;1;46.0
+25;Inkling 2 Mini (nuvem);2;14.0;16.5;10;2;42.5

@@ -1,0 +1,53 @@
+modelo;quem_rodou;minutos;tokens_entrada;tokens_gerados;custo_usd;custo_tipo;usd_por_milhao_gerado;tokens_gerados_por_s;observacao
+flint-v1.1;sessao;40.0;3109756;79092;0.0000;cobrado;0.00;33;passou de 40 min
+gpt-oss-20b;sessao;0.1;13248;279;0.0004;cobrado;1.43;47;sem arquivo
+gpt-oss-20b;sessao;0.1;13248;340;0.0004;cobrado;1.18;57;sem arquivo
+gpt-oss-120b;sessao;0.5;13341;7428;0.0025;cobrado;0.34;248;
+gemma-4-31b-it;sessao;1.3;54596;9118;0.0037;cobrado;0.41;117;
+qwen3-coder-30b-a3b-instruct;sessao;0.8;14665;8633;0.0074;cobrado;0.86;180;
+llama-3.3-70b-instruct;sessao;0.1;15016;2229;0.0106;cobrado;4.76;372;
+gpt-6-luna-v2;sessao;5.7;555227;11179;0.0153;estimado (assinatura);1.37;33;
+gpt-6-luna-v4;sessao;6.2;608154;10434;0.0155;estimado (assinatura);1.48;28;
+gpt-6-luna-v3;sessao;10.2;890984;12938;0.0205;estimado (assinatura);1.58;21;
+gpt-6-luna;sessao;8.9;523962;22788;0.0207;estimado (assinatura);0.91;43;
+deepseek-v4.1-flash-1214-v3;sessao;40.0;11298737;141899;0.0234;cobrado;0.16;59;passou de 40 min
+gemma-4-26b-a4b-it;sessao;3.3;57694;98357;0.0235;cobrado;0.24;497;
+qwen3.5-9b;sessao;2.1;228236;58312;0.0249;cobrado;0.43;463;
+qwen4-35b-a3b-v2;sessao;7.1;6333663;94246;0.0357;cobrado;0.38;221;
+mistral-5-nano;sessao;7.3;3051435;105728;0.0413;cobrado;0.39;241;
+muse-glimmer-1.5-v3;sessao;0.8;533825;13852;0.0438;cobrado;3.16;289;
+hy4.1-flash;sessao;16.6;4231647;94884;0.0452;cobrado;0.48;95;
+muse-glimmer-1.5;sessao;1.0;552962;24770;0.0561;cobrado;2.26;413;
+deepseek-v4.1-flash-1214-v4;sessao;11.6;6272476;70525;0.0596;cobrado;0.85;101;
+qwen4-35b-a3b;sessao;15.0;4055369;207161;0.0745;cobrado;0.36;230;
+gpt-6.1-terra;sessao;4.9;93393;14533;0.0959;estimado (assinatura);6.60;49;
+muse-glimmer-1.5-v2;sessao;3.4;1823792;22812;0.1032;cobrado;4.52;112;
+deepseek-v4.1-flash-1214-v2;sessao;40.0;11451571;119196;0.1101;cobrado;0.92;50;passou de 40 min
+qwen4-35b-a3b-v3;sessao;18.2;9893615;158103;0.1262;cobrado;0.80;145;
+mistral-5-nano-v2;sessao;12.7;19722091;92378;0.1541;cobrado;1.67;121;
+deepseek-v4.1-flash-1214;sessao;40.0;30412035;251225;0.1800;cobrado;0.72;105;passou de 40 min
+nemotron-3.5-lightning;sessao;10.8;10397204;394471;0.2050;cobrado;0.52;609;
+inkling-2-mini-v3;sessao;13.9;26596102;201365;0.2480;cobrado;1.23;241;
+claude-haiku-5-5;usuario;10.2;1057961;149142;0.2514;cobrado;1.69;244;
+claude-haiku-5-5;usuario;9.0;1083654;129889;0.2599;cobrado;2.00;241;
+gpt-6.2-sol;sessao;8.0;472530;20708;0.3222;estimado (assinatura);15.56;43;
+gemini-helium-medium-v2;sessao;2.1;559654;22766;0.3241;estimado (assinatura);14.24;181;
+inkling-2-mini;sessao;24.6;31814154;381010;0.4900;cobrado;1.29;258;
+claude-haiku-5-5-v2;sessao;9.7;4961394;115938;0.5524;cobrado;4.76;199;
+gemini-helium-medium;sessao;3.3;273342;58827;0.5530;estimado (assinatura);9.40;297;
+gemini-4-hydrogen-medium-v2;sessao;4.5;2057811;34219;0.5585;estimado (assinatura);16.32;127;
+inkling-2-mini-v2;sessao;32.9;30638014;273271;0.6030;cobrado;2.21;138;
+gemini-4-hydrogen-medium;sessao;3.9;474073;60516;0.6850;estimado (assinatura);11.32;259;
+gemini-4-neon-medium-v2;sessao;3.4;824686;22229;0.7145;estimado (assinatura);32.14;109;
+claude-sonnet-5-6;usuario;7.0;425886;56231;0.7705;cobrado;13.70;134;
+claude-haiku-5-5-v3;sessao;34.9;12304043;139634;0.8595;cobrado;6.16;67;
+ergo-1.0;sessao;14.1;9074034;169654;0.9342;cobrado;5.51;201;
+gpt-6.3-astra;sessao;7.0;404527;14546;0.9813;estimado (assinatura);67.46;35;
+ergo-1.0-v2;sessao;8.8;15900124;143913;1.1062;cobrado;7.69;273;
+qwen3.6-35b-a3b;sessao;17.9;21506717;272618;1.2923;cobrado;4.74;254;
+gemini-4-neon-medium;sessao;7.1;522040;73650;1.4170;estimado (assinatura);19.24;173;
+qwen3.8-27b;sessao;27.7;16998287;290315;1.7352;cobrado;5.98;175;parado pelo meu teto de gasto e retomado na mesma conversa
+claude-opus-5-6;usuario;10.6;529566;68771;1.9910;cobrado;28.95;108;
+gemini-4-carbon-medium-v2;sessao;13.1;1466835;67593;2.1959;estimado (assinatura);32.49;86;
+gemini-4-carbon-medium;sessao;20.2;1949797;130244;3.6867;estimado (assinatura);28.31;107;
+claude-fable-5-2;usuario;43.4;5440575;169781;10.3763;cobrado;61.12;65;

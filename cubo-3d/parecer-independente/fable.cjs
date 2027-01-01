@@ -1,0 +1,40 @@
+const {list,launch,ref,sol,moves}=require('./teste.cjs'),fs=require('fs'),path=require('path'),url=require('url')
+;(async()=>{const b=await launch()
+for(let {id,file} of list){if(id!==0)continue
+let p=await b.newPage({offline:true,viewport:{width:1100,height:760}}),r={id},timer=setTimeout(()=>p.close().catch(()=>{}),45000)
+try{
+await p.addInitScript(()=>{
+let frames=new Map(),i=0,t=performance.now()
+window.requestAnimationFrame=fn=>{frames.set(++i,fn);return i};window.cancelAnimationFrame=id=>frames.delete(id)
+performance.now=()=>t
+window.step=(n=1,dt=100)=>{for(let k=0;k<n;k++){t+=dt;let a=frames;frames=new Map();a.forEach(fn=>fn(t))}}
+for(let C of [WebGLRenderingContext,WebGL2RenderingContext])for(let k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','clear']){let old=C.prototype[k];if(old)C.prototype[k]=function(...a){if(!window.skip)return old.apply(this,a)}}
+})
+await p.goto(url.pathToFileURL(path.resolve('..',file)).href);await p.evaluate(()=>step(2,16))
+await p.evaluate(()=>{window.skip=true;step(8)})
+for(let k of ['r','u','Shift+r','f'])await p.keyboard.press(k)
+Object.assign(r,await p.evaluate(({sol,seq,prev,singles})=>{
+let c=window.cubo,st=()=>c.estado(),text=()=>document.body.innerText.slice(0,900),click=re=>{let e=[...document.querySelectorAll('button,[role=button]')].find(e=>re.test([e.innerText,e.title,e.getAttribute('aria-label'),e.id].join(' ')));if(!e)return false;e.click();return true}
+let a={};step(32);a.queue=st()===seq;a.undo=click(/desfazer|undo/i)&&(step(12),st()===prev);a.redo=click(/refazer|redo/i)&&(step(12),st()===seq);a.solve=click(/resolver|solve\b/i)&&(step(35),st()===sol);c.reiniciar();step(15)
+let scramble=click(/embaralhar|scramble/i),last=sol,log=[]
+for(let i=0;i<400;i++){step(1,35);let s=st();if(last!==s){log.push(s);last=s}}
+a.scramble=scramble&&last!==sol;a.changes=log.length;a.log=log;a.before=text();return a
+},{sol,seq:ref("R U R' F"),prev:ref("R U R'"),singles:moves.map(m=>ref(m))}))
+let s=sol;r.turns=r.log.map(v=>{let m=moves.find(m=>[...refMap[m]].map(i=>s[i]).join('')===v);s=v;return m||'?'});delete r.log
+
+r.diag=await p.evaluate(()=>cubo.diagnostico());r.turns=r.diag.ultimoEmbaralhamento.split(' ');if(r.turns.length===25&&!r.turns.includes('?')){
+for(let m of r.turns.slice().reverse()){
+for(let k=0;k<(m[1]==='2'?2:1);k++){await p.keyboard.press((m.length===1?'Shift+':'')+m[0].toLowerCase());await p.evaluate(()=>step(6))}
+}
+r.manual=await p.evaluate(()=>[cubo.resolvido(),localStorage.length,document.body.innerText.slice(0,320)])
+}
+await p.evaluate(()=>{cubo.reiniciar();step(20);cubo.aplicar("F2 B2 R2 L2 U2 D2");step(5)})
+let rect=await p.locator('canvas').first().boundingBox()
+await p.mouse.move(rect.x+30,rect.y+rect.height*.5);await p.mouse.down();await p.mouse.move(rect.x+165,rect.y+rect.height*.5,{steps:12});await p.evaluate(()=>step(35));await p.mouse.up()
+await p.evaluate(()=>{step(80);window.skip=false;step(2)})
+await p.screenshot({path:'rot'+id+'.jpg'})
+}catch(e){r.issue=e.message.slice(0,120)}
+clearTimeout(timer);await p.close().catch(()=>{});fs.writeFileSync('v'+id+'.json',JSON.stringify(r));console.log(id,r.queue,r.undo,r.redo,r.solve,r.changes,r.back,r.issue||'')}
+await b.close()})()
+const refMap=Object.fromEntries(moves.map(m=>[m,ref(m,Array.from({length:54},(_,i)=>String.fromCharCode(65+i)).join('')).split('').map(c=>c.charCodeAt(0)-65)]))
+

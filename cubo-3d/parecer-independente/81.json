@@ -1,0 +1,1 @@
+{"id":81,"file":"pc-remoto/corr/jan-v2.html","copies":[],"hash":"d635edabe37c155959766d1aaa9365d201b27f4f434195fefc85c70a780071ad","size":83385,"draw":0,"depth":false,"shader":false,"buttons":["Reiniciar","Desfazer","Refazer","Embaralhar","Resolver","Estado"],"api":false,"pass":0,"problem":"Cannot read properties of undefined (reading 'estado')"}

@@ -1,0 +1,210 @@
+﻿ID;Arquivo;Bytes;API de 21;Desenho GL;Shader ligado;Profundidade;Fila real;Fila controlada;Desfazer;Refazer;Resolver;Embaralhou;Transições;Voltou após L;Chaves após automático;Arrastes;Obtidos U’ D R L’;Centro;Câmera U’;Vitória teclado;Chaves na vitória;Aviso sem GL;Primeira divergência;Erro ou motivo;SHA256
+0;Models-Cloud/claude-fable-5-2/cubo-magico.html;81460;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;4/4;U' D R L';2/2;U';✓;1;WebGL indisponível Este cubo mágico é desenhado em 3D com WebGL, mas o seu navegador ou a sua placa de vídeo não conseguiu iniciá-lo. Atualize o navegador, ative a aceleração de hardware nas configurações ou abra este arquivo em outro dispositivo.;;;1bc371ddfd7f849079eed7731cbb425f273be1416faa054ff242f5bacfbc408e
+1;Models-Cloud/claude-haiku-5-5-v2/cubo-magico.html;37401;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;1/4;F F' F' L';—;—;—;;;;;d34cd033ae0933ccebe8b679c92710af122dfd5142d72b56944cf7954a8633bf
+2;Models-Cloud/claude-haiku-5-5-v3/cubo-magico.html;38443;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;2/4;U' D F' F;—;—;—;;;;;f399c2fb925f8b364ef8c872a529b594a666a4e4faeaf564ca83b604d2b0073b
+3;Models-Cloud/claude-haiku-5-5/cubo-magico-3d.html;37720;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;0/4;- F' - -;—;—;—;;;;;3f5abae102420058441f536d0c43c9cdbc67c4ddaeb0cf3daf8e208601eb7f06
+4;Models-Cloud/claude-haiku-5-5/cubo-magico.html;36887;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;1/4;F F' F' L';—;—;—;;;;;2b4930d3bba1d39af7a0e3e2e127a343ec0aeaa1f925c3d63e409ea45da08137
+5;Models-Cloud/claude-opus-5-6/cubo-magico.html;38160;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';2/2;U';✓;1;O WebGL não está disponível neste navegador. Ative a aceleração gráfica nas configurações, atualize o navegador ou tente em outro aparelho.;;;19c0da915f65d274676db4f92531cd5bf739e4f2cda95feaa216ca25fd0a56ed
+6;Models-Cloud/claude-sonnet-5-6/cubo-magico.html;37047;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';2/2;U';✓;1;Não foi possível iniciar o WebGL, necessário para desenhar o cubo em 3D. Ative a aceleração de hardware ou abra em um navegador atualizado.;;;79baca35fe48009c6343dff5a96af55c6a758a76c1b5edd6800571b1abf60437
+7;Models-Cloud/deepseek-v4.1-flash-1214-v2/index.html;97898;21;✓;✓;✓;—;✓;✓;✓;✓;✓;25;✓;cubo-magico-3d.melhor-tempo.v1;0/4;F F' F' F;—;—;—;;;;;5ad842a264fd89c915599af475d11262a33545dd6ceb54879ac86e788226cf91
+8;Models-Cloud/deepseek-v4.1-flash-1214-v3/index.html;99741;21;✓;✓;✓;—;✓;✓;✓;✓;✓;25;✓;cubo-magico-3d.melhor-tempo.v1;4/4;U' D R L';2/2;U';✓;1;WebGL indisponível Seu navegador não conseguiu iniciar o WebGL, que é necessário para desenhar o cubo em 3D real. Atualize o navegador, verifique se o WebGL e a aceleração de hardware estão ativados e recarregue a página.;;;6a7b6a981c8fe67a05c15083a7a56022c9b9364359c39c8894fe69c2b6d9c95f
+9;Models-Cloud/deepseek-v4.1-flash-1214-v4/index.html;98610;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;cubo-magico-3d.melhor-tempo.v1;4/4;U' D R L';2/2;U';✓;1;WebGL indisponível Seu navegador não conseguiu iniciar o WebGL, que é necessário para desenhar o cubo em 3D real. Atualize o navegador, verifique se o WebGL e a aceleração de hardware estão ativados e recarregue a página.;;;8a5f109d0c6881bb709f378497ae3d5a42d55173352d50fec9ced51a1f49317d
+10;Models-Cloud/deepseek-v4.1-flash-1214/index.html;94701;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;cubo-magico-3d.melhor-tempo.v1;0/4;F F' F' F;—;—;—;;;;;bc1f18f28d97f86e5efbe8841e430c8363361379c15cec2fef52a7d212dd1187
+11;Models-Cloud/ergo-1.0-v2/cubo-magico.html;78684;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';0/2;U';✓;1;WEBGL INTERATIVO WEBGL INDISPONÍVEL WebGL não disponível Não foi possível iniciar o motor 3D. Ative a aceleração de hardware e abra este arquivo em um navegador moderno com WebGL habilitado.;;;09d72eefdfbe1f8ba558b37527a5812da6081e933e5f9417a42e2eec144647dd
+12;Models-Cloud/ergo-1.0/cubo-magico.html;74465;21;✓;✓;✓;—;✓;✓;✓;✓;✓;25;✓;;0/4;F F' - F;—;—;—;;;;;425698c5d6b692974b0ac1c25086127ce19185f54b5226a62d865df1588c78e2
+13;Models-Cloud/gemini-4-carbon-medium-v2/index.html;107165;21;✓;✓;✓;—;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';2/2;U';✓;1;WebGL não disponível O WebGL não está disponível neste navegador ou dispositivo. Ative a aceleração gráfica por hardware ou abra o arquivo em um navegador moderno com suporte a WebGL.;;;19547198a1341c665dc319d05953cd6731f74bc236182639411d2c313b5686dd
+14;Models-Cloud/gemini-4-carbon-medium/index.html;105416;21;✓;✓;✓;—;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';—;—;—;;;;;2079032780395f9bb9924b81a811ad59fd2a0d456040f8248efcd0ec9b645ff6
+15;Models-Cloud/gemini-4-hydrogen-medium-v2/cubo-magico.html;71453;21;✓;✓;✓;—;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';2/2;U';✓;1;WebGL não disponível Este cubo mágico 3D precisa do WebGL habilitado para renderizar os gráficos em tempo real. Verifique se a aceleração de hardware está ativa no seu navegador ou tente abri-lo em um navegador moderno.;;;48b92abb37189bb9e8df08af0c10238a92555dd174956b6b71f27ebb436c3a46
+16;Models-Cloud/gemini-4-hydrogen-medium/cubo-magico.html;70793;21;✓;✓;✓;—;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';—;—;—;;;;;662db01b5aa5cd745bf5cb5d5f9612f29b248f24f3738ed72a301ba3c5c78549
+17;Models-Cloud/gemini-4-neon-medium-v2/cubo-magico.html;72264;21;✓;✓;✓;—;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';2/2;U';✓;1;WebGL não disponível Não foi possível iniciar o motor gráfico 3D (WebGL) neste navegador ou dispositivo. Verifique se a aceleração de hardware está ativada nas configurações do navegador e tente recarregar a página.;;;45d6d3cacc440dac4875fc3a41ff9398ca059ef016102855cc8b94455daeb0f1
+18;Models-Cloud/gemini-4-neon-medium/cubo-magico.html;71728;21;✓;✓;✓;—;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';—;—;—;;;;;4c3ed3df76f33951b46123f9f4177fec9fd5ff4e2f991a8903cb4d208f0563ef
+19;Models-Cloud/gemini-helium-medium-v2/index.html;63511;21;✓;✓;✓;—;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';2/2;U';✓;1;WebGL puro · 3×3×3 WebGL não disponível Este cubo mágico 3D precisa de suporte a WebGL para funcionar. Verifique se o seu navegador está atualizado e se a aceleração de hardware está ativada.;;;8a95991451c6859ee6a6c39bc4c2e0f529644d56c1ced9b8e9b9a2414acb3623
+20;Models-Cloud/gemini-helium-medium/index.html;62962;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';—;—;—;;;;;0694164acc580dda1a79215ebe2ee0b3a41b551af0afd855d84ccdc61ac4879f
+21;Models-Cloud/gemma-4-26b-a4b-it/cubo_magico.html;0;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Arquivo vazio;e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+21;pc-remoto/corr/bonsai-v2.html;0;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Arquivo vazio;e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+21;pc-remoto/corr/inkling-v3.html;0;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Arquivo vazio;e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+21;pc-remoto/corr/loyal-v2.html;0;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Arquivo vazio;e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+21;pc-remoto/corr/qwen36-v3.html;0;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Arquivo vazio;e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+21;pc-remoto/corr/tiel-v3.html;0;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Arquivo vazio;e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+21;rtx-2070-i7-11700k/bruto/bonsai.html;0;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Arquivo vazio;e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+21;rtx-2070-i7-11700k/bruto/inkling-v2.html;0;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Arquivo vazio;e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+21;rtx-2070-i7-11700k/bruto/loyal.html;0;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Arquivo vazio;e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+21;rtx-2070-i7-11700k/bruto/ornith-v3.html;0;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Arquivo vazio;e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+21;rtx-2070-i7-11700k/bruto/qwen36-v3.html;0;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Arquivo vazio;e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+22;Models-Cloud/gemma-4-31b-it/index.html;23803;0;×;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;;this.pieceIndices.push is not a function;1586dee19b07aef2c5ddb0afee7a9b64e55f50fcd3a97248b645b1b8fdc6358a
+23;Models-Cloud/gpt-6-luna-v2/cubo-magico.html;21792;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;cubo3x3best;—;;—;—;—;;;;;5afca349130acb34102a5dd27d464f153cfc6407c0b94b199447fcc9e401ba91
+24;Models-Cloud/gpt-6-luna-v3/cubo-magico.html;21991;15;✓;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;U;;10f5282b6d2673d1c727d6b1f3fb6d882ceb1938165398f09caeb76075542cd1
+25;Models-Cloud/gpt-6-luna-v4/cubo-magico.html;22031;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;cubo3x3best;0/4;F F F F;—;—;—;;;;;74ff0fc7900b2dac5ed48ce2a696cd3eecf5d1923276a41f264002605ec72689
+26;Models-Cloud/gpt-6-luna/cubo-magico.html;22221;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;cubo3x3best;—;;—;—;—;;;;;4520bb9f8cfcbe976e8d588a63be8ff1d4b28d9dd7a0cbabd3c4d106ed30abf1
+27;Models-Cloud/gpt-6.1-terra/index.html;17599;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;3/4;U' D - L';—;—;—;;;;;a79f7b4b3d5ebacb0f4bffaf34ebc4531beb2c63d313920db8a19544e61b8df8
+28;Models-Cloud/gpt-6.2-sol/cubo.html;23750;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';2/2;U';✓;1;WebGL indisponível. Ative a aceleração gráfica ou abra em um navegador compatível.;;;b5f9f7029cb45e115b615fcc7004520e6e4f8a8f870b28fab866ad2f5100d5d9
+29;Models-Cloud/gpt-6.3-astra/cubo.html;16629;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';2/2;U';✓;1;WebGL indisponível. Ative a aceleração gráfica ou use outro navegador.;;;84f653d3437551fecf58183cb66832a3ee62e65eded6306c2d397f3072c629c7
+30;Models-Cloud/gpt-oss-120b/resposta.html;20120;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Invalid or unexpected token;d32c3b7953ba86ce4cad3d32484e3f11d2196023416a9ac1e4c20ded78e6725c
+31;Models-Cloud/hy4.1-flash/cubo-magico-3d.html;51437;21;✓;✓;✓;×;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';—;—;—;;;;;13f1e245739b538d3136e5d8bd90a5b7795764277c73da31852f14380ddebca7
+32;Models-Cloud/inkling-2-mini-v2/cubo-magic-3x3x3.html;66882;14;✓;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;F;;c04d21d12bd758d9d175b59fee8789865acc2dcfbe490a69093019df1bc21f73
+33;Models-Cloud/inkling-2-mini-v3/cubo-magic-3x3x3.html;66889;14;✓;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;F;;a6da92c41af78bf4c4613ab5ad4996ebbb86f1994b178676fb803e4805096667
+34;Models-Cloud/inkling-2-mini/cubo-magic-3x3x3.html;65885;14;✓;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;F;;49f66d9a2a0c0aee632593c8af8e05e1496dc4d1c5578828585c24254cb3214f
+35;Models-Cloud/llama-3.3-70b-instruct/resposta.html;8977;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;ctx.clearRect is not a function;ce00a78d81bc6ecf79f89a7a66ce7e69610a63e722b43c738eee6541c5e17f11
+36;Models-Cloud/mistral-5-nano-v2/index.html;54999;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;4/4;U' D R L';2/2;U';—;;Um cubo 3×3×3 desenhado em WebGL, sem bibliotecas. WebGL não está disponível neste navegador. Ative a aceleração gráfica ou tente outro navegador para ver o cubo em 3D.;;;d93c0bbc41b217ec14957f79b43b23ff4fba7c7d5350a4fd2f02d8a9f715fae8
+37;Models-Cloud/mistral-5-nano/index.html;53331;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;4/4;U' D R L';—;—;—;;;;;4d063a3f7846053117f0e4be4ede86a7422f4a8ae12f3c33f4e0121cd5a435ef
+38;Models-Cloud/muse-glimmer-1.5-v2/index.html;36121;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;cuboMelhorTempo;0/4;F F' F' F;—;—;—;;;;;fab33e1c438ae818c171945d1925df3808a95f0e39e3da0a63fc9113f37a8773
+39;Models-Cloud/muse-glimmer-1.5-v3/index.html;36733;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;cuboMelhorTempo;0/4;F F' F' F;—;—;—;;;;;53a87098362927e2e65ad572969c98383fb2fa11a28b6e783b083e2819453152
+40;Models-Cloud/muse-glimmer-1.5/index.html;36064;21;✓;×;✓;✓;✓;✓;✓;✓;✓;25;✓;cuboMelhorTempo;—;;—;—;—;;;;;802ab8a5cf0666fe792aa369fc8b6fa29b2ebaf849a67af0dded709d8db6a894
+41;Models-Cloud/nemotron-3.5-lightning/cube.html;59647;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot set properties of undefined (setting '0');f3060a19a76f0cbf641a8ac8afdbc88cf443d03be6cf10b72427c49d53f98cca
+42;Models-Cloud/qwen3-coder-30b-a3b-instruct/resposta.html;34590;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;mat4 is not defined;d93db6c7c3bae9169b6c96580f86e0459239d8ec7b5a8acca03621e616d22ef0
+43;Models-Cloud/qwen3.5-9b/nuvem-cubo.html;61366;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Assignment to constant variable.;f8af9692e398a24903c94d437f9b0794c6693b30cca0e390d3e4ec31ea2566c8
+44;Models-Cloud/qwen3.6-35b-a3b/cm.html;6661;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'estado');1c6247b27f2752d7bfc6e03d39bc0f65665395e21a43b559971e830a26399da4
+45;Models-Cloud/qwen3.6-35b-a3b/cubo-magico.html;24201;0;×;×;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;;gVC is not defined;29f9ea2e98f832f37a40a7f572fb5cc719a0809677f9f3934d6f85e7738c433d
+46;Models-Cloud/qwen3.6-35b-a3b/cubo.html;24147;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Invalid Unicode escape sequence;e7c497881b2a5431c0bf9f41c6c30642f3d123479a25bc2c894d6500991914fd
+47;Models-Cloud/qwen3.8-27b/cubo-magico.html;58104;21;×;×;×;×;—;—;—;—;—;;—;;—;;—;—;—;;;;;203be784b842ce2f8b46e7894f55f0c7d589b90e07f50aef0773c868d743d9cb
+48;Models-Cloud/qwen4-35b-a3b-v2/cubo-magico.html;39241;21;✓;✓;✓;×;✓;✓;✓;✓;✓;25;✓;cuboMagicoMelhorTempoMs;0/4;F F' F' F;—;—;—;;;;;afd3d93a020c7f5328bdc15c07fd020ed5f54643094b5e4faecd6cad37d3a1aa
+49;Models-Cloud/qwen4-35b-a3b-v3/cubo-magico.html;41693;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;cuboMagicoMelhorTempoMs;0/4;F F' F' F;—;—;—;;;;;590e98bb2863ad60bbb34ab295c8cb80a306ea69fb5e120bbcf7e5d99bf18a49
+50;Models-Cloud/qwen4-35b-a3b/cubo-magico.html;35992;21;✓;✓;✓;×;✓;✓;✓;✓;✓;25;✓;cuboMagicoMelhorTempoMs;0/4;F - F' F;—;—;—;;;;;2076f108f7dc67574c1a08fd915496dc0363760c50fe297c6a76c78abdf9f992
+51;Models-Ferramentas/nano-95b-256k-v2/index.html;46820;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;cuboMagico3D.bestTime;4/4;U' D R L';2/2;U';—;;WebGL não está disponível neste navegador. Ative a aceleração 3D ou use um navegador com suporte a WebGL.;;;49f239a32ba0dca79fe438c1162f9ccb805e2ec9abb91029da78fa2e3c0015f6
+52;Models-Ferramentas/nano-95b-256k-v3/index.html;47855;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;cuboMagico3D.bestTime;4/4;U' D R L';2/2;U';—;;WebGL não está disponível neste navegador. Ative a aceleração 3D ou use um navegador com suporte a WebGL.;;;a5eecfbb3f4e03278484864669bdda563a356bb928c53c7a8956a87ac3243bb1
+53;Models-Ferramentas/nano-95b-256k/index.html;45276;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;cuboMagico3D.bestTime;0/4;F F' F' F;—;—;—;;;;;688dbd1219f8abf69219db598e7105f3dca0f9d7902c92f806d147b1f3ccf46a
+54;Models-Ferramentas/ornith-rtx-2070-i7-11700k-256k-v2/index.html;32903;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;cubo3dBest;—;;—;—;—;;;;;0d17b435cdc2c40f564e230f7e8c35e4ab364831d6c0e70ebda45c2d3facc6d5
+55;Models-Ferramentas/ornith-rtx-2070-i7-11700k-256k-v3/index.html;32683;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;cubo3dBest;0/4;- - - -;—;—;—;;;;;77b286af37b693eab493fedd49c984d53674fd6fdd115d3d30ce6e8efc18931c
+56;Models-Ferramentas/ornith-rtx-2070-i7-11700k-256k/index.html;32780;21;✓;✓;✓;×;×;×;×;✓;✓;1;✓;cubo3dBest;—;;—;—;—;;;;updateChips is not defined;5f08cdd9d4e11616cee6e48fd28433941205d1f1d75eab220ff477de6ad14986
+57;Models-Ferramentas/outros/qwen4-tentativa1-html/cubo-magico.html;13982;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'estado');d235c705bebc83dc455e356fe2ce9db772ab9954b75d5e233d4729ab09503fa9
+57;Models-Ferramentas/outros/qwen4-tentativa1-pasta/qwen4-35b-a3b-poly/cubo-magico.html;13982;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'estado');d235c705bebc83dc455e356fe2ce9db772ab9954b75d5e233d4729ab09503fa9
+58;Models-Ferramentas/qwen4-35b-a3b-poly-v2/cubo-magico-3d.html;39088;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;cuboMagico3D.melhorTempoMs;4/4;U' D R L';—;—;—;;;;;fe87dcf8c588ea486b3a76a204feaf8b441df35bd8fad86ebbe3056b5f9b6718
+58;Models-Ferramentas/qwen4-35b-a3b-poly-v3/cubo-magico-3d.html;39088;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;cuboMagico3D.melhorTempoMs;4/4;U' D R L';—;—;—;;;;;fe87dcf8c588ea486b3a76a204feaf8b441df35bd8fad86ebbe3056b5f9b6718
+59;Models-Ferramentas/qwen4-35b-a3b-poly/cubo-magico-3d.html;39093;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;cuboMagico3D.melhorTempoMs;2/4;U' D R' L;—;—;—;;;;;67f096fa9a8fe76934f4b7219c0d05a3da982b428d5749236d3fb1a3edb9b656
+60;Models-Ferramentas/qwen4-rtx-2070-i7-11700k-256k-v2/cubo-magico-3d.html;36524;21;✓;✓;✓;×;✓;✓;✓;✓;✓;1;✓;cuboMagico3d.melhorTempo;0/4;F F' - F;—;—;—;;;;;45690122de9154a9085ba35d96d51cab7477b69520f332863944747e921f08df
+61;Models-Ferramentas/qwen4-rtx-2070-i7-11700k-256k-v3/cubo-magico-3d.html;37281;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;cuboMagico3d.melhorTempo;3/4;U' D - L';—;—;—;;;;;36638c20bb3e5868105b75b98a6dba4e73eff8c9cedc40a807b4efc3ef31974c
+62;Models-Ferramentas/qwen4-rtx-2070-i7-11700k-256k/cubo-magico-3d.html;35937;21;✓;✓;✓;×;✓;✓;×;×;✓;1;✓;cuboMagico3d.melhorTempo;—;;—;—;—;;;;;6eadf7348e44be61db2c823eb6b902af4aa0e90257e30635e7c1cd1864c75b9c
+63;Models-Ferramentas/tiel-v2/cubo.html;33559;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;"vertex shader: ERROR: 0:6: 'constructor' : too many arguments
+";3c2c5cfbac55a11e46c2efefce4bc0398d3aa65c666731b6fc26d39354d38f94
+64;Models-Ferramentas/tiel-v3/cubo.html;33639;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'estado');a233be5e324e0e2053333e4e2f2a921db72656d6737f8b0e7b11a37572313c1b
+65;Models-Ferramentas/tiel/cubo.html;33375;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected identifier 'y';046abe13d9e61789e2d518755e1e09290916588e298a74c373f6e717f97bdee1
+66;avaliacao-1558/cubo-2-corrigido.html;46821;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;1/4;U' - L' -;—;—;—;;;;;f3392e4509ab851901e2cff76c50a1fbe30663b7f7fc1dfb27d9bf7e07abfdb5
+67;avaliacao-1558/cubo-3-corrigido.html;46918;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;1/4;U' - L' -;—;—;—;;;;;438d80dea979c737cc7f5f92315645f6419f75886b1d8952ad41b073e412e954
+68;cubo-2-teste-matrizes.html;46855;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;1/4;U' - L' -;—;—;—;;;;;fd42692563f7693ad874a826f2723d532aeaac1e8a088261915142d57d9b7e24
+69;cubo-2.html;46855;21;✓;✓;✓;×;✓;✓;✓;✓;✓;1;✓;;—;;—;—;—;;;;;c4b5a28ef1c1b002480ccdeba80a9103c68f04cc9c9d02ad3089a5a4eaca8f3d
+70;cubo-original.html;41341;21;✓;✓;✓;×;×;×;×;✓;✓;1;×;;—;;—;—;—;;;;;cd2a5630fd638bfdc97a6902ae09ef33e9011cdbc20ded19257ba8440e18dd50
+70;pc-remoto/nano-95b-v1.html;41341;21;✓;✓;✓;×;×;×;×;✓;✓;1;×;;—;;—;—;—;;;;;cd2a5630fd638bfdc97a6902ae09ef33e9011cdbc20ded19257ba8440e18dd50
+71;cubo-teste-2-correcoes.html;40035;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;cuboMagicBest;0/4;F - U -;—;—;—;;;;;f15a0a38b0b86e5231a729adbe7fb6e0ac4ee48de5e235a26722c3908b803b6e
+72;pc-remoto/copia-corrigida/qwen4-arch-v6-sentido-pecas.html;39670;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';—;—;—;;;;;72dd1f41770ff941f7e054cc8f49784ffa4400f8746c6582dd1374e71b646e9b
+73;pc-remoto/copia-corrigida/qwen4-arch-v6-sentido.html;39670;21;✓;✓;✓;×;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';—;—;—;;;;;6550334159ed81956feb0b0e9f65f320e82e0b7c4ba85dcc684f589c040b54f2
+74;pc-remoto/copia-corrigida/qwen4-arch-v7-selecao.html;40191;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';—;—;—;;;;;424e872c34bfa60b04abc38a1ae367625d292818dd1eadaa603cae39e7e22040
+75;pc-remoto/corr/coder30-v2.html;15166;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'estado');a718aa967f95ed8252e1d373f0d8e528342db7f2d83a03e3f411f067a1bd79ac
+76;pc-remoto/corr/coder7-v2.html;4552;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;U;;de3122ec91672c198e7e00f6e2fcb102194287503b9ccc38af2583d65e81d5f8
+77;pc-remoto/corr/e4b-v2.html;27962;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;U;Assignment to constant variable.;1f24c9b022d66ce55935462c83b011555a5a92c6cb7341ea356f8313612368ed
+78;pc-remoto/corr/flint-v2.html;16427;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Identifier 'f' has already been declared;af8b508e24ea35d3c80f04f8d2de34e94e331e270eaaa4fbfa8a0e61441a91bb
+79;pc-remoto/corr/inkling-v2.html;43057;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;cubo_best_time;—;;—;—;—;;;;;1c0138ce336a2d14eb6d64f04ee0ecdd02de34f22ff9c599841e6fbecb3692af
+80;pc-remoto/corr/jan-v1-aparado.html;10712;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'estado');87dde73178331d76270b06804f95315beab90344dad9b815ffdb57eb3fb006e0
+81;pc-remoto/corr/jan-v2.html;83385;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'estado');d635edabe37c155959766d1aaa9365d201b27f4f434195fefc85c70a780071ad
+82;pc-remoto/corr/ornith-v2.html;34916;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '...';95d8d5dbc6ad45a15601a10f01057170c485fc10f66ced89d794f0920319afa0
+83;pc-remoto/corr/qwen3-4b-v2.html;11443;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Illegal return statement;7976fc0a0724760edf8c117f8ccfe36dbf2e9e6029541fb41d51b753d89eeed4
+84;pc-remoto/corr/qwen36-v2.html;37616;3;✓;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;R;;3f705b2ca44b18fe4f18cb658ba8cbd13232ccaf4cd0e11a3bf0c2de28b84f15
+85;pc-remoto/corr/qwen4-arch-v1.html;32989;21;✓;✓;✓;×;—;—;—;—;—;;—;;—;;—;—;—;;;;giroFeito is not a function;0dfba798e5a2f3752a7a272ba1bb24f581bf868eea2f6187b163b9114c6fc7f9
+86;pc-remoto/corr/qwen4-arch-v2.html;33866;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;—;;—;—;—;;;;;167598f6f3fd9b9a4ea3812ee5579f0b8b8d8501c2e2ffcfdf10f4a2f8cf6fab
+87;pc-remoto/corr/qwen4-arch-v3.html;37782;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;—;;—;—;—;;;;;7d6b8647932be3757be3fc4be1682ca125008f10aa37cae9f38929877bffa758
+88;pc-remoto/corr/qwen4-arch-v4.html;39589;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';—;—;—;;;;;95ba7b0b8125ec579c424dfb9955e01aef50e3ffbf829a57b683f6d8a2d6f43e
+89;pc-remoto/corr/qwen4-arch-v5.html;38666;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';—;—;—;;;;;d14452b45f63d5bca1c107b8d2b9f9836d01e1ac5614a2c88df9b69a1651fe98
+90;pc-remoto/corr/qwen4-arch-v6.html;39568;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';—;—;—;;;;;0f56ac2f6469ee214f6da34253826b6c3d7f01ea6621b9afead50ed1d206f10b
+91;pc-remoto/corr/qwen4-arch-v7.html;40123;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;4/4;U' D R L';2/2;-;✓;1;Seu navegador nao disponibilizou o WebGL, necessario para desenhar o cubo em 3D. Ative a aceleracao de hardware nas configuracoes e recarregue, ou abra esta pagina em um navegador compativel (Chrome, Edge, Firefox ou Safari atualizado).;;;c506c313764dd591af5f49cb27e8cdccbc0602a2fa9fdbc3f83c685064826d08
+92;pc-remoto/corr/qwen4-v2.html;34539;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading '0');1c4aa0a9a2bc41a5500777b27bd0aee19bf922f915e0dad774f455d03329227b
+93;pc-remoto/corr/qwen4-v3.html;35314;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;2/4;F D R F;—;U';✓;1;;;;1e592d31e5e1b05a08ff3e5de58bc15c9bdd368297cf7c4a1ddb87efceee0dd2
+94;pc-remoto/corr/tiel-v2.html;37350;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading '0');80322befff343219a6f2c029ae69e8b3760b33fbf5730f40bde3ade018bf1024
+95;pc-remoto/flint-v1.1-pedido-unico.html;12451;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token ')';a2e1969f2c3f08da634422680099ac9d62a3ab7c734b6e141f7c26c4f1d7bceb
+96;pc-remoto/gemma-4-e4b-pedido-unico.html;25982;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;updateUI is not defined;1689f3b9b1f5ed6a5f67020790e70ab01d6e07b4d81c0e0354c85ff0501f3c9b
+97;pc-remoto/inkling-2-pedido-unico.html;40849;21;✓;✓;×;×;—;—;—;—;—;;—;;—;;—;—;—;;;;Failed to execute 'uniform3fv' on 'WebGLRenderingContext': The object must have a callable @@iterator property.;e7c9e7f640f3444be9afe5c111a115296a1c55cc50b3a5c3d90fceecbb424943
+98;pc-remoto/jan-nano-pedido-unico.html;84034;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'estado');6baa08d002078de441a770018656667106036cb0a7ff47b7f274ff1e4713c167
+99;pc-remoto/nano-95b-v2.html;48655;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;—;;—;—;—;;;;;bee709f230d2eb5d39f25fce5bdf3524049e64d06220456fc9bc38deda29bb30
+100;pc-remoto/nano-95b-v3.html;48637;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;—;;—;—;—;;;;;d1f9781561b76858a71bbceeb77232b79a5b3038f4fe6d3383b67df8a0e7de50
+101;pc-remoto/nano-95b-v4.html;48735;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;—;;—;—;—;;;;;341b3e8de78262d2ab2b9c27eed3e93ba2dc5ce4a3bcb9137105a0cbcb0bc46a
+102;pc-remoto/nano-95b-v5.html;48722;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;1/4;U' - L' -;—;U';—;;;;;4b442abae9f75b478343eeaf3a137609b725f54811a13081a7567d20a4e3ba1e
+103;pc-remoto/ornith-35b-pedido-unico-100mil.html;45157;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '...';aa7aad13cda1f936512595e3cce305955a22c0b7b095818762f12056755f8274
+104;pc-remoto/ornith-35b-pedido-unico.html;39936;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '...';a0a7010122e59e20e17b8e40b04626b4ca7733b1c05f1fa7cee2d33b92b795e6
+105;pc-remoto/qwen2.5-coder-7b-pedido-unico.html;1973;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;U;;455eeed194e5b158dabbd67b969b4927d43c752a41179411d72a0a860a4e21f7
+106;pc-remoto/qwen3-4b-pedido-unico.html;10483;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Illegal return statement;e44c3778bdcf1c1f50d112e184b73232d95b8fbc9ab8611e8333333962eeef86
+107;pc-remoto/qwen3.6-35b-pedido-unico.html;36208;0;×;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;U;Cannot access 'fy2' before initialization;32260e3ec249f885a97763a027490265e1bd71f056d9776c8bac7395ff4e9b9c
+108;pc-remoto/qwen4-35b-pedido-unico.html;33068;1;✓;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;U;;32ebb2b12c074bd90d24f0fb3f7bfe8fef12d97e0103401489b103af95e33189
+109;pc-remoto/tiel-coder-35b-pedido-unico-100mil.html;8493;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'estado');2bc5aba7a74a91b2d3d1d89867df301babd73468084ca55965aced7327c3f35f
+110;pc-remoto/tiel-coder-35b-pedido-unico.html;43972;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;"Unexpected token ';'";fb6990c350e18d025e8e9d2460a5d6ecac3a1b44199ae0f0d90b1a25188dbaec
+111;rtx-2070-i7-11700k/bruto/e4b-v2.html;46406;0;×;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading '0');6ebbecff1a5de67b2cb0d786f232dd0ddb02deec7b00dbc5731819d518ccf406
+111;rtx-2070-i7-11700k/e4b-v2.html;46406;0;×;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading '0');6ebbecff1a5de67b2cb0d786f232dd0ddb02deec7b00dbc5731819d518ccf406
+112;rtx-2070-i7-11700k/bruto/e4b.html;46156;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Failed to execute 'attachShader' on 'WebGLRenderingContext': parameter 2 is not of type 'WebGLShader'.;e731269a7e3c4be84263c5ff507cef0a58bf08da90fea02bc165f770f1511a9f
+112;rtx-2070-i7-11700k/e4b-v1.html;46156;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Failed to execute 'attachShader' on 'WebGLRenderingContext': parameter 2 is not of type 'WebGLShader'.;e731269a7e3c4be84263c5ff507cef0a58bf08da90fea02bc165f770f1511a9f
+113;rtx-2070-i7-11700k/bruto/flint-v2.html;18449;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '?';56ef25b6dca982a4daaf91476e2a8d8008b7be4dd616e9918c9863149c2b480d
+113;rtx-2070-i7-11700k/flint-v2.html;18449;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '?';56ef25b6dca982a4daaf91476e2a8d8008b7be4dd616e9918c9863149c2b480d
+114;rtx-2070-i7-11700k/bruto/flint.html;7694;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '?';5d77f282b5836086e7544e39e7de9554f4a4a1424073c9b074fe3ec2064fdb2e
+114;rtx-2070-i7-11700k/flint-v1.html;7694;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '?';5d77f282b5836086e7544e39e7de9554f4a4a1424073c9b074fe3ec2064fdb2e
+115;rtx-2070-i7-11700k/bruto/gemma12-bloco1.html;36269;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Identifier 'moveCount' has already been declared;4298b6633fbafbfc419e9011cf7b226f78ece0b8676ff4618d669963b356f2f9
+116;rtx-2070-i7-11700k/bruto/gemma12-v2.html;16202;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;U;;f27f713686bd5fcc0997099e92a610d504fd740191ff0ba6d438b5021f81049c
+116;rtx-2070-i7-11700k/gemma12-v2.html;16202;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;U;;f27f713686bd5fcc0997099e92a610d504fd740191ff0ba6d438b5021f81049c
+117;rtx-2070-i7-11700k/bruto/gemma12.html;36268;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Identifier 'moveCount' has already been declared;2608a0b0569c6f46a6752394b76f22fbeb55ea251e00f990328a6c4e35e1b003
+118;rtx-2070-i7-11700k/bruto/gemma26-v2.html;60036;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '}';103b4aa6b953024b47779e91748ef40fe6593b085fa884f4ca4d31aa5272e260
+118;rtx-2070-i7-11700k/gemma26-v2.html;60036;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '}';103b4aa6b953024b47779e91748ef40fe6593b085fa884f4ca4d31aa5272e260
+119;rtx-2070-i7-11700k/bruto/gemma26.html;36627;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Identifier 'gl' has already been declared;eddd3bec7cf530438068491709577e3f96934b9b241f3a02d9e8f6260af045d3
+120;rtx-2070-i7-11700k/bruto/gptoss-v2.html;17954;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Illegal return statement;1dc42d0bbd3838b73250a763e239081d751ecc3606206c750e2b9ba6749b53c3
+120;rtx-2070-i7-11700k/gptoss-v2.html;17954;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Illegal return statement;1dc42d0bbd3838b73250a763e239081d751ecc3606206c750e2b9ba6749b53c3
+121;rtx-2070-i7-11700k/bruto/gptoss-v3.html;16658;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Failed to execute 'getShaderParameter' on 'WebGLRenderingContext': parameter 1 is not of type 'WebGLShader'.;c36c26d7644fcc922c3413a5a0b0146801e07c771380b9b09adf83acd0948c03
+121;rtx-2070-i7-11700k/gptoss-v3.html;16658;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Failed to execute 'getShaderParameter' on 'WebGLRenderingContext': parameter 1 is not of type 'WebGLShader'.;c36c26d7644fcc922c3413a5a0b0146801e07c771380b9b09adf83acd0948c03
+122;rtx-2070-i7-11700k/bruto/gptoss.html;19993;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token ']';4e5a64ce7b747f4ca4a07b604e25a3704e171ab493402252c20e04f957db2a42
+122;rtx-2070-i7-11700k/gptoss-v1.html;19993;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token ']';4e5a64ce7b747f4ca4a07b604e25a3704e171ab493402252c20e04f957db2a42
+123;rtx-2070-i7-11700k/bruto/inkling-t07-v1.html;42699;5;✓;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;R;Cannot read properties of undefined (reading 'length');620ec4645b2992d902d49d35a33bb27770674cae550ecc857fd6031a61ca62bf
+123;rtx-2070-i7-11700k/inkling-t07-v1.html;42699;5;✓;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;R;Cannot read properties of undefined (reading 'length');620ec4645b2992d902d49d35a33bb27770674cae550ecc857fd6031a61ca62bf
+124;rtx-2070-i7-11700k/bruto/inkling-t07-v2.html;36738;21;✓;✓;✓;✓;✓;✓;✓;×;✓;25;×;;—;;—;—;—;;;;;c7b21dc15c062d489bcf242eab9b1e85bb0d8933295efde5c558db984ba44004
+124;rtx-2070-i7-11700k/inkling-t07-v2.html;36738;21;✓;✓;✓;✓;✓;✓;✓;×;✓;25;×;;—;;—;—;—;;;;;c7b21dc15c062d489bcf242eab9b1e85bb0d8933295efde5c558db984ba44004
+125;rtx-2070-i7-11700k/bruto/inkling-t07-v3.html;36884;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;0/4;- - - -;—;—;—;;;;;8dc1bd94765bd070ae6b1f4d56382baa9499690921956b6216b9b4b606cf55a8
+125;rtx-2070-i7-11700k/inkling-t07-v3.html;36884;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;25;✓;;0/4;- - - -;—;—;—;;;;;8dc1bd94765bd070ae6b1f4d56382baa9499690921956b6216b9b4b606cf55a8
+126;rtx-2070-i7-11700k/bruto/inkling.html;42154;21;✓;✓;✓;✓;✓;×;✓;×;✓;1;×;;—;;—;—;—;;;;;76c633e338085042e2b9791a72526bd142a39b9ad1b246b44fa53543f23ab86f
+126;rtx-2070-i7-11700k/inkling-v1.html;42154;21;✓;✓;✓;✓;✓;×;✓;×;✓;1;×;;—;;—;—;—;;;;;76c633e338085042e2b9791a72526bd142a39b9ad1b246b44fa53543f23ab86f
+127;rtx-2070-i7-11700k/bruto/lfm24-v2.html;14188;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;U;;fa11b80b0c463a63be7a1ad9caf34e4646e0af142b709c0f721f3b199ec8121c
+127;rtx-2070-i7-11700k/lfm24-v2.html;14188;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;U;;fa11b80b0c463a63be7a1ad9caf34e4646e0af142b709c0f721f3b199ec8121c
+128;rtx-2070-i7-11700k/bruto/lfm24.html;14018;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Illegal return statement;cdd39f25b4fe6ff5ec18b2bbb775ead7914270d918fef5d44020c1e65dc08031
+128;rtx-2070-i7-11700k/lfm24-v1.html;14018;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Illegal return statement;cdd39f25b4fe6ff5ec18b2bbb775ead7914270d918fef5d44020c1e65dc08031
+129;rtx-2070-i7-11700k/bruto/nemotron-v2.html;24368;0;×;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;;mat4 is not defined;7ed695435a7287fe9d0ea00861d268ccade32b5ee60ef810fc234cadcb434f48
+129;rtx-2070-i7-11700k/nemotron-v2.html;24368;0;×;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;;mat4 is not defined;7ed695435a7287fe9d0ea00861d268ccade32b5ee60ef810fc234cadcb434f48
+130;rtx-2070-i7-11700k/bruto/nemotron-v3.html;58879;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Identifier 'seq' has already been declared;26f9ec6819128fae6d0492d1484135aef8cc9e7e9d8f9fb0b9f0e65b1603e131
+130;rtx-2070-i7-11700k/nemotron-v3.html;58879;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Identifier 'seq' has already been declared;26f9ec6819128fae6d0492d1484135aef8cc9e7e9d8f9fb0b9f0e65b1603e131
+131;rtx-2070-i7-11700k/bruto/nemotron.html;52621;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Invalid or unexpected token;9eee325600fdfcb0386f960779a2d760f6c311f382d76d13b1a38608ecda6908
+131;rtx-2070-i7-11700k/nemotron-v1.html;52621;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Invalid or unexpected token;9eee325600fdfcb0386f960779a2d760f6c311f382d76d13b1a38608ecda6908
+132;rtx-2070-i7-11700k/bruto/ornith-bloco1.html;29931;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Failed to execute 'attachShader' on 'WebGLRenderingContext': parameter 2 is not of type 'WebGLShader'.;ac696a9a7b1e540fad4d8320a8549647ae8028f2c62a68da889a0f6c18996070
+133;rtx-2070-i7-11700k/bruto/ornith-t07-v1.html;36301;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Failed to execute 'attachShader' on 'WebGLRenderingContext': parameter 2 is not of type 'WebGLShader'.;2e2cbf50e6fba49eac6f94533e2996acc2b81b8c45463cfe4b4776f59b5ed7a6
+133;rtx-2070-i7-11700k/ornith-t07-v1.html;36301;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Failed to execute 'attachShader' on 'WebGLRenderingContext': parameter 2 is not of type 'WebGLShader'.;2e2cbf50e6fba49eac6f94533e2996acc2b81b8c45463cfe4b4776f59b5ed7a6
+134;rtx-2070-i7-11700k/bruto/ornith-t07-v2.html;35597;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Failed to execute 'attachShader' on 'WebGLRenderingContext': parameter 2 is not of type 'WebGLShader'.;e4b42c31e8abbbb8b6ecd22438488dbd174a0902053bc218bee2288336855bf7
+134;rtx-2070-i7-11700k/ornith-t07-v2.html;35597;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Failed to execute 'attachShader' on 'WebGLRenderingContext': parameter 2 is not of type 'WebGLShader'.;e4b42c31e8abbbb8b6ecd22438488dbd174a0902053bc218bee2288336855bf7
+135;rtx-2070-i7-11700k/bruto/ornith-t07-v3.html;36250;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'estado');b03464e8fc3ad3ad7519bdbd17a5320d5640e533b1dab9607f188a043b494b0a
+135;rtx-2070-i7-11700k/ornith-t07-v3.html;36250;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'estado');b03464e8fc3ad3ad7519bdbd17a5320d5640e533b1dab9607f188a043b494b0a
+136;rtx-2070-i7-11700k/bruto/ornith-v2.html;44318;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '.';eefd8e4c64f74ee40627f2a197890dc651ede9261005bc4844cedf6b4000b8b9
+136;rtx-2070-i7-11700k/ornith-v2.html;44318;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '.';eefd8e4c64f74ee40627f2a197890dc651ede9261005bc4844cedf6b4000b8b9
+137;rtx-2070-i7-11700k/bruto/ornith.html;45593;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '...';32474ea394ed2756936948bf1230ff5164fd23e1d70a4e065e81253016678aee
+137;rtx-2070-i7-11700k/ornith-v1.html;45593;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '...';32474ea394ed2756936948bf1230ff5164fd23e1d70a4e065e81253016678aee
+138;rtx-2070-i7-11700k/bruto/qwen3-4b.html;11408;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;c.estado is not a function;40a16eab99aad252b42ca62c6cb5921a8799ab7330a0fcce5eb23d7f176fc52d
+138;rtx-2070-i7-11700k/qwen3-4b-v1.html;11408;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;c.estado is not a function;40a16eab99aad252b42ca62c6cb5921a8799ab7330a0fcce5eb23d7f176fc52d
+139;rtx-2070-i7-11700k/bruto/qwen36-t07-v1.html;47801;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token ':';bca51792f705a7abb967ce8030bc9b2a8be36bc121a3f26a9c79e3daac58fc9b
+139;rtx-2070-i7-11700k/qwen36-t07-v1.html;47801;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token ':';bca51792f705a7abb967ce8030bc9b2a8be36bc121a3f26a9c79e3daac58fc9b
+140;rtx-2070-i7-11700k/bruto/qwen36-t07-v2.html;35811;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Duplicate parameter name not allowed in this context;7630d47c0f6747289b9e36167cf7269a9aaf626bb0fe558384213e35894cd1b0
+140;rtx-2070-i7-11700k/qwen36-t07-v2.html;35811;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Duplicate parameter name not allowed in this context;7630d47c0f6747289b9e36167cf7269a9aaf626bb0fe558384213e35894cd1b0
+141;rtx-2070-i7-11700k/bruto/qwen36-t07-v3.html;33525;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Duplicate parameter name not allowed in this context;1415318efde63d928f25bc4eb6f3cae84109d29d2f8eb658c493fcc8d1ad4b71
+141;rtx-2070-i7-11700k/qwen36-t07-v3.html;33525;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Duplicate parameter name not allowed in this context;1415318efde63d928f25bc4eb6f3cae84109d29d2f8eb658c493fcc8d1ad4b71
+142;rtx-2070-i7-11700k/bruto/qwen36-v2.html;34230;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;pz is not defined;7dc58379e172be3f370d196fde322d966cd9b62454d007b63f342d709a5dbecb
+142;rtx-2070-i7-11700k/qwen36-v2.html;34230;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;pz is not defined;7dc58379e172be3f370d196fde322d966cd9b62454d007b63f342d709a5dbecb
+143;rtx-2070-i7-11700k/bruto/qwen36.html;44345;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot access 'faceIdx' before initialization;1cb6101d2d7bcf0fceda0afc610c08c321da39a14e646910019c637db623bc02
+143;rtx-2070-i7-11700k/qwen36-v1.html;44345;0;×;✓;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot access 'faceIdx' before initialization;1cb6101d2d7bcf0fceda0afc610c08c321da39a14e646910019c637db623bc02
+144;rtx-2070-i7-11700k/bruto/tiel-bloco1.html;39741;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '...';3daa0ed6a88b4571f1534cbe001d4ee38210241571ea3a6d381de36f6809d9a7
+145;rtx-2070-i7-11700k/bruto/tiel-t07-v1.html;41978;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;"Unexpected token ';'";9e1f160b2dac5bb4d60f874ae968968445451619d0e9d7cc055697bc8a82fee3
+145;rtx-2070-i7-11700k/tiel-t07-v1.html;41978;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;"Unexpected token ';'";9e1f160b2dac5bb4d60f874ae968968445451619d0e9d7cc055697bc8a82fee3
+146;rtx-2070-i7-11700k/bruto/tiel-t07-v2.html;35721;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'addEventListener');a7c4f5c692402485d569ea85c3044f04946f0c057cb14ae4b1d83fd6215cd2e4
+146;rtx-2070-i7-11700k/tiel-t07-v2.html;35721;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'addEventListener');a7c4f5c692402485d569ea85c3044f04946f0c057cb14ae4b1d83fd6215cd2e4
+147;rtx-2070-i7-11700k/bruto/tiel-t07-v3.html;36827;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'addEventListener');ce2c79e72196fd93925346b499c03414d7d4c7200d9f68efcf1d018d237270ba
+147;rtx-2070-i7-11700k/tiel-t07-v3.html;36827;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'addEventListener');ce2c79e72196fd93925346b499c03414d7d4c7200d9f68efcf1d018d237270ba
+148;rtx-2070-i7-11700k/bruto/tiel-v2.html;29279;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;"Unexpected token ';'";8bfb1300c4be1a45b0a666a505cb3032ef71f37e8224c099ea819b9dd8c76c36
+148;rtx-2070-i7-11700k/tiel-v2.html;29279;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;"Unexpected token ';'";8bfb1300c4be1a45b0a666a505cb3032ef71f37e8224c099ea819b9dd8c76c36
+149;rtx-2070-i7-11700k/bruto/tiel-v3.html;30510;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '>';8fc40517bc1a908434e8eccc04df22c5fdb460a436be4798f631f04bc5d37fea
+149;rtx-2070-i7-11700k/tiel-v3.html;30510;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '>';8fc40517bc1a908434e8eccc04df22c5fdb460a436be4798f631f04bc5d37fea
+150;rtx-2070-i7-11700k/bruto/tiel.html;39740;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Unexpected token '...';38fdf25eee300bc170c69a196fdcd1ea2594c8d9d76de78394656a320e502db5
+151;rtx-2070-i7-11700k/gemma12-v1.html;11256;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;documents is not defined;9bfbfce4cd62a03fcbbe85c57bbf6de6cc69df96bbbf66c862a9b23e409ee29a
+152;rtx-2070-i7-11700k/gemma26-v1.html;12641;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;Cannot read properties of undefined (reading 'estado');a92c532ac0362fd015795df8220bc6ef94f01a20d473360b9e3c3d997d2139f0
+153;rtx-2070-i7-11700k/nano-95b-v1.html;43356;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;cuboMagicoBestTime;0/4;F - - -;—;—;—;;;;;bd95cb3efebd9efa1f84870edbec5203eb77cbd1b713041cad541a0bc00dd6c3
+154;rtx-2070-i7-11700k/nano-95b-v2.html;45537;21;✓;✓;✓;✓;✓;✓;✓;×;✓;1;×;;0/4;F - - -;—;—;—;;;;;3cb005acdb780591d4158cfebd91aa00cd88fdbc610c49f3dbe3b85e97a51a90
+155;rtx-2070-i7-11700k/nano-95b-v3.html;45708;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;1/4;U' - - -;—;—;—;;;;;acf29f98380f1fc70a09283bead89a0ef4bb000eba44557a841895e825818256
+156;rtx-2070-i7-11700k/nano-95b-v4.html;45830;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;1/4;U' - - -;—;—;—;;;;;cc518cca098b9e5e3130f2d953922a027c7fcef4f9279a965fb0fc0fef8f4f00
+157;rtx-2070-i7-11700k/qwen4-35b-v1.html;37397;0;×;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;;sx is not defined;a322db71309f844a8ebd1cc89638f42aad124a9c91308cfdf64b7855f944975a
+158;rtx-2070-i7-11700k/qwen4-35b-v2.html;38235;7;✓;✓;✓;—;—;—;—;—;—;;—;;—;;—;—;—;;;U;;e67e707f7a4c1a944bd862d66476f87149192cdef68c1779863eab890fded75b
+159;rtx-2070-i7-11700k/qwen4-35b-v3.html;38367;21;✓;✓;✓;✓;✓;✓;✓;✓;✓;1;✓;;1/4;U' - ? -;—;-;—;;;;;479c51fb3a562dd1d1dc4475f37207a193028b4e4f96e450407b136176564f10
+160;rtx-2070-i7-11700k/tiel-v1.html;29852;0;×;×;×;—;—;—;—;—;—;;—;;—;;—;—;—;;;;"Unexpected token ';'";bc603acbefd0c8297a72a0ac72a18cbf83bfc87dbd1d6e55fdbcad49b8d1372d

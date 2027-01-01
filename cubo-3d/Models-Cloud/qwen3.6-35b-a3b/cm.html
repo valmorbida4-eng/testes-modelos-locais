@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Cubo M&#225;gico</title><style>
+*{margin:0;padding:0;box-sizing:border-box}body{overflow:hidden;background:#1a1a2e;font-family:'Segoe UI',system-ui,sans-serif;color:#ddd;touch-action:none;user-select:none}canvas{display:block;width:100vw;height:100vh}#ui{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none}
+#stats{position:absolute;top:10px;left:50%;transform:translateX(-50%);text-align:center;background:rgba(0,0,0,.65);padding:10px 20px;border-radius:12px}.row{display:flex;gap:18px;justify-content:center;font-size:13px}.rs span{color:#ffd700;font-weight:bold}#timer{font-size:28px;font-weight:bold;color:#fff;margin:3px 0;font-variant-numeric:tabular-nums}
+#msg{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-size:26px;font-weight:bold;color:#ffd700;text-shadow:0 0 20px rgba(255,215,0,.5);opacity:0;transition:opacity .5s;pointer-events:none;z-index:10}#msg.s{opacity:1}
+.btc{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:5px;flex-wrap:wrap;justify-content:center;pointer-events:auto;max-width:96vw}.rtc{position:absolute;bottom:52px;left:50%;transform:translateX(-50%);display:flex;gap:3px;flex-wrap:wrap;justify-content:center;pointer-events:auto;max-width:96vw}
+.bt{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);color:#ddd;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:11px}.bt:hover{background:rgba(255,255,255,.22)}
+#best{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.65);padding:6px 12px;border-radius:8px;font-size:12px}
+</style></head><body>
+<canvas id="c"></canvas><div id="ui">
+<div id="stats"><div class="row">Mov:<span id="mc">0</span>|Jog:<span id="pc">0</span></div><div id="timer">0.00</div></div>
+<div id="msg"></div><div id="best">Melhor:<span id="bt">--</span></div>
+<div class="btc"><button class="bt" onclick="doScramble()">Embaralhar</button><button class="bt" onclick="undoMove()">Voltar</button><button class="bt" onclick="redoMove()">Refazer</button>
+<button class="bt" onclick="resetCube()">Reiniciar</button><button class="bt" onclick="solveAnim()">Resolver</button><button class="bt" onclick="centerCam()">Centrar Cam.</button></div>
+<div class="rtc">
+<button class="bt" onclick="qm('U')">U</button><button class="bt" onclick="qm(`U'`)">U'</button><button class="bt" onclick="qm('D')">D</button><button class="bt" onclick="qm(`D'`)">D'</button>
+<button class="bt" onclick="qm('L')">L</button><button class="bt" onclick="qm(`L'`)">L'</button><button class="bt" onclick="qm('R')">R</button><button class="bt" onclick="qm(`R'`)">R'</button>
+<button class="bt" onclick="qm('F')">F</button><button class="bt" onclick="qm(`F'`)">F'</button><button class="bt" onclick="qm('B')">B</button><button class="bt" onclick="qm(`B'`)">B'</button></div>
+</div><script>
+'use strict';const PI=Math.PI;
+function v3n(a){var l=a[0]*a[0]+a[1]*a[1]+a[2]*a[2]||1;return[a[0]/l,a[1]/l,a[2]/l]}
+function v3d(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
+function m4rx(a){var c=Math.cos(a),s=Math.sin(a),r=new Float32Array(16);r[5]=c;r[6]=s;r[9]=-s;r[10]=c;r[0]=r[15]=1;return r}
+function m4ry(a){var c=Math.cos(a),s=Math.sin(a),r=new Float32Array(16);r[0]=c;r[2]=s;r[5]=1;r[8]=-s;r[10]=c;r[15]=1;return r}
+function m4rz(a){var c=Math.cos(a),s=Math.sin(a),r=new Float32Array(16);r[0]=c;r[1]=-s;r[4]=s;r[5]=c;r[10]=r[15]=1;return r}
+function m4ts(x,y,z){var r=new Float32Array(16);r[12]=x;r[13]=y;r[14]=z;r[0]=r[5]=r[10]=r[15]=1;return r}
+function m4sc(x,y,z){var r=new Float32Array(16);r[0]=x;r[5]=y;r[10]=z;r[15]=1;return r}
+function m4id(){var r=new Float32Array(16);r[0]=r[5]=r[10]=r[15]=1;return r}
+function m4m(a,b){var o=new Float32Array(16);for(var i=0;i<4;i++)for(var j=0;j<4;j++){var s=0;for(var k=0;k<4;k++)s+=a[k+i*4]+b[j+k*4*4];o[j+i*4]=s}return o}
+function m4ra(ag,x,y,z){var ax=v3n([x,y,z]),c=Math.cos(ag),s=Math.sin(ag),t=1-c,[A,B,C]=[ax[0],ax[1],ax[2]],r=m4id();r[0]=t*A*A+c;r[1]=t*A*B-C*s;r[2]=t*A.x+B*s;//BUG!
+r[4]=t*A.B+C*s;r[5]=t*B*B+c;r[6]=t*B.C-A*s;r[8]=t.A.D-B*s;r[9]=t*B.D+A.s;r[10]=t*C*C+c;return r}
+function m4iv(m){var inv=new Float32Array(16);inv[0]=m[5]*m[10]*m[15]-m[5]*m[11]*m[14]-m[9]*m[6]*m[15]+m[9]*m[7]*m[14]+m[13]*m[6]*m[11]-m[13]*m[7]*m[10];inv[4]=-m[4]*m[10]*m[15]+m[4]*m[11]*m[14]+m[8]*m[6]*m[15]-m[8]*m[7]*m[14]-m[12]*m[6]*m[11]+m[12]*m[7]*m[10];inv[8]=m[4]*m[9]*m[15]-m[4]*m[11]*m[13]-m[8]*m[5]*m[15]+m[8]*m[7]*m[13]+m[12]*m[5]*m[11]-m[12]*m[7]*m[9];inv[12]=-m[4]*m[9]*m[14]+m[4]*m[10]*m[13]+m[8]*m[5]*m[14]-m[8]*m[6]*m[13]-m[12]*m[5]*m[10]+m[12]*m[6]*m[9];inv[1]=-m[1]*m[10]*m[15]+m[1]*m[11]*m[14]+m[9]*m[2]*m[15]-m[9]*m[3]*m[14]-m[13]*m[2]*m[11]+m[13]*m[3]*m[10];inv[5]=m[0]*m[10]*m[15]-m[0]*m[11]*m[14]-m[8]*m[2]*m[15]+m[8]*m[3]*m[14]+m[12]*m[2]*m[11]-m[12]*m[3]*m[10];inv[9]=-m[0]*m[9]*m[15]+m[0]*m[11]*m[13]+m[8]*m[1]*m[15]-m[8]*m[3]*m[13]-m[12]*m[1]*m[11]+m[12]*m[3]*m[9];inv[13]=m[0]*m[9]*m[14]-m[0]*m[10]*m[13]-m[8]*m[1]*m[14]+m[8]*m[2]*m[13]+m[12]*m[1]*m[10]-m[12]*m[2]*m[9];inv[2]=m[1]*m[6]*m[15]-m[1]*m[7]*m[14]-m[5]*m[2]*m[15]+m[5]*m[3]*m[14]+m[13]*m[2]*m[7]-m[13]*m[3]*m[6];inv[6]=-m[0]*m[6]*m[15]+m[0]*m[7]*m[14]+m[4]*m[2]*m[15]-m[4]*m[3]*m[14]-m[12]*m[2]*m[7]+m[12]*m[3]*m[6];inv[10]=m[0]*m[5]*m[15]-m[0]*m[7]*m[13]-m[4]*m[1]*m[15]+m[4]*m[3]*m[13]+m[12]*m[1]*m[7]-m[12]*m[3]*m[5];inv[14]=-m[0]*m[5]*m[14]+m[0]*m[6]*m[13]+m[4]*m[1]*m[14]-m[4]*m[2]*m[13]-m[12]*m[1]*m[6]+m[12]*m[2]*m[5];inv[3]=-m[1]*m[6]*m[11]+m[1]*m[7]*m[10]+m[5]*m[2]*m[11]-m[5]*m[3]*m[10]-m[9]*m[2]*m[7]+m[9]*m[3]*m[6];inv[7]=m[0]*m[6]*m[11]-m[0]*m[7]*m[10]-m[4]*m[2]*m[11]+m[4]*m[3]*m[10]+m[8]*m[2]*m[7]-m[8]*m[3]*m[6];inv[11]=-m[0]*m[5]*m[11]+m[0]*m[7]*m[9]+m[4]*m[1]*m[11]-m[4]*m[3]*m[9]-m[8]*m[1]*m[7]+m[8]*m[3]*m[5];inv[15]=m[0]*m[5]*m[10]-m[0]*m[6]*m[9]-m[4]*m[1]*m[10]+m[4]*m[2]*m[9]+m[8]*m[1]*m[6]-m[8]*m[2]*m[5];var d=1/(m[0]*inv[0]+m[1]*inv[4]+m[2]*inv[8]+m[3]*inv[12]);for(var i=0;i<16;i++)inv[i]*=d;return inv}
+function quatM(a,b){return[b[3]*a[0]+a[3]*b[0]+a[1]*b[2]-a[2]*b[1],b[3]*a[1]+a[3]*b[1]+a[2]*b[0]-a[0]*b[2],b[3]*a[2]+a[3]*b[2]+a[0]*b[1]-a[1]*b[0],b[3]*a[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]]}
+function qv(q,v){var tx=q[3]*v[0]+q[1]*v[2]-q[2]*v[1],ty=q[3]*v[1]+q[2]*v[0]-q[0]*v[2],tz=q[3]*v[2]+q[0]*v[1]-q[1]*v[0],s=2;return[v[0]+s*(q[1]*tz-q[2]*ty),v[1]+s*(q[2]*tx-q[0]*tz),v[2]+s*(q[0]*ty-q[1]*tx)]}
+function qaa(ax,a){var q=Math.sin(a/2);return[q*ax[0],q*ax[1],q*ax[2],Math.cos(a/2)]}
+function m4pr(fw,hf,n,f){var t=1/Math.tan(f/2),nf=1/(n-f);return new Float32Array([t/fw,0,0,0,0,t,0,0,0,0,(f+n)*hf,-1,0,0,2*f*n*nf,0])}</script>

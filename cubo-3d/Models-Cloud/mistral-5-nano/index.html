@@ -1,0 +1,1487 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Cubo Mágico 3D</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #080d18;
+    --panel: rgba(18, 27, 45, .88);
+    --panel-2: rgba(25, 37, 59, .92);
+    --line: rgba(157, 180, 219, .18);
+    --text: #edf3ff;
+    --muted: #9caac2;
+    --accent: #73a7ff;
+    --accent-2: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(circle at 50% -20%, #1b2b4b 0, var(--bg) 58%);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; }
+  .app {
+    width: min(1120px, 100%);
+    margin: 0 auto;
+    padding: 18px;
+  }
+  header {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 2px 14px;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(1.35rem, 3vw, 2rem);
+    letter-spacing: -.04em;
+  }
+  .subtitle { margin: 5px 0 0; color: var(--muted); font-size: .86rem; }
+  .status-pill {
+    flex: none;
+    padding: 7px 11px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(15, 24, 41, .7);
+    color: #c6d5ef;
+    font-size: .78rem;
+    white-space: nowrap;
+  }
+  .stage {
+    position: relative;
+    height: min(64vh, 650px);
+    min-height: 390px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: #0b1220;
+    box-shadow: 0 22px 70px rgba(0, 0, 0, .28);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+    outline: none;
+  }
+  canvas:active { cursor: grabbing; }
+  .hud {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .metric {
+    min-width: 76px;
+    padding: 8px 10px;
+    border: 1px solid rgba(180, 201, 235, .16);
+    border-radius: 12px;
+    background: rgba(8, 14, 26, .68);
+    backdrop-filter: blur(8px);
+  }
+  .metric-label {
+    display: block;
+    color: var(--muted);
+    font-size: .64rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .metric-value {
+    display: block;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+    font-size: .98rem;
+    font-weight: 700;
+  }
+  .help-chip {
+    max-width: 220px;
+    padding: 8px 10px;
+    border: 1px solid rgba(180, 201, 235, .13);
+    border-radius: 12px;
+    background: rgba(8, 14, 26, .58);
+    color: #b7c5dc;
+    font-size: .72rem;
+    line-height: 1.35;
+    text-align: right;
+  }
+  .toast {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%) translateY(8px);
+    max-width: calc(100% - 28px);
+    padding: 8px 13px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(12, 20, 35, .9);
+    color: #dce8ff;
+    font-size: .78rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s, transform .18s;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .error {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 28px;
+    background: #0b1220;
+    color: #ffd7d7;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: minmax(250px, .8fr) minmax(300px, 1.2fr);
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .panel {
+    padding: 13px;
+    border: 1px solid var(--line);
+    border-radius: 17px;
+    background: var(--panel);
+  }
+  .panel-title {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+  }
+  .face-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 7px;
+  }
+  .face-button, .action-button {
+    border: 1px solid rgba(164, 188, 226, .2);
+    border-radius: 11px;
+    background: var(--panel-2);
+    color: var(--text);
+    cursor: pointer;
+    transition: background .15s, border-color .15s, transform .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .face-button {
+    min-height: 48px;
+    font-size: 1.05rem;
+    font-weight: 800;
+  }
+  .face-button:hover, .action-button:hover {
+    border-color: rgba(115, 167, 255, .65);
+    background: #263b60;
+  }
+  .face-button:active, .action-button:active { transform: translateY(1px); }
+  .face-button:focus-visible, .action-button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .action-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+  .action-button {
+    min-height: 40px;
+    padding: 7px 9px;
+    font-size: .78rem;
+    font-weight: 650;
+  }
+  .action-button.primary {
+    border-color: rgba(167, 139, 250, .48);
+    background: rgba(80, 62, 145, .42);
+  }
+  .hint {
+    grid-column: 1 / -1;
+    margin: -2px 3px 0;
+    color: var(--muted);
+    font-size: .76rem;
+    line-height: 1.5;
+  }
+  @media (max-width: 700px) {
+    .app { padding: 10px; }
+    header { align-items: start; margin-bottom: 10px; }
+    .subtitle { max-width: 240px; }
+    .status-pill { font-size: .68rem; padding: 6px 8px; }
+    .stage { height: 56vh; min-height: 340px; border-radius: 16px; }
+    .controls { grid-template-columns: 1fr; gap: 10px; }
+    .hint { grid-column: auto; }
+    .help-chip { display: none; }
+    .metric { min-width: 66px; padding: 7px 8px; }
+    .metric-value { font-size: .88rem; }
+    .face-grid { gap: 5px; }
+    .face-button { min-height: 44px; }
+  }
+  @media (max-width: 390px) {
+    .action-grid { grid-template-columns: repeat(2, 1fr); }
+    .face-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <div>
+      <h1>Cubo Mágico 3D</h1>
+      <p class="subtitle">Um cubo 3×3×3 desenhado em WebGL, sem bibliotecas.</p>
+    </div>
+    <div class="status-pill" id="status">Resolvido</div>
+  </header>
+
+  <section class="stage" id="stage" aria-label="Área interativa do cubo">
+    <canvas id="cubeCanvas" tabindex="0" aria-label="Cubo mágico 3D. Arraste fora do cubo para orbitar e arraste um adesivo para girar uma camada."></canvas>
+    <div class="hud">
+      <div class="metrics">
+        <div class="metric"><span class="metric-label">Tempo</span><span class="metric-value" id="timer">00:00.0</span></div>
+        <div class="metric"><span class="metric-label">Movimentos</span><span class="metric-value" id="moves">0</span></div>
+        <div class="metric"><span class="metric-label">Melhor</span><span class="metric-value" id="best">--:--.-</span></div>
+      </div>
+      <div class="help-chip">Arraste fora: orbital<br>Arraste um adesivo: camada</div>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="error" id="webglError" hidden>WebGL não está disponível neste navegador. Ative a aceleração gráfica ou tente outro navegador para ver o cubo em 3D.</div>
+  </section>
+
+  <section class="controls" aria-label="Controles do cubo">
+    <div class="panel">
+      <p class="panel-title">Girar faces · Shift inverte</p>
+      <div class="face-grid">
+        <button class="face-button" data-face="U" title="U: girar a face de cima">U</button>
+        <button class="face-button" data-face="D" title="D: girar a face de baixo">D</button>
+        <button class="face-button" data-face="L" title="L: girar a face da esquerda">L</button>
+        <button class="face-button" data-face="R" title="R: girar a face da direita">R</button>
+        <button class="face-button" data-face="F" title="F: girar a face da frente">F</button>
+        <button class="face-button" data-face="B" title="B: girar a face de trás">B</button>
+      </div>
+    </div>
+    <div class="panel">
+      <p class="panel-title">Partida e histórico</p>
+      <div class="action-grid">
+        <button class="action-button primary" id="scrambleButton">Embaralhar</button>
+        <button class="action-button" id="undoButton">Desfazer</button>
+        <button class="action-button" id="redoButton">Refazer</button>
+        <button class="action-button primary" id="solveButton">Resolver</button>
+        <button class="action-button" id="resetButton">Reiniciar</button>
+        <button class="action-button" id="centerButton">Centralizar</button>
+      </div>
+    </div>
+    <p class="hint">Teclado: U, D, L, R, F e B; Shift + letra gira no sentido anti-horário. Roda do mouse ou pinça aproxima e afasta. O cronômetro começa no primeiro giro após embaralhar.</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  const canvas = document.getElementById('cubeCanvas');
+  const errorBox = document.getElementById('webglError');
+  const statusBox = document.getElementById('status');
+  const timerBox = document.getElementById('timer');
+  const movesBox = document.getElementById('moves');
+  const bestBox = document.getElementById('best');
+  const toastBox = document.getElementById('toast');
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' }) ||
+    canvas.getContext('experimental-webgl', { antialias: true, alpha: false });
+
+  function showError(message) {
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+    canvas.style.display = 'none';
+  }
+
+  if (!gl) {
+    showError('WebGL não está disponível neste navegador. Ative a aceleração gráfica ou tente outro navegador para ver o cubo em 3D.');
+    return;
+  }
+
+  // ---------- Pequena biblioteca de matemática (sem dependências) ----------
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const scale = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0]
+  ];
+  const length3 = a => Math.sqrt(dot(a, a));
+  const normalize = a => {
+    const l = length3(a);
+    return l > 1e-12 ? scale(a, 1 / l) : [0, 0, 0];
+  };
+  const same3 = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+
+  function mat4Identity() {
+    return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  }
+  function mat4Multiply(a, b) {
+    const out = new Array(16).fill(0);
+    for (let col = 0; col < 4; col++) {
+      for (let row = 0; row < 4; row++) {
+        let value = 0;
+        for (let k = 0; k < 4; k++) value += a[k * 4 + row] * b[col * 4 + k];
+        out[col * 4 + row] = value;
+      }
+    }
+    return out;
+  }
+  function mat4Translation(p) {
+    return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, p[0], p[1], p[2], 1];
+  }
+  function mat4Scale(s) {
+    return [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1];
+  }
+  // Matriz 3×3 por linhas para 4×4 por colunas (formato WebGL).
+  function mat4FromMat3(m) {
+    return [
+      m[0], m[3], m[6], 0,
+      m[1], m[4], m[7], 0,
+      m[2], m[5], m[8], 0,
+      0, 0, 0, 1
+    ];
+  }
+  function mat4Rotation(axis, angle) {
+    const a = normalize(axis);
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const t = 1 - c;
+    const x = a[0], y = a[1], z = a[2];
+    // Rodrigues, por linhas; a conversão para colunas ocorre em mat4FromMat3.
+    const m = [
+      t * x * x + c, t * x * y - s * z, t * x * z + s * y,
+      t * x * y + s * z, t * y * y + c, t * y * z - s * x,
+      t * x * z - s * y, t * y * z + s * x, t * z * z + c
+    ];
+    return mat4FromMat3(m);
+  }
+  function mat4Perspective(fov, aspect, near, far) {
+    const f = 1 / Math.tan(fov / 2);
+    const nf = 1 / (near - far);
+    return [
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0
+    ];
+  }
+  function mat4LookAt(eye, center, up) {
+    const z = normalize(sub(eye, center));
+    const x = normalize(cross(up, z));
+    const y = cross(z, x);
+    return [
+      x[0], y[0], z[0], 0,
+      x[1], y[1], z[1], 0,
+      x[2], y[2], z[2], 0,
+      -dot(x, eye), -dot(y, eye), -dot(z, eye), 1
+    ];
+  }
+  function mat3Identity() { return [1, 0, 0, 0, 1, 0, 0, 0, 1]; }
+  function mat3Multiply(a, b) {
+    const out = new Array(9).fill(0);
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 3; col++) {
+        out[row * 3 + col] = a[row * 3] * b[col] + a[row * 3 + 1] * b[3 + col] + a[row * 3 + 2] * b[6 + col];
+      }
+    }
+    return out;
+  }
+  function mat3Vec(m, v) {
+    return [
+      m[0] * v[0] + m[1] * v[1] + m[2] * v[2],
+      m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
+      m[6] * v[0] + m[7] * v[1] + m[8] * v[2]
+    ];
+  }
+  function mat4Point(m, p) {
+    return [
+      m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+      m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+      m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]
+    ];
+  }
+  function mat4Direction(m, p) {
+    return normalize([
+      m[0] * p[0] + m[4] * p[1] + m[8] * p[2],
+      m[1] * p[0] + m[5] * p[1] + m[9] * p[2],
+      m[2] * p[0] + m[6] * p[1] + m[10] * p[2]
+    ]);
+  }
+  function normalMatrix(m) {
+    return [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]];
+  }
+  function rot90(axis, sign) {
+    const x = axis[0], y = axis[1], z = axis[2];
+    if (x === 1) return sign > 0 ?
+      [1, 0, 0, 0, 0, -1, 0, 1, 0] : [1, 0, 0, 0, 0, 1, 0, -1, 0];
+    if (y === 1) return sign > 0 ?
+      [0, 0, 1, 0, 1, 0, -1, 0, 0] : [0, 0, -1, 0, 1, 0, 1, 0, 0];
+    return sign > 0 ?
+      [0, -1, 0, 1, 0, 0, 0, 0, 1] : [0, 1, 0, -1, 0, 0, 0, 0, 1];
+  }
+  function rotationForTurns(axis, turns) {
+    let result = mat3Identity();
+    const count = Math.abs(turns) % 4;
+    const sign = turns < 0 ? -1 : 1;
+    const q = rot90(axis, sign);
+    for (let i = 0; i < count; i++) result = mat3Multiply(q, result);
+    return result.map(v => Math.round(v));
+  }
+
+  // ---------- Estado lógico: 26 peças e 54 adesivos de origem ----------
+  const AXES = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const FACE_NORMALS = {
+    U: [0, 1, 0], D: [0, -1, 0], F: [0, 0, 1],
+    B: [0, 0, -1], R: [1, 0, 0], L: [-1, 0, 0]
+  };
+  const FACE_COLORS = {
+    U: [0.94, 0.95, 0.92], D: [1.0, 0.78, 0.06],
+    F: [0.04, 0.62, 0.25], B: [0.05, 0.25, 0.82],
+    R: [0.88, 0.07, 0.08], L: [1.0, 0.39, 0.035]
+  };
+  const SOLVED_STRING = 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB';
+  const MOVE_DEFS = {
+    U: { axis: [0, 1, 0], layer: 1, turns: -1 },
+    D: { axis: [0, 1, 0], layer: -1, turns: 1 },
+    L: { axis: [1, 0, 0], layer: -1, turns: 1 },
+    R: { axis: [1, 0, 0], layer: 1, turns: -1 },
+    F: { axis: [0, 0, 1], layer: 1, turns: -1 },
+    B: { axis: [0, 0, 1], layer: -1, turns: 1 }
+  };
+  // layouts no padrão Kociemba: U, R, F, D, L, B; cada face esquerda→direita, cima→baixo.
+  const FACE_LAYOUT = [
+    { letter: 'U', normal: [0, 1, 0], pos: (r, c) => [c - 1, 1, r - 1] },
+    { letter: 'R', normal: [1, 0, 0], pos: (r, c) => [1, 1 - r, 1 - c] },
+    { letter: 'F', normal: [0, 0, 1], pos: (r, c) => [c - 1, 1 - r, 1] },
+    { letter: 'D', normal: [0, -1, 0], pos: (r, c) => [c - 1, -1, 1 - r] },
+    { letter: 'L', normal: [-1, 0, 0], pos: (r, c) => [-1, 1 - r, c - 1] },
+    { letter: 'B', normal: [0, 0, -1], pos: (r, c) => [1 - c, 1 - r, -1] }
+  ];
+
+  function createSolvedCubies() {
+    const result = [];
+    for (let x = -1; x <= 1; x++) {
+      for (let y = -1; y <= 1; y++) {
+        for (let z = -1; z <= 1; z++) {
+          if (x === 0 && y === 0 && z === 0) continue;
+          const pos = [x, y, z];
+          const stickers = [];
+          for (const letter of ['U', 'D', 'F', 'B', 'R', 'L']) {
+            const normal = FACE_NORMALS[letter];
+            if (dot(normal, pos) === 1) stickers.push({ normal: normal.slice(), color: letter });
+          }
+          result.push({
+            id: result.length,
+            homePos: pos.slice(),
+            pos: pos.slice(),
+            orientation: mat3Identity(),
+            stickers
+          });
+        }
+      }
+    }
+    return result;
+  }
+  function cloneCubies(source) {
+    return source.map(c => ({
+      id: c.id,
+      homePos: c.homePos.slice(),
+      pos: c.pos.slice(),
+      orientation: c.orientation.slice(),
+      stickers: c.stickers,
+      body: c.body
+    }));
+  }
+  function applyLogical(move, target) {
+    const rotation = rotationForTurns(move.axis, move.turns);
+    for (const cubie of target) {
+      if (dot(cubie.pos, move.axis) !== move.layer) continue;
+      cubie.pos = mat3Vec(rotation, cubie.pos).map(v => Math.round(v));
+      cubie.orientation = mat3Multiply(rotation, cubie.orientation).map(v => Math.round(v));
+    }
+  }
+  function stateString() {
+    let result = '';
+    for (const face of FACE_LAYOUT) {
+      for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 3; col++) {
+          const position = face.pos(row, col);
+          const cubie = cubies.find(c => same3(c.pos, position));
+          let letter = '?';
+          if (cubie) {
+            for (const sticker of cubie.stickers) {
+              if (same3(mat3Vec(cubie.orientation, sticker.normal), face.normal)) {
+                letter = sticker.color;
+                break;
+              }
+            }
+          }
+          result += letter;
+        }
+      }
+    }
+    return result;
+  }
+  function isSolved() { return stateString() === SOLVED_STRING; }
+
+  function faceMove(face, suffix) {
+    const definition = MOVE_DEFS[face];
+    let turns = definition.turns;
+    if (suffix === "'") turns *= -1;
+    if (suffix === '2') turns *= 2;
+    return { axis: definition.axis.slice(), layer: definition.layer, turns, label: face + (suffix || '') };
+  }
+  function inverseMove(move) {
+    const base = move.label.replace(/'/g, '').replace(/2$/, '');
+    let label;
+    if (Math.abs(move.turns) === 2) label = base + '2';
+    else label = base + (move.label.endsWith("'") ? '' : "'");
+    return { axis: move.axis.slice(), layer: move.layer, turns: -move.turns, label };
+  }
+  function parseMoves(text) {
+    const clean = String(text || '').trim().replace(/[’‘`]/g, "'");
+    if (!clean) return [];
+    return clean.split(/\s+/).map(token => {
+      const match = token.match(/^([UDLRFBudlrfb])(['2]?)$/);
+      if (!match) throw new Error('Movimento inválido: ' + token);
+      return faceMove(match[1].toUpperCase(), match[2]);
+    });
+  }
+  function moveFromAxis(axis, layer, turns) {
+    let label;
+    if (layer !== 0) {
+      const face = axis[0] ? (layer > 0 ? 'R' : 'L') : axis[1] ? (layer > 0 ? 'U' : 'D') : (layer > 0 ? 'F' : 'B');
+      const clockwise = -layer;
+      label = Math.abs(turns) === 2 ? face + '2' : face + (turns === clockwise ? '' : "'");
+    } else {
+      const base = axis[0] ? 'M' : axis[1] ? 'E' : 'S';
+      const standard = axis[2] ? -1 : 1;
+      label = Math.abs(turns) === 2 ? base + '2' : base + (turns === standard ? '' : "'");
+    }
+    return { axis: axis.slice(), layer, turns, label };
+  }
+
+  // ---------- Geometria procedural: corpos arredondados e adesivos em relevo ----------
+  function basisForNormal(normal) {
+    const reference = Math.abs(normal[1]) < 0.9 ? [0, 1, 0] : [0, 0, 1];
+    const u = normalize(cross(reference, normal));
+    const v = normalize(cross(normal, u));
+    return [u, v];
+  }
+  function roundedBoxData() {
+    const positions = [];
+    const normals = [];
+    const h = 0.5;
+    const radius = 0.065;
+    const inner = h - radius;
+    const segments = 8;
+    const faces = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    function roundedPoint(p, faceNormal) {
+      const q = p.map(v => clamp(v, -inner, inner));
+      const delta = sub(p, q);
+      const d = length3(delta);
+      if (d > 1e-9) {
+        const n = scale(delta, 1 / d);
+        return { p: add(q, scale(n, radius)), n };
+      }
+      return { p: p.slice(), n: faceNormal.slice() };
+    }
+    function vertex(v) {
+      positions.push(v.p[0], v.p[1], v.p[2]);
+      normals.push(v.n[0], v.n[1], v.n[2]);
+    }
+    function triangle(a, b, c) { vertex(a); vertex(b); vertex(c); }
+    for (const normal of faces) {
+      const basis = basisForNormal(normal);
+      const u = basis[0], v = basis[1];
+      const grid = [];
+      for (let j = 0; j <= segments; j++) {
+        for (let i = 0; i <= segments; i++) {
+          const a = -h + 2 * h * i / segments;
+          const b = -h + 2 * h * j / segments;
+          const p = add(scale(normal, h), add(scale(u, a), scale(v, b)));
+          grid.push(roundedPoint(p, normal));
+        }
+      }
+      for (let j = 0; j < segments; j++) {
+        for (let i = 0; i < segments; i++) {
+          const a = grid[j * (segments + 1) + i];
+          const b = grid[j * (segments + 1) + i + 1];
+          const c = grid[(j + 1) * (segments + 1) + i + 1];
+          const d = grid[(j + 1) * (segments + 1) + i];
+          triangle(a, b, c);
+          triangle(a, c, d);
+        }
+      }
+    }
+    return { positions, normals };
+  }
+  function roundedRectangle(width, height, radius, segments) {
+    const hw = width / 2, hh = height / 2;
+    const points = [];
+    const corners = [
+      [hw - radius, hh - radius, 0],
+      [-hw + radius, hh - radius, 90],
+      [-hw + radius, -hh + radius, 180],
+      [hw - radius, -hh + radius, 270]
+    ];
+    for (const corner of corners) {
+      for (let i = 0; i <= segments; i++) {
+        const angle = (corner[2] + 90 * i / segments) * Math.PI / 180;
+        points.push([corner[0] + Math.cos(angle) * radius, corner[1] + Math.sin(angle) * radius]);
+      }
+    }
+    return points;
+  }
+  function stickerData(normal) {
+    const positions = [];
+    const normals = [];
+    const basis = basisForNormal(normal);
+    const u = basis[0], v = basis[1];
+    const perimeter = roundedRectangle(0.82, 0.82, 0.105, 5);
+    const depth = 0.026;
+    function transformPoint(p) {
+      return add(scale(normal, 0.502), add(scale(u, p[0]), add(scale(v, p[1]), scale(normal, p[2]))));
+    }
+    function automaticTriangle(a, b, c) {
+      const pa = transformPoint(a), pb = transformPoint(b), pc = transformPoint(c);
+      // A normal já é calculada no espaço local da peça, após a orientação do adesivo.
+      const n = normalize(cross(sub(pb, pa), sub(pc, pa)));
+      if (length3(n) < 0.5) return;
+      for (const p of [pa, pb, pc]) {
+        positions.push(p[0], p[1], p[2]);
+        normals.push(n[0], n[1], n[2]);
+      }
+    }
+    const base = perimeter.map(p => [p[0], p[1], 0]);
+    const top = perimeter.map(p => [p[0], p[1], depth]);
+    const frontCenter = [0, 0, depth + 0.007];
+    const backCenter = [0, 0, 0];
+    for (let i = 0; i < perimeter.length; i++) {
+      const next = (i + 1) % perimeter.length;
+      automaticTriangle(frontCenter, top[i], top[next]);
+      automaticTriangle(base[i], base[next], top[next]);
+      automaticTriangle(base[i], top[next], top[i]);
+      automaticTriangle(backCenter, base[next], base[i]);
+    }
+    return { positions, normals };
+  }
+
+  function compileShader(type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(shader);
+      gl.deleteShader(shader);
+      throw new Error('Erro ao compilar shader: ' + log);
+    }
+    return shader;
+  }
+  function makeProgram(vertexSource, fragmentSource) {
+    const vertex = compileShader(gl.VERTEX_SHADER, vertexSource);
+    const fragment = compileShader(gl.FRAGMENT_SHADER, fragmentSource);
+    const program = gl.createProgram();
+    gl.attachShader(program, vertex);
+    gl.attachShader(program, fragment);
+    gl.bindAttribLocation(program, 0, 'aPosition');
+    if (vertexSource.indexOf('aNormal') !== -1) gl.bindAttribLocation(program, 1, 'aNormal');
+    gl.linkProgram(program);
+    gl.deleteShader(vertex);
+    gl.deleteShader(fragment);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error('Erro ao vincular shader: ' + gl.getProgramInfoLog(program));
+    }
+    return program;
+  }
+
+  let cubeProgram, floorProgram;
+  try {
+    cubeProgram = makeProgram(`
+      attribute vec3 aPosition;
+      attribute vec3 aNormal;
+      uniform mat4 uModel;
+      uniform mat4 uViewProj;
+      uniform mat3 uNormalMat;
+      varying vec3 vNormal;
+      varying vec3 vWorld;
+      void main() {
+        vec4 world = uModel * vec4(aPosition, 1.0);
+        vWorld = world.xyz;
+        vNormal = normalize(uNormalMat * aNormal);
+        gl_Position = uViewProj * world;
+      }
+    `, `
+      #ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+      #else
+      precision mediump float;
+      #endif
+      varying vec3 vNormal;
+      varying vec3 vWorld;
+      uniform vec3 uColor;
+      uniform vec3 uCamera;
+      uniform float uSpecular;
+      uniform float uShininess;
+      void main() {
+        vec3 n = normalize(vNormal);
+        vec3 lightDirection = normalize(vec3(0.42, 0.86, 0.32));
+        vec3 viewDirection = normalize(uCamera - vWorld);
+        vec3 halfDirection = normalize(lightDirection + viewDirection);
+        float diffuse = max(dot(n, lightDirection), 0.0);
+        float specular = pow(max(dot(n, halfDirection), 0.0), uShininess) * uSpecular;
+        vec3 color = uColor * (0.34 + 0.72 * diffuse) + vec3(specular);
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `);
+    floorProgram = makeProgram(`
+      attribute vec3 aPosition;
+      uniform mat4 uViewProj;
+      varying vec3 vWorld;
+      void main() {
+        vWorld = aPosition;
+        gl_Position = uViewProj * vec4(aPosition, 1.0);
+      }
+    `, `
+      #ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+      #else
+      precision mediump float;
+      #endif
+      varying vec3 vWorld;
+      float roundedBox(vec2 p, vec2 b, float r) {
+        vec2 q = abs(p) - b + r;
+        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+      }
+      void main() {
+        vec2 p = vWorld.xz;
+        float distanceFromCenter = length(p);
+        vec3 base = mix(vec3(0.025, 0.032, 0.052), vec3(0.075, 0.086, 0.115), 1.0 - smoothstep(3.0, 18.0, distanceFromCenter));
+        vec2 shadowCenter = vec2(-0.48, -0.34);
+        float d = roundedBox(p - shadowCenter, vec2(1.12), 0.32);
+        float wideShadow = 1.0 - smoothstep(-0.60, 1.25, d);
+        float softShadow = 1.0 - smoothstep(-0.35, 0.65, d);
+        float contact = 1.0 - smoothstep(0.35, 1.75, length(p * vec2(0.82, 1.0)));
+        base *= 1.0 - 0.18 * wideShadow - 0.25 * softShadow - 0.12 * contact;
+        gl_FragColor = vec4(base, 1.0);
+      }
+    `);
+  } catch (error) {
+    showError('Não foi possível iniciar o WebGL: ' + error.message);
+    return;
+  }
+
+  function makeMesh(positions, normals, keepTriangles) {
+    const positionBuffer = gl.createBuffer();
+    const normalBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, normalBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normals), gl.STATIC_DRAW);
+    const triangles = [];
+    if (keepTriangles) {
+      for (let i = 0; i < positions.length; i += 9) {
+        triangles.push([
+          [positions[i], positions[i + 1], positions[i + 2]],
+          [positions[i + 3], positions[i + 4], positions[i + 5]],
+          [positions[i + 6], positions[i + 7], positions[i + 8]]
+        ]);
+      }
+    }
+    return { positionBuffer, normalBuffer, count: positions.length / 3, triangles };
+  }
+
+  const bodyData = roundedBoxData();
+  const stickerDataCache = {};
+  let cubies = createSolvedCubies();
+  for (const cubie of cubies) {
+    cubie.body = makeMesh(bodyData.positions, bodyData.normals, false);
+    for (const sticker of cubie.stickers) {
+      const key = sticker.normal.join(',');
+      if (!stickerDataCache[key]) stickerDataCache[key] = stickerData(sticker.normal);
+      const data = stickerDataCache[key];
+      sticker.mesh = makeMesh(data.positions, data.normals, true);
+    }
+  }
+
+  const floorY = -1.65;
+  const floorMesh = makeMesh([
+    -40, floorY, -40, 40, floorY, -40, 40, floorY, 40,
+    -40, floorY, -40, 40, floorY, 40, -40, floorY, 40
+  ], new Array(18).fill(0), false);
+
+  // ---------- Câmera, entrada e raycasting ----------
+  const camera = { yaw: 0.62, pitch: 0.52, distance: 7.4, target: [0, 0, 0] };
+  let yawVelocity = 0, pitchVelocity = 0;
+  let cameraPosition = [0, 0, 7];
+  let cameraRight = [1, 0, 0], cameraUp = [0, 1, 0], cameraForward = [0, 0, -1];
+  let viewProj = mat4Identity();
+  const pointers = new Map();
+  let gesture = null;
+  let pinch = null;
+  let orbitDragging = false;
+
+  function updateCamera() {
+    const cp = Math.cos(camera.pitch);
+    cameraPosition = [
+      camera.target[0] + camera.distance * cp * Math.sin(camera.yaw),
+      camera.target[1] + camera.distance * Math.sin(camera.pitch),
+      camera.target[2] + camera.distance * cp * Math.cos(camera.yaw)
+    ];
+    cameraForward = normalize(sub(camera.target, cameraPosition));
+    cameraRight = normalize(cross(cameraForward, [0, 1, 0]));
+    cameraUp = normalize(cross(cameraRight, cameraForward));
+    const projection = mat4Perspective(Math.PI / 4.2, canvas.width / Math.max(1, canvas.height), 0.1, 120);
+    const view = mat4LookAt(cameraPosition, camera.target, [0, 1, 0]);
+    viewProj = mat4Multiply(projection, view);
+  }
+  function rayFromScreen(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
+    const tangent = Math.tan(Math.PI / 4.2 / 2);
+    const aspect = rect.width / Math.max(1, rect.height);
+    const direction = normalize(add(cameraForward, add(scale(cameraRight, ndcX * tangent * aspect), scale(cameraUp, ndcY * tangent))));
+    return { origin: cameraPosition.slice(), direction };
+  }
+  function rayTriangle(origin, direction, a, b, c) {
+    const edge1 = sub(b, a), edge2 = sub(c, a);
+    const p = cross(direction, edge2);
+    const determinant = dot(edge1, p);
+    if (Math.abs(determinant) < 1e-8) return null;
+    const inverse = 1 / determinant;
+    const tVector = sub(origin, a);
+    const u = dot(tVector, p) * inverse;
+    if (u < 0 || u > 1) return null;
+    const q = cross(tVector, edge1);
+    const v = dot(direction, q) * inverse;
+    if (v < 0 || u + v > 1) return null;
+    const distance = dot(edge2, q) * inverse;
+    return distance > 0.001 ? distance : null;
+  }
+
+  // ---------- Animação, histórico, cronômetro e fila de ações ----------
+  let animation = null;
+  let actionQueue = [];
+  let history = [];
+  let redoStack = [];
+  let moveCount = 0;
+  let scrambled = false;
+  let timerStarted = false;
+  let timerRunning = false;
+  let timerStart = 0;
+  let elapsedMs = 0;
+  let bestMs = 0;
+  let solving = false;
+  let solveTotal = 0;
+  let solveDone = 0;
+  let victory = null;
+  let flushing = false;
+  let toastTimer = 0;
+  try {
+    bestMs = Number(localStorage.getItem('cuboMagico3dMelhorTempo')) || 0;
+  } catch (ignore) { bestMs = 0; }
+
+  function formatTime(milliseconds) {
+    if (!milliseconds) return '--:--.-';
+    const totalTenths = Math.floor(milliseconds / 100);
+    const minutes = Math.floor(totalTenths / 600);
+    const seconds = Math.floor((totalTenths % 600) / 10);
+    const tenths = totalTenths % 10;
+    return String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0') + '.' + tenths;
+  }
+  function currentElapsed(now) {
+    return timerRunning ? now - timerStart : elapsedMs;
+  }
+  function saveBest() {
+    try { localStorage.setItem('cuboMagico3dMelhorTempo', String(bestMs)); } catch (ignore) { /* arquivo local pode bloquear storage */ }
+  }
+  function showToast(message) {
+    toastBox.textContent = message;
+    toastBox.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastBox.classList.remove('show'), 1800);
+  }
+  function updateUI() {
+    movesBox.textContent = String(moveCount);
+    bestBox.textContent = formatTime(bestMs);
+    if (animation) statusBox.textContent = 'Girando...';
+    else if (actionQueue.length) statusBox.textContent = 'Na fila...';
+    else if (isSolved()) statusBox.textContent = scrambled ? 'Resolvido!' : 'Resolvido';
+    else statusBox.textContent = scrambled ? 'Embaralhado' : 'Livre';
+  }
+  function noteUserAction() {
+    if (!scrambled || isSolved()) return;
+    if (!timerStarted) {
+      timerStarted = true;
+      elapsedMs = 0;
+    }
+    if (!timerRunning) {
+      timerRunning = true;
+      timerStart = performance.now() - elapsedMs;
+    }
+  }
+  function recordBestIfNeeded(now, allowBest) {
+    if (!timerRunning || !timerStarted) return;
+    elapsedMs = Math.max(0, now - timerStart);
+    timerRunning = false;
+    if (allowBest !== false && elapsedMs > 0 && (!bestMs || elapsedMs < bestMs)) {
+      bestMs = elapsedMs;
+      saveBest();
+    }
+  }
+  function startVictory() {
+    if (!victory) victory = { start: performance.now(), duration: 1900 };
+  }
+  function finishIfSolved() {
+    if (!isSolved()) return;
+    recordBestIfNeeded(performance.now());
+    if (scrambled) startVictory();
+  }
+  function resetTimer() {
+    timerStarted = false;
+    timerRunning = false;
+    timerStart = 0;
+    elapsedMs = 0;
+  }
+  function resetCubies() {
+    for (const cubie of cubies) {
+      cubie.pos = cubie.homePos.slice();
+      cubie.orientation = mat3Identity();
+    }
+  }
+  function resetAll() {
+    animation = null;
+    actionQueue = [];
+    resetCubies();
+    history = [];
+    redoStack = [];
+    moveCount = 0;
+    scrambled = false;
+    solving = false;
+    solveTotal = 0;
+    solveDone = 0;
+    victory = null;
+    resetTimer();
+    updateUI();
+  }
+  function doScramble() {
+    resetCubies();
+    history = [];
+    redoStack = [];
+    moveCount = 0;
+    resetTimer();
+    victory = null;
+    solving = false;
+    scrambled = true;
+    const faces = ['U', 'D', 'L', 'R', 'F', 'B'];
+    let attempts = 0;
+    do {
+      resetCubies();
+      history = [];
+      let previous = '';
+      for (let i = 0; i < 25; i++) {
+        let face;
+        do { face = faces[Math.floor(Math.random() * faces.length)]; } while (face === previous);
+        const suffix = ['', '2', "'"][Math.floor(Math.random() * 3)];
+        const move = faceMove(face, suffix);
+        move.scramble = true;
+        applyLogical(move, cubies);
+        history.push(move);
+        previous = face;
+      }
+      attempts++;
+    } while (isSolved() && attempts < 20);
+    updateUI();
+    showToast('25 movimentos aleatórios');
+  }
+  function startAnimation(move, meta) {
+    if (meta && (meta.type === 'user' || meta.type === 'undo' || meta.type === 'redo')) noteUserAction();
+    const startCubies = cloneCubies(cubies);
+    const targetCubies = cloneCubies(cubies);
+    applyLogical(move, targetCubies);
+    animation = {
+      move,
+      meta: meta || { type: 'user' },
+      startCubies,
+      targetCubies,
+      start: performance.now(),
+      duration: 250
+    };
+  }
+  function finalizeSolve() {
+    // A solução automática encerra o cronômetro, mas não gera um recorde manual.
+    recordBestIfNeeded(performance.now(), false);
+    history = [];
+    redoStack = [];
+    moveCount = 0;
+    solving = false;
+    scrambled = false;
+    timerStarted = false;
+    timerRunning = false;
+    if (isSolved()) startVictory();
+  }
+  function recordCompletion(completed) {
+    const move = completed.move;
+    const meta = completed.meta || { type: 'user' };
+    if (meta.type === 'user' || meta.type === 'api') {
+      history.push(move);
+      redoStack = [];
+      if (meta.type === 'user') moveCount++;
+    } else if (meta.type === 'undo') {
+      redoStack.push(meta.original);
+      if (!meta.original.scramble) moveCount = Math.max(0, moveCount - 1);
+    } else if (meta.type === 'redo') {
+      history.push(meta.original);
+      if (!meta.original.scramble) moveCount++;
+    } else if (meta.type === 'solve') {
+      solveDone++;
+      if (solveDone >= solveTotal) {
+        finalizeSolve();
+        updateUI();
+        if (!flushing) pump();
+        return;
+      }
+    }
+    if (meta.type !== 'solve') finishIfSolved();
+    updateUI();
+    if (!flushing) pump();
+  }
+  function commitMoveImmediate(move, meta) {
+    if (meta && (meta.type === 'user' || meta.type === 'undo' || meta.type === 'redo')) noteUserAction();
+    applyLogical(move, cubies);
+    recordCompletion({ move, meta });
+  }
+  function startUndo() {
+    if (!history.length) return;
+    const original = history.pop();
+    startAnimation(inverseMove(original), { type: 'undo', original });
+  }
+  function startRedo() {
+    if (!redoStack.length) return;
+    const original = redoStack.pop();
+    startAnimation(original, { type: 'redo', original });
+  }
+  function startSolve() {
+    if (solving || !history.length) {
+      if (isSolved()) startVictory();
+      return;
+    }
+    const sequence = history.slice().reverse().map(inverseMove);
+    solving = true;
+    solveTotal = sequence.length;
+    solveDone = 0;
+    for (let i = sequence.length - 1; i >= 0; i--) {
+      actionQueue.unshift({ type: 'move', move: sequence[i], meta: { type: 'solve' } });
+    }
+  }
+  function performActionImmediate(action) {
+    if (action.type === 'move') {
+      commitMoveImmediate(action.move, action.meta);
+    } else if (action.type === 'undo') {
+      if (history.length) {
+        const original = history.pop();
+        commitMoveImmediate(inverseMove(original), { type: 'undo', original });
+      }
+    } else if (action.type === 'redo') {
+      if (redoStack.length) {
+        const original = redoStack.pop();
+        commitMoveImmediate(original, { type: 'redo', original });
+      }
+    } else if (action.type === 'solve') {
+      if (!solving && history.length) {
+        const sequence = history.slice().reverse().map(inverseMove);
+        solving = true;
+        solveTotal = sequence.length;
+        solveDone = 0;
+        for (const move of sequence) commitMoveImmediate(move, { type: 'solve' });
+      }
+    } else if (action.type === 'scramble') {
+      doScramble();
+    }
+  }
+  function flushAllImmediately() {
+    flushing = true;
+    let guard = 0;
+    while ((animation || actionQueue.length) && guard++ < 2000) {
+      if (animation) {
+        const completed = animation;
+        animation = null;
+        cubies = completed.targetCubies;
+        recordCompletion(completed);
+      } else {
+        performActionImmediate(actionQueue.shift());
+      }
+    }
+    flushing = false;
+    updateUI();
+  }
+  function pump() {
+    if (flushing || animation || !actionQueue.length) return;
+    const action = actionQueue.shift();
+    if (action.type === 'move') startAnimation(action.move, action.meta);
+    else if (action.type === 'undo') startUndo();
+    else if (action.type === 'redo') startRedo();
+    else if (action.type === 'solve') startSolve();
+    else if (action.type === 'scramble') doScramble();
+    if (!animation && actionQueue.length) pump();
+  }
+  function enqueueAction(action) {
+    actionQueue.push(action);
+    pump();
+  }
+  function requestFaceMove(face, inverse) {
+    noteUserAction();
+    enqueueAction({ type: 'move', move: faceMove(face, inverse ? "'" : ''), meta: { type: 'user' } });
+  }
+
+  // ---------- Desenho dos modelos atuais ----------
+  function easeInOut(t) {
+    t = clamp(t, 0, 1);
+    return t * t * t * (t * (t * 6 - 15) + 10);
+  }
+  function victoryTransform(now) {
+    if (!victory) return mat4Identity();
+    const t = (now - victory.start) / victory.duration;
+    if (t >= 1) {
+      victory = null;
+      return mat4Identity();
+    }
+    const angle = t * Math.PI * 4;
+    const bounce = Math.sin(t * Math.PI) * 0.34;
+    const tilt = Math.sin(t * Math.PI * 2) * 0.13;
+    const scaleValue = 1 + Math.sin(t * Math.PI) * 0.075;
+    let result = mat4Translation([0, bounce, 0]);
+    result = mat4Multiply(result, mat4Rotation([0, 1, 0], angle));
+    result = mat4Multiply(result, mat4Rotation([0, 0, 1], tilt));
+    result = mat4Multiply(result, mat4Scale(scaleValue));
+    return result;
+  }
+  function modelsAt(now, includeVictory) {
+    const source = animation ? animation.startCubies : cubies;
+    let globalTransform = mat4Identity();
+    if (includeVictory) globalTransform = victoryTransform(now);
+    const models = [];
+    let animationAngle = 0;
+    if (animation) animationAngle = animation.move.turns * Math.PI / 2 * easeInOut((now - animation.start) / animation.duration);
+    for (let i = 0; i < source.length; i++) {
+      const cubie = source[i];
+      let model = mat4Multiply(mat4Translation(cubie.pos), mat4FromMat3(cubie.orientation));
+      if (animation && dot(cubie.pos, animation.move.axis) === animation.move.layer) {
+        model = mat4Multiply(mat4Rotation(animation.move.axis, animationAngle), model);
+      }
+      if (includeVictory) model = mat4Multiply(globalTransform, model);
+      models.push({ cubie, model });
+    }
+    return models;
+  }
+  function pickSticker(clientX, clientY) {
+    if (animation || victory) return null;
+    updateCamera();
+    const ray = rayFromScreen(clientX, clientY);
+    let closest = null;
+    for (const item of modelsAt(performance.now(), false)) {
+      for (const sticker of item.cubie.stickers) {
+        const worldNormal = mat4Direction(item.model, sticker.normal);
+        if (dot(worldNormal, ray.direction) >= -0.03) continue;
+        for (const triangle of sticker.mesh.triangles) {
+          const a = mat4Point(item.model, triangle[0]);
+          const b = mat4Point(item.model, triangle[1]);
+          const c = mat4Point(item.model, triangle[2]);
+          const distance = rayTriangle(ray.origin, ray.direction, a, b, c);
+          if (distance !== null && (!closest || distance < closest.distance)) {
+            closest = {
+              cubie: item.cubie,
+              sticker,
+              normal: worldNormal,
+              point: mat4Point(item.model, triangle[0]),
+              distance
+            };
+            // O ponto exato é recalculado abaixo; guardar um vértice aquí não altera a seleção.
+            closest.point = add(ray.origin, scale(ray.direction, distance));
+          }
+        }
+      }
+    }
+    return closest;
+  }
+  function chooseDragMove(hit, dx, dy) {
+    const dragLength = Math.hypot(dx, dy);
+    if (dragLength < 7) return null;
+    const dragX = dx / dragLength, dragY = dy / dragLength;
+    let best = null;
+    for (const axis of AXES) {
+      // O eixo de rotação fica no plano do adesivo; a direção é a velocidade projetada.
+      if (Math.abs(dot(axis, hit.normal)) > 0.5) continue;
+      const layer = Math.round(dot(hit.cubie.pos, axis));
+      if (Math.abs(layer) > 1) continue;
+      for (const sign of [1, -1]) {
+        const velocity = scale(cross(axis, hit.point), sign);
+        const screenX = dot(velocity, cameraRight);
+        const screenY = -dot(velocity, cameraUp);
+        const screenLength = Math.hypot(screenX, screenY);
+        if (screenLength < 1e-6) continue;
+        const score = (screenX / screenLength) * dragX + (screenY / screenLength) * dragY;
+        if (!best || score > best.score) best = { axis, layer, turns: sign, score };
+      }
+    }
+    if (!best || best.score < 0.12) return null;
+    return moveFromAxis(best.axis, best.layer, best.turns);
+  }
+
+  function pointerPosition(event) { return { x: event.clientX, y: event.clientY }; }
+  canvas.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    canvas.focus({ preventScroll: true });
+    canvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, pointerPosition(event));
+    if (pointers.size === 2) {
+      const points = Array.from(pointers.values());
+      pinch = { distance: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y), cameraDistance: camera.distance };
+      gesture = null;
+      orbitDragging = false;
+      return;
+    }
+    if (pointers.size > 2) return;
+    const hit = pickSticker(event.clientX, event.clientY);
+    gesture = hit ? {
+      pointerId: event.pointerId, mode: 'sticker', hit,
+      startX: event.clientX, startY: event.clientY, moved: false
+    } : {
+      pointerId: event.pointerId, mode: 'orbit',
+      lastX: event.clientX, lastY: event.clientY
+    };
+    if (!hit) {
+      orbitDragging = true;
+      yawVelocity = 0;
+      pitchVelocity = 0;
+    }
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, pointerPosition(event));
+    if (pointers.size >= 2) {
+      if (!pinch) {
+        const points = Array.from(pointers.values());
+        pinch = { distance: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y), cameraDistance: camera.distance };
+      }
+      const points = Array.from(pointers.values());
+      const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+      if (pinch.distance > 4 && distance > 4) camera.distance = clamp(pinch.cameraDistance * pinch.distance / distance, 3.8, 15);
+      return;
+    }
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    if (gesture.mode === 'orbit') {
+      const dx = event.clientX - gesture.lastX;
+      const dy = event.clientY - gesture.lastY;
+      gesture.lastX = event.clientX;
+      gesture.lastY = event.clientY;
+      camera.yaw -= dx * 0.006;
+      camera.pitch = clamp(camera.pitch + dy * 0.006, -1.35, 1.35);
+      yawVelocity = -dx * 0.006;
+      pitchVelocity = dy * 0.006;
+    } else if (gesture.mode === 'sticker' && !gesture.moved) {
+      const dx = event.clientX - gesture.startX;
+      const dy = event.clientY - gesture.startY;
+      if (Math.hypot(dx, dy) > 7) {
+        gesture.moved = true;
+        const move = chooseDragMove(gesture.hit, dx, dy);
+        if (move) {
+          noteUserAction();
+          enqueueAction({ type: 'move', move, meta: { type: 'user' } });
+          showToast(move.label);
+        }
+      }
+    }
+  });
+  function endPointer(event) {
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (gesture && gesture.pointerId === event.pointerId) {
+      if (gesture.mode === 'orbit') orbitDragging = false;
+      gesture = null;
+    }
+    if (pointers.size === 1) gesture = null;
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', event => {
+    event.preventDefault();
+    camera.distance = clamp(camera.distance * Math.exp(event.deltaY * 0.001), 3.8, 15);
+  }, { passive: false });
+  canvas.addEventListener('contextmenu', event => event.preventDefault());
+
+  // ---------- Botões, teclado e API pública ----------
+  document.querySelectorAll('[data-face]').forEach(button => {
+    button.addEventListener('click', () => requestFaceMove(button.dataset.face, false));
+  });
+  document.getElementById('scrambleButton').addEventListener('click', () => enqueueAction({ type: 'scramble' }));
+  document.getElementById('undoButton').addEventListener('click', () => {
+    if (history.length) noteUserAction();
+    enqueueAction({ type: 'undo' });
+  });
+  document.getElementById('redoButton').addEventListener('click', () => {
+    if (redoStack.length) noteUserAction();
+    enqueueAction({ type: 'redo' });
+  });
+  document.getElementById('solveButton').addEventListener('click', () => enqueueAction({ type: 'solve' }));
+  document.getElementById('resetButton').addEventListener('click', () => {
+    resetAll();
+    showToast('Cubo reiniciado');
+  });
+  document.getElementById('centerButton').addEventListener('click', () => {
+    camera.yaw = 0.62;
+    camera.pitch = 0.52;
+    camera.distance = 7.4;
+    yawVelocity = 0;
+    pitchVelocity = 0;
+    showToast('Câmera centralizada');
+  });
+  window.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const tag = event.target && event.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const key = event.key.toUpperCase();
+    if (!MOVE_DEFS[key]) return;
+    event.preventDefault();
+    requestFaceMove(key, event.shiftKey);
+  });
+
+  window.cubo = {
+    reiniciar: function () { resetAll(); },
+    aplicar: function (sequence) {
+      flushAllImmediately();
+      const moves = parseMoves(sequence);
+      for (const move of moves) commitMoveImmediate(move, { type: 'api' });
+      updateUI();
+    },
+    resolvido: function () { return isSolved(); },
+    estado: function () { return stateString(); }
+  };
+
+  // ---------- Renderização WebGL ----------
+  function resizeCanvas() {
+    const ratio = Math.min(window.devicePixelRatio || 1, 3);
+    const width = Math.max(1, Math.floor(canvas.clientWidth * ratio));
+    const height = Math.max(1, Math.floor(canvas.clientHeight * ratio));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+  }
+  window.addEventListener('resize', resizeCanvas);
+  if (window.ResizeObserver) new ResizeObserver(resizeCanvas).observe(canvas);
+
+  function bindMesh(mesh) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.positionBuffer);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normalBuffer);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  }
+  function drawCubeMesh(mesh, model, color, specular, shininess) {
+    gl.uniformMatrix4fv(cubeProgram.uModel, false, new Float32Array(model));
+    gl.uniformMatrix3fv(cubeProgram.uNormalMat, false, new Float32Array(normalMatrix(model)));
+    gl.uniform3fv(cubeProgram.uColor, new Float32Array(color));
+    gl.uniform1f(cubeProgram.uSpecular, specular);
+    gl.uniform1f(cubeProgram.uShininess, shininess);
+    bindMesh(mesh);
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  }
+  function drawFloor() {
+    gl.useProgram(floorProgram);
+    gl.uniformMatrix4fv(floorProgram.uViewProj, false, new Float32Array(viewProj));
+    gl.bindBuffer(gl.ARRAY_BUFFER, floorMesh.positionBuffer);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, floorMesh.count);
+  }
+  function draw(now) {
+    resizeCanvas();
+    updateCamera();
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0.025, 0.035, 0.060, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.BLEND);
+    if (cameraPosition[1] > floorY + 0.05) drawFloor();
+    gl.useProgram(cubeProgram);
+    gl.uniformMatrix4fv(cubeProgram.uViewProj, false, new Float32Array(viewProj));
+    gl.uniform3fv(cubeProgram.uCamera, new Float32Array(cameraPosition));
+    for (const item of modelsAt(now, true)) {
+      drawCubeMesh(item.cubie.body, item.model, [0.018, 0.022, 0.032], 0.07, 24);
+      for (const sticker of item.cubie.stickers) {
+        drawCubeMesh(sticker.mesh, item.model, FACE_COLORS[sticker.color], 0.42, 58);
+      }
+    }
+  }
+
+  // Locais de uniforms são obtidos depois da vinculação dos programas.
+  cubeProgram.uModel = gl.getUniformLocation(cubeProgram, 'uModel');
+  cubeProgram.uViewProj = gl.getUniformLocation(cubeProgram, 'uViewProj');
+  cubeProgram.uNormalMat = gl.getUniformLocation(cubeProgram, 'uNormalMat');
+  cubeProgram.uColor = gl.getUniformLocation(cubeProgram, 'uColor');
+  cubeProgram.uCamera = gl.getUniformLocation(cubeProgram, 'uCamera');
+  cubeProgram.uSpecular = gl.getUniformLocation(cubeProgram, 'uSpecular');
+  cubeProgram.uShininess = gl.getUniformLocation(cubeProgram, 'uShininess');
+  floorProgram.uViewProj = gl.getUniformLocation(floorProgram, 'uViewProj');
+
+  let previousFrame = performance.now();
+  function frame(now) {
+    const delta = Math.min(50, now - previousFrame);
+    previousFrame = now;
+    if (animation && now - animation.start >= animation.duration) {
+      const completed = animation;
+      animation = null;
+      cubies = completed.targetCubies;
+      recordCompletion(completed);
+    }
+    if (!orbitDragging && pointers.size === 0) {
+      const step = delta / 16.667;
+      camera.yaw += yawVelocity * step;
+      camera.pitch = clamp(camera.pitch + pitchVelocity * step, -1.35, 1.35);
+      const damping = Math.pow(0.91, step);
+      yawVelocity *= damping;
+      pitchVelocity *= damping;
+      if (Math.abs(yawVelocity) < 0.00001) yawVelocity = 0;
+      if (Math.abs(pitchVelocity) < 0.00001) pitchVelocity = 0;
+    }
+    timerBox.textContent = formatTime(currentElapsed(now)) === '--:--.-' ? '00:00.0' : formatTime(currentElapsed(now));
+    draw(now);
+    requestAnimationFrame(frame);
+  }
+  resizeCanvas();
+  updateUI();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

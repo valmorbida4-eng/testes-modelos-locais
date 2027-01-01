@@ -1,0 +1,2274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cubo Mágico 3×3×3 — WebGL 3D</title>
+<style>
+  :root {
+    --bg-1: #0b1020;
+    --bg-2: #141c33;
+    --panel: rgba(16, 22, 40, 0.78);
+    --panel-border: rgba(255, 255, 255, 0.11);
+    --text: #eef2ff;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-hover: #7dd3fc;
+    --success: #34d399;
+    --danger: #f87171;
+    --radius: 14px;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 38%, #1d2747 0%, var(--bg-2) 48%, var(--bg-1) 100%);
+    color: var(--text);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  #glCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  #glCanvas.grabbing {
+    cursor: grabbing;
+  }
+
+  #glCanvas.over-cube {
+    cursor: pointer;
+  }
+
+  /* Barra superior */
+  .top-bar {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+    z-index: 10;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 14px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: var(--shadow);
+  }
+
+  .brand-icon {
+    width: 22px;
+    height: 22px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2px;
+    transform: rotate(12deg);
+  }
+
+  .brand-icon span {
+    border-radius: 3px;
+    display: block;
+  }
+
+  .brand h1 {
+    font-size: 0.98rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .stats {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: var(--shadow);
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2px 10px;
+    min-width: 78px;
+  }
+
+  .stat + .stat {
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .stat-label {
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .stat-value {
+    font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.25;
+  }
+
+  .stat-value.running {
+    color: var(--accent);
+  }
+
+  .stat-value.solved {
+    color: var(--success);
+  }
+
+  /* Controles inferiores */
+  .controls-wrap {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(96vw, 760px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .panel {
+    pointer-events: auto;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: var(--shadow);
+    padding: 6px 8px;
+  }
+
+  .actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .moves-row {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 5px;
+  }
+
+  button {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  button:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.25);
+  }
+
+  button:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  button:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+
+  button.primary {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #e0f2fe;
+  }
+
+  button.primary:hover:not(:disabled) {
+    background: rgba(56, 189, 248, 0.34);
+  }
+
+  button.success-btn {
+    background: rgba(52, 211, 153, 0.18);
+    border-color: rgba(52, 211, 153, 0.42);
+    color: #d1fae5;
+  }
+
+  button.success-btn:hover:not(:disabled) {
+    background: rgba(52, 211, 153, 0.3);
+  }
+
+  .move-btn {
+    padding: 5px 4px;
+    font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    font-size: 0.82rem;
+    font-weight: 700;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .move-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--face-color, #fff);
+    opacity: 0.9;
+  }
+
+  .hint-line {
+    text-align: center;
+    font-size: 0.72rem;
+    color: var(--muted);
+    padding: 0 8px;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  }
+
+  /* Toast de vitória */
+  .toast {
+    position: absolute;
+    top: 82px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-16px);
+    background: rgba(16, 42, 34, 0.92);
+    border: 1px solid rgba(52, 211, 153, 0.55);
+    color: #ecfdf5;
+    padding: 12px 20px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    z-index: 20;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Fallback sem WebGL */
+  #webglError {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: radial-gradient(circle at 50% 40%, #1d2747, #0b1020);
+    z-index: 100;
+  }
+
+  #webglError.visible {
+    display: flex;
+  }
+
+  .error-card {
+    max-width: 460px;
+    background: var(--panel);
+    border: 1px solid rgba(248, 113, 113, 0.45);
+    border-radius: 18px;
+    padding: 28px;
+    text-align: center;
+    box-shadow: var(--shadow);
+  }
+
+  .error-card h2 {
+    color: var(--danger);
+    margin-bottom: 10px;
+    font-size: 1.25rem;
+  }
+
+  .error-card p {
+    color: var(--muted);
+    line-height: 1.55;
+    font-size: 0.94rem;
+  }
+
+  @media (max-width: 680px) {
+    .top-bar {
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      gap: 6px;
+    }
+
+    .brand {
+      padding: 6px 10px;
+    }
+
+    .brand h1 {
+      font-size: 0.85rem;
+    }
+
+    .stats {
+      padding: 4px 6px;
+      margin-left: auto;
+    }
+
+    .stat {
+      min-width: 62px;
+      padding: 2px 6px;
+    }
+
+    .stat-value {
+      font-size: 0.9rem;
+    }
+
+    .controls-wrap {
+      bottom: 8px;
+      width: calc(100vw - 16px);
+      gap: 6px;
+    }
+
+    .panel {
+      padding: 7px;
+    }
+
+    .moves-row {
+      grid-template-columns: repeat(6, 1fr);
+    }
+
+    button {
+      padding: 7px 8px;
+      font-size: 0.78rem;
+    }
+
+    .hint-line {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="glCanvas" aria-label="Cubo Mágico 3x3x3 interativo em 3D"></canvas>
+
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <span style="background:#f8fafc"></span>
+        <span style="background:#e11d48"></span>
+        <span style="background:#16a34a"></span>
+        <span style="background:#facc15"></span>
+      </div>
+      <h1>Cubo Mágico 3D</h1>
+    </div>
+
+    <div class="stats" aria-live="polite">
+      <div class="stat">
+        <span class="stat-label">Tempo</span>
+        <span id="timerDisplay" class="stat-value">00:00.00</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Movimentos</span>
+        <span id="movesDisplay" class="stat-value">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Recorde</span>
+        <span id="bestDisplay" class="stat-value">--:--.--</span>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast" class="toast" role="status" aria-live="assertive"></div>
+
+  <div class="controls-wrap">
+    <div class="panel">
+      <div class="actions-row">
+        <button id="btnScramble" class="primary" title="Embaralhar com 25 movimentos aleatórios">Embaralhar</button>
+        <button id="btnSolve" class="success-btn" title="Resolver o cubo com animação">Resolver</button>
+        <button id="btnUndo" disabled title="Desfazer último movimento (Ctrl+Z)">Desfazer</button>
+        <button id="btnRedo" disabled title="Refazer movimento (Ctrl+Y)">Refazer</button>
+        <button id="btnReset" title="Reiniciar para o estado resolvido">Reiniciar</button>
+        <button id="btnCenter" title="Centralizar a câmera">Centralizar</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="moves-row" id="movesRow">
+        <button class="move-btn" data-move="U" style="--face-color:#f8fafc">U</button>
+        <button class="move-btn" data-move="U'" style="--face-color:#f8fafc">U'</button>
+        <button class="move-btn" data-move="D" style="--face-color:#facc15">D</button>
+        <button class="move-btn" data-move="D'" style="--face-color:#facc15">D'</button>
+        <button class="move-btn" data-move="L" style="--face-color:#f97316">L</button>
+        <button class="move-btn" data-move="L'" style="--face-color:#f97316">L'</button>
+        <button class="move-btn" data-move="R" style="--face-color:#dc2626">R</button>
+        <button class="move-btn" data-move="R'" style="--face-color:#dc2626">R'</button>
+        <button class="move-btn" data-move="F" style="--face-color:#16a34a">F</button>
+        <button class="move-btn" data-move="F'" style="--face-color:#16a34a">F'</button>
+        <button class="move-btn" data-move="B" style="--face-color:#2563eb">B</button>
+        <button class="move-btn" data-move="B'" style="--face-color:#2563eb">B'</button>
+      </div>
+    </div>
+
+    <div class="hint-line">
+      Arraste um adesivo para girar a camada · Arraste fora do cubo para orbitar · Roda/pinça para zoom · Teclas U D L R F B (+ Shift para inverso)
+    </div>
+  </div>
+
+  <div id="webglError" role="alert">
+    <div class="error-card">
+      <h2>WebGL não disponível</h2>
+      <p>
+        Não foi possível iniciar o motor gráfico 3D (WebGL) neste navegador ou dispositivo.
+        Verifique se a aceleração de hardware está ativada nas configurações do navegador e tente recarregar a página.
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ==========================================================================
+     1. UTILITÁRIOS MATEMÁTICOS 3D (VETORES E MATRIZES 4x4 EM COLUMN-MAJOR)
+     ========================================================================== */
+  const Mat4 = {
+    identity() {
+      const m = new Float32Array(16);
+      m[0] = m[5] = m[10] = m[15] = 1;
+      return m;
+    },
+
+    multiply(a, b) {
+      const out = new Float32Array(16);
+      for (let c = 0; c < 4; c++) {
+        const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+        out[c * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+        out[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+        out[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+        out[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+      }
+      return out;
+    },
+
+    perspective(fovyRad, aspect, near, far) {
+      const f = 1.0 / Math.tan(fovyRad * 0.5);
+      const nf = 1.0 / (near - far);
+      const out = new Float32Array(16);
+      out[0] = f / aspect;
+      out[5] = f;
+      out[10] = (far + near) * nf;
+      out[11] = -1;
+      out[14] = 2 * far * near * nf;
+      return out;
+    },
+
+    ortho(left, right, bottom, top, near, far) {
+      const out = new Float32Array(16);
+      const lr = 1 / (left - right);
+      const bt = 1 / (bottom - top);
+      const nf = 1 / (near - far);
+      out[0] = -2 * lr;
+      out[5] = -2 * bt;
+      out[10] = 2 * nf;
+      out[12] = (left + right) * lr;
+      out[13] = (top + bottom) * bt;
+      out[14] = (far + near) * nf;
+      out[15] = 1;
+      return out;
+    },
+
+    lookAt(eye, center, up) {
+      let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+      let zlen = Math.hypot(zx, zy, zz) || 1;
+      zx /= zlen; zy /= zlen; zz /= zlen;
+
+      let xx = up[1] * zz - up[2] * zy;
+      let xy = up[2] * zx - up[0] * zz;
+      let xz = up[0] * zy - up[1] * zx;
+      let xlen = Math.hypot(xx, xy, xz) || 1;
+      xx /= xlen; xy /= xlen; xz /= xlen;
+
+      const yx = zy * xz - zz * xy;
+      const yy = zz * xx - zx * xz;
+      const yz = zx * xy - zy * xx;
+
+      const out = new Float32Array(16);
+      out[0] = xx; out[4] = xy; out[8]  = xz; out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+      out[1] = yx; out[5] = yy; out[9]  = yz; out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+      out[2] = zx; out[6] = zy; out[10] = zz; out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+      out[3] = 0;  out[7] = 0;  out[11] = 0;  out[15] = 1;
+      return out;
+    },
+
+    translation(tx, ty, tz) {
+      const m = Mat4.identity();
+      m[12] = tx; m[13] = ty; m[14] = tz;
+      return m;
+    },
+
+    rotationAxis(ax, ay, az, rad) {
+      const len = Math.hypot(ax, ay, az) || 1;
+      const x = ax / len, y = ay / len, z = az / len;
+      const s = Math.sin(rad), c = Math.cos(rad), t = 1 - c;
+      const out = new Float32Array(16);
+      out[0] = x * x * t + c;     out[4] = x * y * t - z * s; out[8]  = x * z * t + y * s; out[12] = 0;
+      out[1] = y * x * t + z * s; out[5] = y * y * t + c;     out[9]  = y * z * t - x * s; out[13] = 0;
+      out[2] = z * x * t - y * s; out[6] = z * y * t + x * s; out[10] = z * z * t + c;     out[14] = 0;
+      out[3] = 0;                 out[7] = 0;                 out[11] = 0;                 out[15] = 1;
+      return out;
+    },
+
+    fromIntRotAndPos(rot3x3, px, py, pz) {
+      // rot3x3 armazenada em row-major [r00,r01,r02, r10,r11,r12, r20,r21,r22]
+      const out = new Float32Array(16);
+      out[0] = rot3x3[0]; out[4] = rot3x3[1]; out[8]  = rot3x3[2]; out[12] = px;
+      out[1] = rot3x3[3]; out[5] = rot3x3[4]; out[9]  = rot3x3[5]; out[13] = py;
+      out[2] = rot3x3[6]; out[6] = rot3x3[7]; out[10] = rot3x3[8]; out[14] = pz;
+      out[3] = 0;         out[7] = 0;         out[11] = 0;         out[15] = 1;
+      return out;
+    },
+
+    invert(m) {
+      const a00 = m[0], a01 = m[1], a02 = m[2], a03 = m[3];
+      const a10 = m[4], a11 = m[5], a12 = m[6], a13 = m[7];
+      const a20 = m[8], a21 = m[9], a22 = m[10], a23 = m[11];
+      const a30 = m[12], a31 = m[13], a32 = m[14], a33 = m[15];
+
+      const b00 = a00 * a11 - a01 * a10;
+      const b01 = a00 * a12 - a02 * a10;
+      const b02 = a00 * a13 - a03 * a10;
+      const b03 = a01 * a12 - a02 * a11;
+      const b04 = a01 * a13 - a03 * a11;
+      const b05 = a02 * a13 - a03 * a12;
+      const b06 = a20 * a31 - a21 * a30;
+      const b07 = a20 * a32 - a22 * a30;
+      const b08 = a20 * a33 - a23 * a30;
+      const b09 = a21 * a32 - a22 * a31;
+      const b10 = a21 * a33 - a23 * a31;
+      const b11 = a22 * a33 - a23 * a32;
+
+      let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+      if (!det) return null;
+      det = 1.0 / det;
+
+      const out = new Float32Array(16);
+      out[0]  = (a11 * b11 - a12 * b10 + a13 * b09) * det;
+      out[1]  = (a02 * b10 - a01 * b11 - a03 * b09) * det;
+      out[2]  = (a31 * b05 - a32 * b04 + a33 * b03) * det;
+      out[3]  = (a22 * b04 - a21 * b05 - a23 * b03) * det;
+      out[4]  = (a12 * b08 - a10 * b11 - a13 * b07) * det;
+      out[5]  = (a00 * b11 - a02 * b08 + a03 * b07) * det;
+      out[6]  = (a32 * b02 - a30 * b05 - a33 * b01) * det;
+      out[7]  = (a20 * b05 - a22 * b02 + a23 * b01) * det;
+      out[8]  = (a10 * b10 - a11 * b08 + a13 * b06) * det;
+      out[9]  = (a01 * b08 - a00 * b10 - a03 * b06) * det;
+      out[10] = (a30 * b04 - a31 * b02 + a33 * b00) * det;
+      out[11] = (a21 * b02 - a20 * b04 - a23 * b00) * det;
+      out[12] = (a11 * b07 - a10 * b09 - a12 * b06) * det;
+      out[13] = (a00 * b09 - a01 * b07 + a02 * b06) * det;
+      out[14] = (a31 * b01 - a30 * b03 - a32 * b00) * det;
+      out[15] = (a20 * b03 - a21 * b01 + a22 * b00) * det;
+      return out;
+    },
+
+    transformPoint(m, x, y, z) {
+      const w = m[3] * x + m[7] * y + m[11] * z + m[15] || 1;
+      return [
+        (m[0] * x + m[4] * y + m[8]  * z + m[12]) / w,
+        (m[1] * x + m[5] * y + m[9]  * z + m[13]) / w,
+        (m[2] * x + m[6] * y + m[10] * z + m[14]) / w
+      ];
+    }
+  };
+
+  /* ==========================================================================
+     2. ESTADO LÓGICO EXATO DO CUBO (INTEIROS SEM ERRO DE ARREDONDAMENTO)
+     ========================================================================== */
+  const SOLVED_STATE = 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB';
+
+  // Cores padrão (U branco, D amarelo, F verde, B azul, R vermelho, L laranja)
+  const FACE_COLORS = {
+    U: [0.97, 0.98, 0.99],
+    D: [0.99, 0.84, 0.06],
+    F: [0.06, 0.65, 0.31],
+    B: [0.11, 0.36, 0.88],
+    R: [0.85, 0.14, 0.16],
+    L: [0.98, 0.45, 0.07]
+  };
+
+  // Definição das 6 faces externas + 3 camadas centrais (M segue L, E segue D, S segue F)
+  // Olhando a face de frente (de +normal para origem), horário = -90° em torno de +normal.
+  const FACE_DEFS = {
+    U: { axis: 'y', layer:  1, axisVec: [0, 1, 0], cwSign: -1, normal: [ 0,  1,  0] },
+    D: { axis: 'y', layer: -1, axisVec: [0, 1, 0], cwSign:  1, normal: [ 0, -1,  0] },
+    R: { axis: 'x', layer:  1, axisVec: [1, 0, 0], cwSign: -1, normal: [ 1,  0,  0] },
+    L: { axis: 'x', layer: -1, axisVec: [1, 0, 0], cwSign:  1, normal: [-1,  0,  0] },
+    F: { axis: 'z', layer:  1, axisVec: [0, 0, 1], cwSign: -1, normal: [ 0,  0,  1] },
+    B: { axis: 'z', layer: -1, axisVec: [0, 0, 1], cwSign:  1, normal: [ 0,  0, -1] },
+    M: { axis: 'x', layer:  0, axisVec: [1, 0, 0], cwSign:  1, normal: [-1,  0,  0] },
+    E: { axis: 'y', layer:  0, axisVec: [0, 1, 0], cwSign:  1, normal: [ 0, -1,  0] },
+    S: { axis: 'z', layer:  0, axisVec: [0, 0, 1], cwSign: -1, normal: [ 0,  0,  1] }
+  };
+
+  // Matrizes 3x3 inteiras exatas para rotação de ±90° em torno dos eixos X, Y, Z
+  function intRotMatrix90(axis, sign) {
+    // sign = +1 => +90° (cos=0, sin=+1), sign = -1 => -90° (cos=0, sin=-1)
+    const s = sign;
+    if (axis === 'x') return [1, 0, 0,   0, 0, -s,   0, s, 0];
+    if (axis === 'y') return [0, 0, s,   0, 1,  0,  -s, 0, 0];
+    return                   [0, -s, 0,  s, 0,  0,   0, 0, 1];
+  }
+
+  function mulMat3Int(a, b) {
+    const o = new Array(9);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        o[r * 3 + c] =
+          a[r * 3]     * b[c] +
+          a[r * 3 + 1] * b[3 + c] +
+          a[r * 3 + 2] * b[6 + c];
+      }
+    }
+    return o;
+  }
+
+  function rotVec3Int(m, x, y, z) {
+    return [
+      m[0] * x + m[1] * y + m[2] * z,
+      m[3] * x + m[4] * y + m[5] * z,
+      m[6] * x + m[7] * y + m[8] * z
+    ];
+  }
+
+  function normalKey(nx, ny, nz) {
+    return `${nx},${ny},${nz}`;
+  }
+
+  // Ordem Kociemba: U, R, F, D, L, B (cada face da esquerda para direita, de cima para baixo)
+  const KOCIEMBA_FACES = [
+    {
+      face: 'U', normal: [0, 1, 0],
+      coords() {
+        const list = [];
+        for (let z = -1; z <= 1; z++) for (let x = -1; x <= 1; x++) list.push([x, 1, z]);
+        return list;
+      }
+    },
+    {
+      face: 'R', normal: [1, 0, 0],
+      coords() {
+        const list = [];
+        for (let y = 1; y >= -1; y--) for (let z = 1; z >= -1; z--) list.push([1, y, z]);
+        return list;
+      }
+    },
+    {
+      face: 'F', normal: [0, 0, 1],
+      coords() {
+        const list = [];
+        for (let y = 1; y >= -1; y--) for (let x = -1; x <= 1; x++) list.push([x, y, 1]);
+        return list;
+      }
+    },
+    {
+      face: 'D', normal: [0, -1, 0],
+      coords() {
+        const list = [];
+        for (let z = 1; z >= -1; z--) for (let x = -1; x <= 1; x++) list.push([x, -1, z]);
+        return list;
+      }
+    },
+    {
+      face: 'L', normal: [-1, 0, 0],
+      coords() {
+        const list = [];
+        for (let y = 1; y >= -1; y--) for (let z = -1; z <= 1; z++) list.push([-1, y, z]);
+        return list;
+      }
+    },
+    {
+      face: 'B', normal: [0, 0, -1],
+      coords() {
+        const list = [];
+        for (let y = 1; y >= -1; y--) for (let x = 1; x >= -1; x--) list.push([x, y, -1]);
+        return list;
+      }
+    }
+  ];
+
+  // 26 peças lógicas
+  let cubies = [];
+
+  function initLogicalCube() {
+    cubies = [];
+    let id = 0;
+    for (let x = -1; x <= 1; x++) {
+      for (let y = -1; y <= 1; y++) {
+        for (let z = -1; z <= 1; z++) {
+          if (x === 0 && y === 0 && z === 0) continue;
+          const stickers = {};
+          if (y ===  1) stickers[normalKey( 0,  1,  0)] = 'U';
+          if (y === -1) stickers[normalKey( 0, -1,  0)] = 'D';
+          if (x ===  1) stickers[normalKey( 1,  0,  0)] = 'R';
+          if (x === -1) stickers[normalKey(-1,  0,  0)] = 'L';
+          if (z ===  1) stickers[normalKey( 0,  0,  1)] = 'F';
+          if (z === -1) stickers[normalKey( 0,  0, -1)] = 'B';
+          cubies.push({
+            id: id++,
+            home: [x, y, z],
+            pos: [x, y, z],
+            rot: [1, 0, 0,  0, 1, 0,  0, 0, 1],
+            stickers
+          });
+        }
+      }
+    }
+  }
+
+  function applyLogicalQuarterTurn(face, ccw) {
+    const def = FACE_DEFS[face];
+    const axisIdx = def.axis === 'x' ? 0 : (def.axis === 'y' ? 1 : 2);
+    const sign = ccw ? -def.cwSign : def.cwSign;
+    const rMat = intRotMatrix90(def.axis, sign);
+
+    for (let i = 0; i < cubies.length; i++) {
+      const c = cubies[i];
+      if (c.pos[axisIdx] === def.layer) {
+        c.pos = rotVec3Int(rMat, c.pos[0], c.pos[1], c.pos[2]);
+        c.rot = mulMat3Int(rMat, c.rot);
+      }
+    }
+  }
+
+  function applyLogicalMove(face, turns) {
+    // turns: 1 (horário), -1 (anti-horário), 2 (180°)
+    if (turns === 1) {
+      applyLogicalQuarterTurn(face, false);
+    } else if (turns === -1) {
+      applyLogicalQuarterTurn(face, true);
+    } else if (turns === 2) {
+      applyLogicalQuarterTurn(face, false);
+      applyLogicalQuarterTurn(face, false);
+    }
+  }
+
+  function getCubeStateString() {
+    const map = new Map();
+    for (let i = 0; i < cubies.length; i++) {
+      const c = cubies[i];
+      map.set(`${c.pos[0]},${c.pos[1]},${c.pos[2]}`, c);
+    }
+
+    let out = '';
+    for (let f = 0; f < KOCIEMBA_FACES.length; f++) {
+      const fd = KOCIEMBA_FACES[f];
+      const [nx, ny, nz] = fd.normal;
+      const coords = fd.coords();
+      for (let k = 0; k < 9; k++) {
+        const [x, y, z] = coords[k];
+        const c = map.get(`${x},${y},${z}`);
+        // Normal local = R^T * normal_mundo
+        const r = c.rot;
+        const lx = r[0] * nx + r[3] * ny + r[6] * nz;
+        const ly = r[1] * nx + r[4] * ny + r[7] * nz;
+        const lz = r[2] * nx + r[5] * ny + r[8] * nz;
+        out += c.stickers[normalKey(lx, ly, lz)];
+      }
+    }
+    return out;
+  }
+
+  function isCubeSolved() {
+    const s = getCubeStateString();
+    for (let f = 0; f < 6; f++) {
+      const base = f * 9;
+      const center = s[base + 4];
+      for (let k = 0; k < 9; k++) {
+        if (s[base + k] !== center) return false;
+      }
+    }
+    return true;
+  }
+
+  function parseNotation(seq) {
+    if (typeof seq !== 'string') return [];
+    const cleaned = seq.replace(/’/g, "'").trim();
+    if (!cleaned) return [];
+    const tokens = cleaned.match(/[UDLRFBMESudlrfbmes][2']?/g);
+    if (!tokens) return [];
+    const moves = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      const face = t[0].toUpperCase();
+      if (!FACE_DEFS[face]) continue;
+      let turns = 1;
+      if (t[1] === "'") turns = -1;
+      else if (t[1] === '2') turns = 2;
+      moves.push({ face, turns });
+    }
+    return moves;
+  }
+
+  function invertMove(m) {
+    return { face: m.face, turns: m.turns === 2 ? 2 : -m.turns };
+  }
+
+  function pushToSolveHistory(history, move) {
+    if (history.length > 0 && history[history.length - 1].face === move.face) {
+      const prev = history[history.length - 1];
+      let sum = (prev.turns + move.turns) % 4;
+      if (sum < 0) sum += 4;
+      if (sum === 0) {
+        history.pop();
+      } else {
+        prev.turns = sum === 3 ? -1 : sum;
+      }
+    } else {
+      history.push({ face: move.face, turns: move.turns });
+    }
+  }
+
+  initLogicalCube();
+
+  /* ==========================================================================
+     3. GERADOR DE MALHAS 3D (PEÇAS CHANFRADAS + ADESIVOS COM RELEVO E CANTOS ARREDONDADOS)
+     ========================================================================== */
+  function createMeshBuilder() {
+    const positions = [];
+    const normals = [];
+    const colors = [];
+    const shininess = [];
+    const indices = [];
+
+    function addTri(p0, n0, p1, n1, p2, n2, col, shine) {
+      // Garante orientação de triângulo consistente com a normal apontando para fora
+      const e1x = p1[0] - p0[0], e1y = p1[1] - p0[1], e1z = p1[2] - p0[2];
+      const e2x = p2[0] - p0[0], e2y = p2[1] - p0[1], e2z = p2[2] - p0[2];
+      const cx = e1y * e2z - e1z * e2y;
+      const cy = e1z * e2x - e1x * e2z;
+      const cz = e1x * e2y - e1y * e2x;
+      const avgNx = n0[0] + n1[0] + n2[0];
+      const avgNy = n0[1] + n1[1] + n2[1];
+      const avgNz = n0[2] + n1[2] + n2[2];
+
+      let v1 = p1, vn1 = n1, v2 = p2, vn2 = n2;
+      if (cx * avgNx + cy * avgNy + cz * avgNz < 0) {
+        v1 = p2; vn1 = n2;
+        v2 = p1; vn2 = n1;
+      }
+
+      const base = positions.length / 3;
+      positions.push(p0[0], p0[1], p0[2], v1[0], v1[1], v1[2], v2[0], v2[1], v2[2]);
+      normals.push(n0[0], n0[1], n0[2], vn1[0], vn1[1], vn1[2], vn2[0], vn2[1], vn2[2]);
+      for (let i = 0; i < 3; i++) {
+        colors.push(col[0], col[1], col[2]);
+        shininess.push(shine);
+      }
+      indices.push(base, base + 1, base + 2);
+    }
+
+    function addQuad(p0, n0, p1, n1, p2, n2, p3, n3, col, shine) {
+      addTri(p0, n0, p1, n1, p2, n2, col, shine);
+      addTri(p0, n0, p2, n2, p3, n3, col, shine);
+    }
+
+    return { positions, normals, colors, shininess, indices, addTri, addQuad };
+  }
+
+  // Malha de corpo plástico preto chanfrado (soma de Minkowski de caixa + esfera = cantos e bordas suaves, sem furos)
+  function addBeveledCubieBody(builder, halfSize, bevelRadius) {
+    const h = halfSize - bevelRadius;
+    const H = halfSize;
+    const r = bevelRadius;
+    const plasticCol = [0.065, 0.072, 0.088];
+    const plasticShine = 0.25; // acetinado discreto
+
+    // Amostras não-uniformes por eixo para concentrar resolução nos chanfros
+    const s1 = h + r * 0.45;
+    const s2 = h + r * 0.82;
+    const grid = [-H, -s2, -s1, -h, h, s1, s2, H];
+    const N = grid.length;
+
+    function projectRounded(px, py, pz) {
+      const cx = Math.max(-h, Math.min(h, px));
+      const cy = Math.max(-h, Math.min(h, py));
+      const cz = Math.max(-h, Math.min(h, pz));
+      let dx = px - cx, dy = py - cy, dz = pz - cz;
+      const len = Math.hypot(dx, dy, dz) || 1;
+      dx /= len; dy /= len; dz /= len;
+      return {
+        p: [cx + dx * r, cy + dy * r, cz + dz * r],
+        n: [dx, dy, dz]
+      };
+    }
+
+    const faceMaps = [
+      (u, v) => [ u,  v,  H], // +Z
+      (u, v) => [-u,  v, -H], // -Z
+      (u, v) => [ H,  v, -u], // +X
+      (u, v) => [-H,  v,  u], // -X
+      (u, v) => [ u,  H, -v], // +Y
+      (u, v) => [ u, -H,  v]  // -Y
+    ];
+
+    for (let f = 0; f < 6; f++) {
+      const map = faceMaps[f];
+      const verts = [];
+      for (let iy = 0; iy < N; iy++) {
+        const row = [];
+        for (let ix = 0; ix < N; ix++) {
+          const [px, py, pz] = map(grid[ix], grid[iy]);
+          row.push(projectRounded(px, py, pz));
+        }
+        verts.push(row);
+      }
+
+      for (let iy = 0; iy < N - 1; iy++) {
+        for (let ix = 0; ix < N - 1; ix++) {
+          const v00 = verts[iy][ix];
+          const v10 = verts[iy][ix + 1];
+          const v11 = verts[iy + 1][ix + 1];
+          const v01 = verts[iy + 1][ix];
+          builder.addQuad(
+            v00.p, v00.n,
+            v10.p, v10.n,
+            v11.p, v11.n,
+            v01.p, v01.n,
+            plasticCol, plasticShine
+          );
+        }
+      }
+    }
+  }
+
+  // Adesivo 3D com relevo, borda chanfrada e cantos arredondados
+  function addRoundedSticker(builder, faceLetter, halfSize) {
+    const col = FACE_COLORS[faceLetter];
+    const stickerShine = 1.0; // brilho especular nítido nos adesivos
+    const w = 0.395;         // meia largura do adesivo
+    const cr = 0.082;        // raio dos cantos arredondados
+    const baseZ = halfSize - 0.002;
+    const topZ = halfSize + 0.020;
+    const bevelIn = 0.018;
+    const cornerSegs = 5;
+
+    // Orientação da face: (u, v, z) -> espaço local da peça
+    function toLocal(u, v, z) {
+      switch (faceLetter) {
+        case 'U': return [ u,  z, -v];
+        case 'D': return [ u, -z,  v];
+        case 'R': return [ z,  v, -u];
+        case 'L': return [-z,  v,  u];
+        case 'F': return [ u,  v,  z];
+        case 'B': return [-u,  v, -z];
+      }
+    }
+
+    function normalToLocal(nx, ny, nz) {
+      return toLocal(nx, ny, nz);
+    }
+
+    // Gera contorno arredondado no plano UV
+    function buildLoop(halfW, radius) {
+      const pts = [];
+      const iw = halfW - radius;
+      const centers = [
+        [ iw,  iw, 0],
+        [-iw,  iw, Math.PI * 0.5],
+        [-iw, -iw, Math.PI],
+        [ iw, -iw, Math.PI * 1.5]
+      ];
+      for (let c = 0; c < 4; c++) {
+        const [cx, cy, a0] = centers[c];
+        for (let s = 0; s <= cornerSegs; s++) {
+          const a = a0 + (s / cornerSegs) * (Math.PI * 0.5);
+          const ca = Math.cos(a), sa = Math.sin(a);
+          pts.push({
+            u: cx + ca * radius,
+            v: cy + sa * radius,
+            du: ca,
+            dv: sa
+          });
+        }
+      }
+      return pts;
+    }
+
+    const outer = buildLoop(w, cr);
+    const inner = buildLoop(w - bevelIn, Math.max(0.01, cr - bevelIn * 0.85));
+    const count = outer.length;
+    const centerP = toLocal(0, 0, topZ);
+    const flatN = normalToLocal(0, 0, 1);
+
+    for (let i = 0; i < count; i++) {
+      const j = (i + 1) % count;
+      const in0 = inner[i], in1 = inner[j];
+      const out0 = outer[i], out1 = outer[j];
+
+      const pIn0 = toLocal(in0.u, in0.v, topZ);
+      const pIn1 = toLocal(in1.u, in1.v, topZ);
+      const pOut0 = toLocal(out0.u, out0.v, baseZ);
+      const pOut1 = toLocal(out1.u, out1.v, baseZ);
+
+      // Topo plano do adesivo
+      builder.addTri(centerP, flatN, pIn0, flatN, pIn1, flatN, col, stickerShine);
+
+      // Chanfro / lateral do adesivo para captar brilho especular
+      const nSide0 = normalToLocal(out0.du * 0.78, out0.dv * 0.78, 0.625);
+      const nSide1 = normalToLocal(out1.du * 0.78, out1.dv * 0.78, 0.625);
+      builder.addQuad(
+        pIn0, nSide0,
+        pOut0, nSide0,
+        pOut1, nSide1,
+        pIn1, nSide1,
+        col, stickerShine
+      );
+    }
+  }
+
+  function buildCubieGeometry(cubie) {
+    const builder = createMeshBuilder();
+    const halfSize = 0.482;
+    const bevelRadius = 0.068;
+    addBeveledCubieBody(builder, halfSize, bevelRadius);
+
+    const stickerFaces = Object.values(cubie.stickers);
+    for (let i = 0; i < stickerFaces.length; i++) {
+      addRoundedSticker(builder, stickerFaces[i], halfSize);
+    }
+
+    return {
+      positions: new Float32Array(builder.positions),
+      normals: new Float32Array(builder.normals),
+      colors: new Float32Array(builder.colors),
+      shininess: new Float32Array(builder.shininess),
+      indices: new Uint16Array(builder.indices)
+    };
+  }
+
+  /* ==========================================================================
+     4. MOTOR WEBGL PURO (SHADERS, SOMBRA SUAVE EM FBO, ILUMINAÇÃO POR PIXEL)
+     ========================================================================== */
+  const canvas = document.getElementById('glCanvas');
+  const gl = canvas.getContext('webgl', {
+    antialias: true,
+    alpha: false,
+    depth: true,
+    powerPreference: 'high-performance'
+  }) || canvas.getContext('experimental-webgl', { antialias: true, alpha: false, depth: true });
+
+  if (!gl) {
+    document.getElementById('webglError').classList.add('visible');
+    window.cubo = {
+      reiniciar: () => { initLogicalCube(); },
+      aplicar: (seq) => {
+        const ms = parseNotation(seq);
+        for (let i = 0; i < ms.length; i++) applyLogicalMove(ms[i].face, ms[i].turns);
+      },
+      resolvido: () => isCubeSolved(),
+      estado: () => getCubeStateString()
+    };
+    return;
+  }
+
+  function compileShader(type, source) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, source);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const err = gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      throw new Error('Erro ao compilar shader: ' + err);
+    }
+    return sh;
+  }
+
+  function createProgram(vsSource, fsSource) {
+    const vs = compileShader(gl.VERTEX_SHADER, vsSource);
+    const fs = compileShader(gl.FRAGMENT_SHADER, fsSource);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const err = gl.getProgramInfoLog(prog);
+      gl.deleteProgram(prog);
+      throw new Error('Erro ao linkar programa WebGL: ' + err);
+    }
+    return prog;
+  }
+
+  // Shader principal das 26 peças (iluminação Blinn-Phong por pixel + Fresnel suave)
+  const CUBE_VS = `
+    attribute vec3 aPos;
+    attribute vec3 aNormal;
+    attribute vec3 aColor;
+    attribute float aShine;
+
+    uniform mat4 uModel;
+    uniform mat4 uViewProj;
+
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    varying vec3 vColor;
+    varying float vShine;
+
+    void main() {
+      vec4 worldPos = uModel * vec4(aPos, 1.0);
+      vWorldPos = worldPos.xyz;
+      // uModel é transformação rígida (rotação + translação), então mat3(uModel) preserva normais
+      vNormal = normalize(mat3(uModel) * aNormal);
+      vColor = aColor;
+      vShine = aShine;
+      gl_Position = uViewProj * worldPos;
+    }
+  `;
+
+  const CUBE_FS = `
+    precision mediump float;
+
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    varying vec3 vColor;
+    varying float vShine;
+
+    uniform vec3 uCameraPos;
+    uniform vec3 uLightDir;
+    uniform float uVictoryGlow;
+
+    void main() {
+      vec3 N = normalize(vNormal);
+      vec3 V = normalize(uCameraPos - vWorldPos);
+      vec3 L = normalize(uLightDir);
+      vec3 Lfill = normalize(vec3(-0.7, 0.35, -0.6));
+
+      // Luz ambiente hemisférica (céu azulado em cima, reflexo sutil embaixo)
+      float hemi = N.y * 0.5 + 0.5;
+      vec3 ambient = mix(vec3(0.18, 0.21, 0.28), vec3(0.34, 0.37, 0.44), hemi);
+
+      // Luz principal difusa + luz de preenchimento suave
+      float diffMain = max(dot(N, L), 0.0);
+      float diffFill = max(dot(N, Lfill), 0.0) * 0.24;
+
+      // Brilho especular Blinn-Phong mais intenso e concentrado nos adesivos
+      vec3 H = normalize(L + V);
+      float specExp = mix(24.0, 96.0, vShine);
+      float ndoth = max(dot(N, H), 0.0);
+      float specPow = (ndoth > 0.0 && diffMain > 0.0) ? pow(ndoth, specExp) : 0.0;
+      float specStrength = mix(0.14, 0.62, vShine);
+
+      // Realce sutil de borda (Fresnel) para destacar os chanfros pretos
+      float fresBase = max(1.0 - max(dot(N, V), 0.0), 0.0);
+      float fresnel = fresBase > 0.0 ? pow(fresBase, 3.2) : 0.0;
+      vec3 rim = vec3(0.20, 0.26, 0.38) * fresnel * mix(0.35, 0.14, vShine);
+
+      vec3 lightColor = vec3(1.0, 0.985, 0.96) + vec3(0.12, 0.10, 0.02) * uVictoryGlow;
+      vec3 color = vColor * (ambient + lightColor * (diffMain * 0.84 + diffFill));
+      color += lightColor * (specPow * specStrength) + rim;
+
+      // Pequeno ganho de contraste e proteção contra saturação
+      color = pow(max(color, vec3(0.0001)), vec3(0.96));
+      gl_FragColor = vec4(color, 1.0);
+    }
+  `;
+
+  // Shader da passagem de sombra (renderiza silhueta do cubo para textura FBO)
+  const SHADOW_VS = `
+    attribute vec3 aPos;
+    uniform mat4 uModel;
+    uniform mat4 uLightVP;
+    void main() {
+      gl_Position = uLightVP * uModel * vec4(aPos, 1.0);
+    }
+  `;
+
+  const SHADOW_FS = `
+    precision mediump float;
+    void main() {
+      gl_FragColor = vec4(1.0, 1.0, 1.0, 1.0);
+    }
+  `;
+
+  // Shader do piso discreto com sombra suave filtrada (PCF multi-amostra)
+  const FLOOR_VS = `
+    attribute vec3 aPos;
+    uniform mat4 uViewProj;
+    uniform mat4 uLightVP;
+    varying vec3 vWorldPos;
+    varying vec2 vShadowUV;
+
+    void main() {
+      vWorldPos = aPos;
+      vec4 lightClip = uLightVP * vec4(aPos, 1.0);
+      vShadowUV = (lightClip.xy / lightClip.w) * 0.5 + 0.5;
+      gl_Position = uViewProj * vec4(aPos, 1.0);
+    }
+  `;
+
+  const FLOOR_FS = `
+    precision mediump float;
+
+    varying vec3 vWorldPos;
+    varying vec2 vShadowUV;
+
+    uniform sampler2D uShadowTex;
+    uniform float uCubeLift;
+
+    float sampleShadow(vec2 uv) {
+      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
+      return texture2D(uShadowTex, uv).r;
+    }
+
+    void main() {
+      float dist = length(vWorldPos.xz);
+      // Vinheta suave integrando o piso ao fundo do estúdio
+      float radialFade = 1.0 - smoothstep(2.2, 8.8, dist);
+      if (radialFade <= 0.002) discard;
+
+      // Raio de desfoque cresce levemente quando o cubo sobe na animação de vitória
+      float r1 = 0.018 + uCubeLift * 0.012;
+      float r2 = 0.038 + uCubeLift * 0.022;
+      float occ = sampleShadow(vShadowUV) * 2.0;
+
+      // Anel interno (8 amostras)
+      occ += sampleShadow(vShadowUV + vec2( r1,  0.0));
+      occ += sampleShadow(vShadowUV + vec2(-r1,  0.0));
+      occ += sampleShadow(vShadowUV + vec2( 0.0,  r1));
+      occ += sampleShadow(vShadowUV + vec2( 0.0, -r1));
+      occ += sampleShadow(vShadowUV + vec2( r1 * 0.707,  r1 * 0.707));
+      occ += sampleShadow(vShadowUV + vec2(-r1 * 0.707,  r1 * 0.707));
+      occ += sampleShadow(vShadowUV + vec2( r1 * 0.707, -r1 * 0.707));
+      occ += sampleShadow(vShadowUV + vec2(-r1 * 0.707, -r1 * 0.707));
+
+      // Anel externo (8 amostras com peso reduzido para penumbra suave)
+      float outer = 0.0;
+      outer += sampleShadow(vShadowUV + vec2( r2,  0.0));
+      outer += sampleShadow(vShadowUV + vec2(-r2,  0.0));
+      outer += sampleShadow(vShadowUV + vec2( 0.0,  r2));
+      outer += sampleShadow(vShadowUV + vec2( 0.0, -r2));
+      outer += sampleShadow(vShadowUV + vec2( r2 * 0.707,  r2 * 0.707));
+      outer += sampleShadow(vShadowUV + vec2(-r2 * 0.707,  r2 * 0.707));
+      outer += sampleShadow(vShadowUV + vec2( r2 * 0.707, -r2 * 0.707));
+      outer += sampleShadow(vShadowUV + vec2(-r2 * 0.707, -r2 * 0.707));
+
+      float shadow = (occ + outer * 0.55) / 14.4;
+      float shadowStrength = clamp(0.56 - uCubeLift * 0.16, 0.22, 0.56);
+
+      // Piso discreto com sutil iluminação central
+      vec3 floorBase = mix(vec3(0.085, 0.115, 0.20), vec3(0.135, 0.175, 0.285), radialFade);
+      vec3 finalCol = floorBase * (1.0 - shadow * shadowStrength);
+      float alpha = clamp(radialFade * 0.72 + shadow * 0.32, 0.0, 1.0) * (1.0 - smoothstep(6.2, 9.2, dist));
+
+      gl_FragColor = vec4(finalCol, alpha);
+    }
+  `;
+
+  const cubeProg = createProgram(CUBE_VS, CUBE_FS);
+  const shadowProg = createProgram(SHADOW_VS, SHADOW_FS);
+  const floorProg = createProgram(FLOOR_VS, FLOOR_FS);
+
+  const cubeLoc = {
+    aPos: gl.getAttribLocation(cubeProg, 'aPos'),
+    aNormal: gl.getAttribLocation(cubeProg, 'aNormal'),
+    aColor: gl.getAttribLocation(cubeProg, 'aColor'),
+    aShine: gl.getAttribLocation(cubeProg, 'aShine'),
+    uModel: gl.getUniformLocation(cubeProg, 'uModel'),
+    uViewProj: gl.getUniformLocation(cubeProg, 'uViewProj'),
+    uCameraPos: gl.getUniformLocation(cubeProg, 'uCameraPos'),
+    uLightDir: gl.getUniformLocation(cubeProg, 'uLightDir'),
+    uVictoryGlow: gl.getUniformLocation(cubeProg, 'uVictoryGlow')
+  };
+
+  const shadowLoc = {
+    aPos: gl.getAttribLocation(shadowProg, 'aPos'),
+    uModel: gl.getUniformLocation(shadowProg, 'uModel'),
+    uLightVP: gl.getUniformLocation(shadowProg, 'uLightVP')
+  };
+
+  const floorLoc = {
+    aPos: gl.getAttribLocation(floorProg, 'aPos'),
+    uViewProj: gl.getUniformLocation(floorProg, 'uViewProj'),
+    uLightVP: gl.getUniformLocation(floorProg, 'uLightVP'),
+    uShadowTex: gl.getUniformLocation(floorProg, 'uShadowTex'),
+    uCubeLift: gl.getUniformLocation(floorProg, 'uCubeLift')
+  };
+
+  // Cria 26 buffers de malha separados (um por peça)
+  const cubieMeshes = cubies.map((c) => {
+    const geom = buildCubieGeometry(c);
+    const posBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, geom.positions, gl.STATIC_DRAW);
+
+    const normBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, geom.normals, gl.STATIC_DRAW);
+
+    const colBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, colBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, geom.colors, gl.STATIC_DRAW);
+
+    const shineBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, shineBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, geom.shininess, gl.STATIC_DRAW);
+
+    const idxBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geom.indices, gl.STATIC_DRAW);
+
+    return {
+      posBuf, normBuf, colBuf, shineBuf, idxBuf,
+      indexCount: geom.indices.length
+    };
+  });
+
+  // Malha do piso discreto (plano em y = -2.85)
+  const FLOOR_Y = -2.85;
+  const FLOOR_EXTENT = 9.5;
+  const floorVerts = new Float32Array([
+    -FLOOR_EXTENT, FLOOR_Y, -FLOOR_EXTENT,
+    -FLOOR_EXTENT, FLOOR_Y,  FLOOR_EXTENT,
+     FLOOR_EXTENT, FLOOR_Y,  FLOOR_EXTENT,
+    -FLOOR_EXTENT, FLOOR_Y, -FLOOR_EXTENT,
+     FLOOR_EXTENT, FLOOR_Y,  FLOOR_EXTENT,
+     FLOOR_EXTENT, FLOOR_Y, -FLOOR_EXTENT
+  ]);
+  const floorBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, floorBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, floorVerts, gl.STATIC_DRAW);
+
+  // Framebuffer de sombra (256x256 RGBA, compatível com WebGL 1.0 puro)
+  const SHADOW_SIZE = 256;
+  const shadowTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SHADOW_SIZE, SHADOW_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  const shadowFBO = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, shadowTex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  // Projeção ortográfica da luz para o mapa de sombra
+  const LIGHT_DIR = [0.42, 0.86, 0.52];
+  const lightEye = [LIGHT_DIR[0] * 8.0, LIGHT_DIR[1] * 8.0, LIGHT_DIR[2] * 8.0];
+  const lightView = Mat4.lookAt(lightEye, [0, 0, 0], [0, 0, -1]);
+  const lightProj = Mat4.ortho(-3.6, 3.6, -3.6, 3.6, 1.0, 20.0);
+  const lightVP = Mat4.multiply(lightProj, lightView);
+
+  /* ==========================================================================
+     5. CÂMERA COM INÉRCIA, ZOOM, ANIMAÇÃO DE GIRO, FILA E CRONÔMETRO
+     ========================================================================== */
+  const DEFAULT_CAM = { yaw: 0.66, pitch: 0.44, dist: 10.4 };
+  const cam = {
+    yaw: DEFAULT_CAM.yaw,
+    pitch: DEFAULT_CAM.pitch,
+    dist: DEFAULT_CAM.dist,
+    velYaw: 0,
+    velPitch: 0,
+    resetting: false
+  };
+
+  let viewMatrix = Mat4.identity();
+  let projMatrix = Mat4.identity();
+  let viewProjMatrix = Mat4.identity();
+  let invViewProjMatrix = Mat4.identity();
+  let cameraPos = [0, 0, 8.6];
+
+  // Estado de jogo e histórico
+  const BEST_TIME_KEY = 'cubo_magico_melhor_tempo_ms_v1';
+  let solveHistory = []; // histórico completo desde o estado resolvido (para o botão Resolver)
+  let undoStack = [];
+  let redoStack = [];
+  let moveQueue = [];
+  let activeAnim = null;
+  let moveCount = 0;
+
+  let timerArmed = false;
+  let timerRunning = false;
+  let timerStartMs = 0;
+  let timerElapsedMs = 0;
+  let bestTimeMs = loadBestTime();
+
+  // Animação 3D de vitória
+  let victoryAnim = { active: false, startMs: 0, durationMs: 2200 };
+  let isAutoSolving = false;
+
+  // Elementos da interface
+  const timerDisplay = document.getElementById('timerDisplay');
+  const movesDisplay = document.getElementById('movesDisplay');
+  const bestDisplay = document.getElementById('bestDisplay');
+  const btnUndo = document.getElementById('btnUndo');
+  const btnRedo = document.getElementById('btnRedo');
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+
+  function loadBestTime() {
+    try {
+      const raw = localStorage.getItem(BEST_TIME_KEY);
+      if (!raw) return null;
+      const val = parseFloat(raw);
+      return Number.isFinite(val) && val > 0 ? val : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveBestTime(ms) {
+    try {
+      localStorage.setItem(BEST_TIME_KEY, String(Math.round(ms)));
+    } catch (_) {}
+  }
+
+  function formatTime(ms) {
+    const totalCs = Math.floor(ms / 10);
+    const cs = totalCs % 100;
+    const totalSec = Math.floor(totalCs / 100);
+    const sec = totalSec % 60;
+    const min = Math.floor(totalSec / 60);
+    return (
+      String(min).padStart(2, '0') + ':' +
+      String(sec).padStart(2, '0') + '.' +
+      String(cs).padStart(2, '0')
+    );
+  }
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3600);
+  }
+
+  function updateHUD() {
+    movesDisplay.textContent = String(moveCount);
+    bestDisplay.textContent = bestTimeMs !== null ? formatTime(bestTimeMs) : '--:--.--';
+    timerDisplay.textContent = formatTime(timerElapsedMs);
+    timerDisplay.classList.toggle('running', timerRunning);
+    timerDisplay.classList.toggle('solved', !timerRunning && timerElapsedMs > 0 && isCubeSolved());
+    btnUndo.disabled = undoStack.length === 0;
+    btnRedo.disabled = redoStack.length === 0;
+  }
+
+  function enqueueMove(face, turns, opts = {}) {
+    const {
+      duration = turns === 2 ? 320 : 250,
+      source = 'user' // 'user' | 'undo' | 'redo' | 'scramble' | 'solve'
+    } = opts;
+
+    moveQueue.push({ face, turns, duration, source });
+  }
+
+  function startNextMove(now) {
+    if (activeAnim || moveQueue.length === 0) return;
+    const next = moveQueue.shift();
+    const def = FACE_DEFS[next.face];
+    const angleDir = next.turns === 2 ? 2 : next.turns;
+    const targetAngle = def.cwSign * angleDir * (Math.PI * 0.5);
+
+    if (next.source === 'user') {
+      if (timerArmed && !timerRunning) {
+        timerRunning = true;
+        timerArmed = false;
+        timerStartMs = now;
+        timerElapsedMs = 0;
+      }
+      victoryAnim.active = false;
+    }
+
+    activeAnim = {
+      face: next.face,
+      turns: next.turns,
+      axis: def.axis,
+      axisIdx: def.axis === 'x' ? 0 : (def.axis === 'y' ? 1 : 2),
+      axisVec: def.axisVec,
+      layer: def.layer,
+      targetAngle,
+      startMs: now,
+      duration: next.duration,
+      source: next.source
+    };
+  }
+
+  function finishActiveMove(now) {
+    if (!activeAnim) return;
+    const anim = activeAnim;
+    activeAnim = null;
+
+    // Atualiza o estado lógico exato (zero erro acumulado)
+    applyLogicalMove(anim.face, anim.turns);
+    pushToSolveHistory(solveHistory, { face: anim.face, turns: anim.turns });
+
+    if (anim.source === 'user') {
+      undoStack.push({ face: anim.face, turns: anim.turns });
+      redoStack.length = 0;
+      moveCount++;
+    } else if (anim.source === 'undo') {
+      moveCount = Math.max(0, moveCount - 1);
+    } else if (anim.source === 'redo') {
+      moveCount++;
+    }
+
+    const solvedNow = isCubeSolved();
+    if (solvedNow) {
+      solveHistory.length = 0;
+      if (anim.source === 'solve' && moveQueue.length === 0) {
+        isAutoSolving = false;
+      }
+      if (timerRunning && anim.source === 'user') {
+        timerRunning = false;
+        timerElapsedMs = now - timerStartMs;
+        let msg = `Cubo resolvido em ${formatTime(timerElapsedMs)}!`;
+        if (bestTimeMs === null || timerElapsedMs < bestTimeMs) {
+          bestTimeMs = timerElapsedMs;
+          saveBestTime(bestTimeMs);
+          msg = `Novo recorde! ${formatTime(timerElapsedMs)}`;
+        }
+        victoryAnim.active = true;
+        victoryAnim.startMs = now;
+        showToast(msg);
+      }
+    }
+
+    updateHUD();
+  }
+
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  /* ==========================================================================
+     6. AÇÕES DO USUÁRIO (EMBARALHAR, RESOLVER, DESFAZER, REFAZER, REINICIAR)
+     ========================================================================== */
+  function scrambleCube() {
+    if (activeAnim) finishActiveMove(performance.now());
+    moveQueue.length = 0;
+    undoStack.length = 0;
+    redoStack.length = 0;
+    moveCount = 0;
+    timerRunning = false;
+    timerElapsedMs = 0;
+    timerArmed = true;
+    victoryAnim.active = false;
+    isAutoSolving = false;
+
+    const faces = ['U', 'D', 'L', 'R', 'F', 'B'];
+    const turnChoices = [1, -1, 2];
+    let lastFace = '';
+
+    for (let i = 0; i < 25; i++) {
+      let f;
+      do {
+        f = faces[Math.floor(Math.random() * faces.length)];
+      } while (f === lastFace);
+      lastFace = f;
+      const turns = turnChoices[Math.floor(Math.random() * turnChoices.length)];
+      enqueueMove(f, turns, { duration: 85, source: 'scramble' });
+    }
+    updateHUD();
+  }
+
+  function solveCubeAnimated() {
+    if (isAutoSolving) return;
+    if (activeAnim) finishActiveMove(performance.now());
+    moveQueue.length = 0;
+    timerRunning = false;
+    timerArmed = false;
+    victoryAnim.active = false;
+
+    if (isCubeSolved()) {
+      showToast('O cubo já está resolvido!');
+      return;
+    }
+
+    if (solveHistory.length === 0) {
+      resetCubeImmediate();
+      return;
+    }
+
+    isAutoSolving = true;
+    undoStack.length = 0;
+    redoStack.length = 0;
+
+    const reverseMoves = [];
+    for (let i = solveHistory.length - 1; i >= 0; i--) {
+      reverseMoves.push(invertMove(solveHistory[i]));
+    }
+    for (let i = 0; i < reverseMoves.length; i++) {
+      enqueueMove(reverseMoves[i].face, reverseMoves[i].turns, {
+        duration: 130,
+        source: 'solve'
+      });
+    }
+    updateHUD();
+  }
+
+  function undoMove() {
+    if (undoStack.length === 0 || isAutoSolving) return;
+    const m = undoStack.pop();
+    redoStack.push(m);
+    const inv = invertMove(m);
+    enqueueMove(inv.face, inv.turns, { duration: 220, source: 'undo' });
+    updateHUD();
+  }
+
+  function redoMove() {
+    if (redoStack.length === 0 || isAutoSolving) return;
+    const m = redoStack.pop();
+    undoStack.push(m);
+    enqueueMove(m.face, m.turns, { duration: 220, source: 'redo' });
+    updateHUD();
+  }
+
+  function resetCubeImmediate() {
+    activeAnim = null;
+    moveQueue.length = 0;
+    solveHistory.length = 0;
+    undoStack.length = 0;
+    redoStack.length = 0;
+    moveCount = 0;
+    timerArmed = false;
+    timerRunning = false;
+    timerElapsedMs = 0;
+    victoryAnim.active = false;
+    isAutoSolving = false;
+    initLogicalCube();
+    updateHUD();
+  }
+
+  function centerCamera() {
+    cam.velYaw = 0;
+    cam.velPitch = 0;
+    cam.resetting = true;
+  }
+
+  /* ==========================================================================
+     7. RAYCASTING 3D E INTERAÇÃO POR MOUSE / TOQUE / TECLADO
+     ========================================================================== */
+  function getCanvasCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const y = -(((clientY - rect.top) / rect.height) * 2 - 1);
+    return { x, y, width: rect.width, height: rect.height };
+  }
+
+  function screenRay(clientX, clientY) {
+    const ndc = getCanvasCoords(clientX, clientY);
+    const nearPt = Mat4.transformPoint(invViewProjMatrix, ndc.x, ndc.y, -1);
+    const farPt = Mat4.transformPoint(invViewProjMatrix, ndc.x, ndc.y, 1);
+    let dx = farPt[0] - nearPt[0];
+    let dy = farPt[1] - nearPt[1];
+    let dz = farPt[2] - nearPt[2];
+    const len = Math.hypot(dx, dy, dz) || 1;
+    return {
+      origin: nearPt,
+      dir: [dx / len, dy / len, dz / len]
+    };
+  }
+
+  // Interseção raio-caixa do cubo 3x3x3 [-1.5, 1.5]^3 para descobrir o adesivo exato
+  function raycastCube(clientX, clientY) {
+    const ray = screenRay(clientX, clientY);
+    const minB = -1.5, maxB = 1.5;
+    let tmin = -Infinity, tmax = Infinity;
+
+    for (let a = 0; a < 3; a++) {
+      const o = ray.origin[a];
+      const d = ray.dir[a];
+      if (Math.abs(d) < 1e-7) {
+        if (o < minB || o > maxB) return null;
+      } else {
+        let t1 = (minB - o) / d;
+        let t2 = (maxB - o) / d;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return null;
+      }
+    }
+
+    if (tmax < 0) return null;
+    const t = tmin >= 0 ? tmin : tmax;
+    const hit = [
+      ray.origin[0] + ray.dir[0] * t,
+      ray.origin[1] + ray.dir[1] * t,
+      ray.origin[2] + ray.dir[2] * t
+    ];
+
+    // Normal da face atingida
+    const ax = Math.abs(hit[0]), ay = Math.abs(hit[1]), az = Math.abs(hit[2]);
+    let normal;
+    if (ax >= ay && ax >= az) normal = [Math.sign(hit[0]), 0, 0];
+    else if (ay >= ax && ay >= az) normal = [0, Math.sign(hit[1]), 0];
+    else normal = [0, 0, Math.sign(hit[2])];
+
+    const clampIdx = (v) => Math.max(-1, Math.min(1, Math.floor(v + 1.5) - 1));
+    const cubiePos = [
+      normal[0] !== 0 ? normal[0] : clampIdx(hit[0]),
+      normal[1] !== 0 ? normal[1] : clampIdx(hit[1]),
+      normal[2] !== 0 ? normal[2] : clampIdx(hit[2])
+    ];
+
+    return { hit, normal, cubiePos };
+  }
+
+  function projectToScreen(pt) {
+    const ndc = Mat4.transformPoint(viewProjMatrix, pt[0], pt[1], pt[2]);
+    const rect = canvas.getBoundingClientRect();
+    return [
+      (ndc[0] * 0.5 + 0.5) * rect.width,
+      (-ndc[1] * 0.5 + 0.5) * rect.height
+    ];
+  }
+
+  function resolveDragMove(hitInfo, dx, dy) {
+    const [nx, ny, nz] = hitInfo.normal;
+    // Dois eixos tangentes à face clicada
+    const tangents = [];
+    if (nx === 0) tangents.push([1, 0, 0]);
+    if (ny === 0) tangents.push([0, 1, 0]);
+    if (nz === 0) tangents.push([0, 0, 1]);
+
+    const p0 = projectToScreen(hitInfo.hit);
+    let bestTangent = null;
+    let bestDot = 0;
+
+    for (let i = 0; i < 2; i++) {
+      const t = tangents[i];
+      const p1 = projectToScreen([
+        hitInfo.hit[0] + t[0] * 0.4,
+        hitInfo.hit[1] + t[1] * 0.4,
+        hitInfo.hit[2] + t[2] * 0.4
+      ]);
+      let sx = p1[0] - p0[0], sy = p1[1] - p0[1];
+      const len = Math.hypot(sx, sy) || 1;
+      sx /= len; sy /= len;
+      const dot = dx * sx + dy * sy;
+      if (Math.abs(dot) > Math.abs(bestDot)) {
+        bestDot = dot;
+        bestTangent = [t[0] * Math.sign(dot), t[1] * Math.sign(dot), t[2] * Math.sign(dot)];
+      }
+    }
+
+    if (!bestTangent) return null;
+
+    // Eixo de rotação pela regra da mão direita: normal × direção_arraste
+    const rx = ny * bestTangent[2] - nz * bestTangent[1];
+    const ry = nz * bestTangent[0] - nx * bestTangent[2];
+    const rz = nx * bestTangent[1] - ny * bestTangent[0];
+
+    let face = null;
+    if (rx !== 0) {
+      if (hitInfo.cubiePos[0] === 1) face = 'R';
+      else if (hitInfo.cubiePos[0] === -1) face = 'L';
+      else face = 'M';
+    } else if (ry !== 0) {
+      if (hitInfo.cubiePos[1] === 1) face = 'U';
+      else if (hitInfo.cubiePos[1] === -1) face = 'D';
+      else face = 'E';
+    } else if (rz !== 0) {
+      if (hitInfo.cubiePos[2] === 1) face = 'F';
+      else if (hitInfo.cubiePos[2] === -1) face = 'B';
+      else face = 'S';
+    }
+
+    if (!face) return null;
+
+    const fNorm = FACE_DEFS[face].normal;
+    const dotAxis = rx * fNorm[0] + ry * fNorm[1] + rz * fNorm[2];
+    // Regra unificada: horário corresponde a +90° em torno de -fNorm
+    const turns = dotAxis < 0 ? 1 : -1;
+    return { face, turns };
+  }
+
+  // Controle de ponteiros (mouse + toque + pinça)
+  const pointers = new Map();
+  let dragState = null; // { mode: 'orbit'|'sticker', startX, startY, lastX, lastY, hitInfo, triggered }
+  let pinchDist = null;
+
+  function getPinchDistance() {
+    const arr = Array.from(pointers.values());
+    if (arr.length < 2) return null;
+    return Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointers.size === 2) {
+      dragState = null;
+      pinchDist = getPinchDistance();
+      return;
+    }
+
+    if (pointers.size > 2) return;
+
+    cam.resetting = false;
+    const hitInfo = !isAutoSolving ? raycastCube(e.clientX, e.clientY) : null;
+    if (hitInfo) {
+      dragState = {
+        mode: 'sticker',
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        hitInfo,
+        triggered: false
+      };
+    } else {
+      dragState = {
+        mode: 'orbit',
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        lastY: e.clientY
+      };
+      cam.velYaw = 0;
+      cam.velPitch = 0;
+      canvas.classList.add('grabbing');
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (pointers.has(e.pointerId)) {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Gesto de pinça (zoom)
+    if (pointers.size === 2) {
+      const dist = getPinchDistance();
+      if (pinchDist !== null && dist !== null) {
+        const delta = pinchDist - dist;
+        cam.dist = Math.max(5.0, Math.min(15.5, cam.dist + delta * 0.022));
+      }
+      pinchDist = dist;
+      return;
+    }
+
+    if (!dragState) {
+      // Atualiza cursor ao passar o mouse sobre o cubo
+      if (e.pointerType === 'mouse') {
+        const over = raycastCube(e.clientX, e.clientY) !== null;
+        canvas.classList.toggle('over-cube', over);
+      }
+      return;
+    }
+
+    if (dragState.pointerId !== e.pointerId) return;
+
+    if (dragState.mode === 'orbit') {
+      const dx = e.clientX - dragState.lastX;
+      const dy = e.clientY - dragState.lastY;
+      dragState.lastX = e.clientX;
+      dragState.lastY = e.clientY;
+
+      const sens = 0.0068;
+      cam.yaw -= dx * sens;
+      cam.pitch = Math.max(-1.42, Math.min(1.42, cam.pitch + dy * sens));
+      cam.velYaw = -dx * sens;
+      cam.velPitch = dy * sens;
+    } else if (dragState.mode === 'sticker' && !dragState.triggered) {
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      if (Math.hypot(dx, dy) >= 16) {
+        const move = resolveDragMove(dragState.hitInfo, dx, dy);
+        if (move) {
+          enqueueMove(move.face, move.turns, { duration: 250, source: 'user' });
+          dragState.triggered = true;
+        } else {
+          // Se o usuário arrastou uma peça central (sem camada externa naquela direção), muda suavemente para órbita
+          dragState.mode = 'orbit';
+          dragState.lastX = e.clientX;
+          dragState.lastY = e.clientY;
+          canvas.classList.add('grabbing');
+        }
+      }
+    }
+  });
+
+  function endPointer(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchDist = null;
+    if (dragState && dragState.pointerId === e.pointerId) {
+      dragState = null;
+      canvas.classList.remove('grabbing');
+    }
+  }
+
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    cam.resetting = false;
+    cam.dist = Math.max(5.0, Math.min(15.5, cam.dist + e.deltaY * 0.0055));
+  }, { passive: false });
+
+  // Botões da interface
+  document.getElementById('btnScramble').addEventListener('click', scrambleCube);
+  document.getElementById('btnSolve').addEventListener('click', solveCubeAnimated);
+  document.getElementById('btnUndo').addEventListener('click', undoMove);
+  document.getElementById('btnRedo').addEventListener('click', redoMove);
+  document.getElementById('btnReset').addEventListener('click', resetCubeImmediate);
+  document.getElementById('btnCenter').addEventListener('click', centerCamera);
+
+  document.getElementById('movesRow').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-move]');
+    if (!btn || isAutoSolving) return;
+    const parsed = parseNotation(btn.dataset.move);
+    if (parsed.length > 0) {
+      enqueueMove(parsed[0].face, parsed[0].turns, { duration: 250, source: 'user' });
+    }
+  });
+
+  // Teclado: U, D, L, R, F, B (+ Shift para inverso), Ctrl+Z / Ctrl+Y
+  window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.ctrlKey || e.metaKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'z') { e.preventDefault(); undoMove(); }
+      else if (k === 'y') { e.preventDefault(); redoMove(); }
+      return;
+    }
+    if (isAutoSolving) return;
+    const key = e.key.toUpperCase();
+    if (FACE_DEFS[key]) {
+      e.preventDefault();
+      enqueueMove(key, e.shiftKey ? -1 : 1, { duration: 250, source: 'user' });
+    }
+  });
+
+  /* ==========================================================================
+     8. REDIMENSIONAMENTO (ALTA DENSIDADE / RETINA) E LOOP DE RENDERIZAÇÃO
+     ========================================================================== */
+  let canvasWidth = 1;
+  let canvasHeight = 1;
+
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    canvasWidth = w;
+    canvasHeight = h;
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function computeCubieMatrices(now) {
+    let animAngle = 0;
+    let animRotMat = null;
+    if (activeAnim) {
+      const t = Math.min(1, (now - activeAnim.startMs) / activeAnim.duration);
+      animAngle = activeAnim.targetAngle * easeInOutCubic(t);
+      animRotMat = Mat4.rotationAxis(
+        activeAnim.axisVec[0],
+        activeAnim.axisVec[1],
+        activeAnim.axisVec[2],
+        animAngle
+      );
+    }
+
+    // Transformação global de vitória (flutuação + giro celebratório suave)
+    let globalMat = null;
+    let cubeLift = 0;
+    let victoryGlow = 0;
+    if (victoryAnim.active) {
+      const t = (now - victoryAnim.startMs) / victoryAnim.durationMs;
+      if (t >= 1) {
+        victoryAnim.active = false;
+      } else {
+        const envelope = Math.sin(t * Math.PI);
+        cubeLift = Math.sin(t * Math.PI * 2.0) * 0.28 * envelope + 0.34 * envelope;
+        victoryGlow = envelope;
+        const spinY = easeInOutCubic(t) * Math.PI * 2.0;
+        const tilt = Math.sin(t * Math.PI * 2.0) * 0.14 * envelope;
+        const rotY = Mat4.rotationAxis(0, 1, 0, spinY);
+        const rotZ = Mat4.rotationAxis(0, 0, 1, tilt);
+        const trans = Mat4.translation(0, cubeLift, 0);
+        globalMat = Mat4.multiply(trans, Mat4.multiply(rotY, rotZ));
+      }
+    }
+
+    const models = new Array(cubies.length);
+    for (let i = 0; i < cubies.length; i++) {
+      const c = cubies[i];
+      let m = Mat4.fromIntRotAndPos(c.rot, c.pos[0], c.pos[1], c.pos[2]);
+      if (activeAnim && c.pos[activeAnim.axisIdx] === activeAnim.layer) {
+        m = Mat4.multiply(animRotMat, m);
+      }
+      if (globalMat) {
+        m = Mat4.multiply(globalMat, m);
+      }
+      models[i] = m;
+    }
+
+    return { models, cubeLift, victoryGlow };
+  }
+
+  function renderScene(now) {
+    // Atualiza câmera (inércia ou centralização suave)
+    if (cam.resetting) {
+      const f = 0.14;
+      cam.yaw += (DEFAULT_CAM.yaw - cam.yaw) * f;
+      cam.pitch += (DEFAULT_CAM.pitch - cam.pitch) * f;
+      cam.dist += (DEFAULT_CAM.dist - cam.dist) * f;
+      if (
+        Math.abs(cam.yaw - DEFAULT_CAM.yaw) < 0.002 &&
+        Math.abs(cam.pitch - DEFAULT_CAM.pitch) < 0.002 &&
+        Math.abs(cam.dist - DEFAULT_CAM.dist) < 0.005
+      ) {
+        cam.yaw = DEFAULT_CAM.yaw;
+        cam.pitch = DEFAULT_CAM.pitch;
+        cam.dist = DEFAULT_CAM.dist;
+        cam.resetting = false;
+      }
+    } else if (!dragState || dragState.mode !== 'orbit') {
+      cam.yaw += cam.velYaw;
+      cam.pitch = Math.max(-1.42, Math.min(1.42, cam.pitch + cam.velPitch));
+      cam.velYaw *= 0.91;
+      cam.velPitch *= 0.91;
+      if (Math.abs(cam.velYaw) < 1e-5) cam.velYaw = 0;
+      if (Math.abs(cam.velPitch) < 1e-5) cam.velPitch = 0;
+    }
+
+    // Atualiza fila de animações
+    if (activeAnim && now - activeAnim.startMs >= activeAnim.duration) {
+      finishActiveMove(now);
+    }
+    if (!activeAnim && moveQueue.length > 0) {
+      startNextMove(now);
+    }
+
+    // Atualiza cronômetro em tempo real
+    if (timerRunning) {
+      timerElapsedMs = now - timerStartMs;
+      timerDisplay.textContent = formatTime(timerElapsedMs);
+    }
+
+    // Matrizes da câmera
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    cameraPos = [
+      cam.dist * cp * sy,
+      cam.dist * sp,
+      cam.dist * cp * cy
+    ];
+    viewMatrix = Mat4.lookAt(cameraPos, [0, -0.58, 0], [0, 1, 0]);
+    projMatrix = Mat4.perspective(38 * Math.PI / 180, canvasWidth / canvasHeight, 0.2, 60.0);
+    viewProjMatrix = Mat4.multiply(projMatrix, viewMatrix);
+    invViewProjMatrix = Mat4.invert(viewProjMatrix) || Mat4.identity();
+
+    const { models, cubeLift, victoryGlow } = computeCubieMatrices(now);
+
+    /* ---------- PASSAGEM 1: Mapa de sombra suave no FBO ---------- */
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+    gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    gl.useProgram(shadowProg);
+    gl.uniformMatrix4fv(shadowLoc.uLightVP, false, lightVP);
+    gl.enableVertexAttribArray(shadowLoc.aPos);
+
+    for (let i = 0; i < cubieMeshes.length; i++) {
+      const mesh = cubieMeshes[i];
+      gl.uniformMatrix4fv(shadowLoc.uModel, false, models[i]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.posBuf);
+      gl.vertexAttribPointer(shadowLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.idxBuf);
+      gl.drawElements(gl.TRIANGLES, mesh.indexCount, gl.UNSIGNED_SHORT, 0);
+    }
+
+    gl.disableVertexAttribArray(shadowLoc.aPos);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+    /* ---------- PASSAGEM 2: Cena principal ---------- */
+    gl.viewport(0, 0, canvasWidth, canvasHeight);
+    gl.clearColor(0.068, 0.095, 0.175, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+
+    // Piso discreto com sombra suave projetada
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.disable(gl.CULL_FACE);
+
+    gl.useProgram(floorProg);
+    gl.uniformMatrix4fv(floorLoc.uViewProj, false, viewProjMatrix);
+    gl.uniformMatrix4fv(floorLoc.uLightVP, false, lightVP);
+    gl.uniform1f(floorLoc.uCubeLift, cubeLift);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+    gl.uniform1i(floorLoc.uShadowTex, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, floorBuf);
+    gl.enableVertexAttribArray(floorLoc.aPos);
+    gl.vertexAttribPointer(floorLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.disableVertexAttribArray(floorLoc.aPos);
+
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.enable(gl.CULL_FACE);
+
+    // 26 peças 3D separadas com iluminação por pixel
+    gl.useProgram(cubeProg);
+    gl.uniformMatrix4fv(cubeLoc.uViewProj, false, viewProjMatrix);
+    gl.uniform3fv(cubeLoc.uCameraPos, cameraPos);
+    gl.uniform3fv(cubeLoc.uLightDir, LIGHT_DIR);
+    gl.uniform1f(cubeLoc.uVictoryGlow, victoryGlow);
+
+    gl.enableVertexAttribArray(cubeLoc.aPos);
+    gl.enableVertexAttribArray(cubeLoc.aNormal);
+    gl.enableVertexAttribArray(cubeLoc.aColor);
+    gl.enableVertexAttribArray(cubeLoc.aShine);
+
+    for (let i = 0; i < cubieMeshes.length; i++) {
+      const mesh = cubieMeshes[i];
+      gl.uniformMatrix4fv(cubeLoc.uModel, false, models[i]);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.posBuf);
+      gl.vertexAttribPointer(cubeLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normBuf);
+      gl.vertexAttribPointer(cubeLoc.aNormal, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.colBuf);
+      gl.vertexAttribPointer(cubeLoc.aColor, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.shineBuf);
+      gl.vertexAttribPointer(cubeLoc.aShine, 1, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.idxBuf);
+      gl.drawElements(gl.TRIANGLES, mesh.indexCount, gl.UNSIGNED_SHORT, 0);
+    }
+
+    gl.disableVertexAttribArray(cubeLoc.aPos);
+    gl.disableVertexAttribArray(cubeLoc.aNormal);
+    gl.disableVertexAttribArray(cubeLoc.aColor);
+    gl.disableVertexAttribArray(cubeLoc.aShine);
+  }
+
+  function frame(now) {
+    renderScene(now);
+    requestAnimationFrame(frame);
+  }
+
+  /* ==========================================================================
+     9. API OBRIGATÓRIA PARA TESTE (window.cubo)
+     ========================================================================== */
+  window.cubo = {
+    reiniciar() {
+      resetCubeImmediate();
+      renderScene(performance.now());
+    },
+
+    aplicar(sequencia) {
+      if (activeAnim) {
+        applyLogicalMove(activeAnim.face, activeAnim.turns);
+        pushToSolveHistory(solveHistory, { face: activeAnim.face, turns: activeAnim.turns });
+        activeAnim = null;
+      }
+      moveQueue.length = 0;
+      const moves = parseNotation(sequencia);
+      for (let i = 0; i < moves.length; i++) {
+        applyLogicalMove(moves[i].face, moves[i].turns);
+        pushToSolveHistory(solveHistory, moves[i]);
+      }
+      if (isCubeSolved()) {
+        solveHistory.length = 0;
+      }
+      updateHUD();
+      renderScene(performance.now());
+    },
+
+    resolvido() {
+      return isCubeSolved();
+    },
+
+    estado() {
+      return getCubeStateString();
+    }
+  };
+
+  updateHUD();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<body>
+<div id="app">
+  <div id="canvas-wrap">
+    <canvas id="gl"></canvas>
+    <div id="banner"></div>
+    <div id="webgl-msg" hidden>
+      <div class="card">
+        <h2>WebGL indisponível</h2>
+        <p>Este cubo 3D precisa de um navegador com WebGL ativado. Tente atualizar seu navegador ou verificar as configurações gráficas.</p>
+      </div>
+    </div>
+  </div>
+  <aside id="panel">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>Cubo Mágico 3x3x3</h1>
+        <p>Arraste as faces para girarem · arraste o fundo para orbitar</p>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat timer"><div class="k">Tempo</div><div class="v" id="timer">00:00.0</div></div>
+      <div class="stat moves"><div class="k">Movimentos</div><div class="v" id="moves">0</div></div>
+      <div class="stat"><div class="k">Melhor tempo</div><div class="v" id="best">--:--.-</div></div>
+      <div class="stat"><div class="k">Estado</div><div class="v" id="status">Resolvido</div></div>
+    </div>
+    <div class="sec-title">Giros de face</div>
+    <div class="faces" id="faces">
+      <button class="face-btn U" data-face="U" title="Giro U (Shift = inverso)">U</button>
+      <button class="face-btn D" data-face="D" title="Giro D (Shift = inverso)">D</button>
+      <button class="face-btn L" data-face="L" title="Giro L (Shift = inverso)">L</button>
+      <button class="face-btn R" data-face="R" title="Giro R (Shift = inverso)">R</button>
+      <button class="face-btn F" data-face="F" title="Giro F (Shift = inverso)">F</button>
+      <button class="face-btn B" data-face="B" title="Giro B (Shift = inverso)">B</button>
+    </div>
+    <button class="btn" id="reverseToggle" aria-pressed="false">🔄 Inverter direção</button>
+    <div class="sec-title">Ferramentas</div>
+    <div class="row-btns">
+      <button class="btn primary" id="scrambleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>Embaralhar</button>
+      <button class="btn good" id="solveBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11"/></svg>Resolver</button>
+      <button class="btn" id="undoBtn" title="Desfazer (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>Desfazer</button>
+      <button class="btn" id="redoBtn" title="Refazer (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>Refazer</button>
+      <button class="btn" id="resetBtn" title="Volta ao estado resolvido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Reiniciar</button>
+      <button class="btn" id="centerBtn" title="Centraliza e reset a câmera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Centralizar</button>
+    </div>
+    <div class="tip">
+      Arraste um adesivo para rodar a camada &nbsp;·&nbsp; arraste o fundo para orbitar &nbsp;·&nbsp; roda do mouse / pinça para zoom<br>
+      <span class="kbd">Shift</span> + tecla = giro inverso &nbsp;·&nbsp; <span class="kbd">Espaço</span> embaralha
+    </div>
+  </aside>
+</div>
+<script>

@@ -1,0 +1,1 @@
+{"id":80,"file":"pc-remoto/corr/jan-v1-aparado.html","copies":[],"hash":"87dde73178331d76270b06804f95315beab90344dad9b815ffdb57eb3fb006e0","size":10712,"draw":0,"depth":false,"shader":false,"buttons":["Reiniciar","Desfazer","Refazer","Embaralhar","Resolver","Estado"],"api":false,"pass":0,"problem":"Cannot read properties of undefined (reading 'estado')"}

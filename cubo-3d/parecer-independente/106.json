@@ -1,0 +1,1 @@
+{"id":106,"file":"pc-remoto/qwen3-4b-pedido-unico.html","copies":[],"hash":"e44c3778bdcf1c1f50d112e184b73232d95b8fbc9ab8611e8333333962eeef86","size":10483,"error":"Illegal return statement","draw":0,"depth":false,"shader":false,"buttons":[],"api":false,"pass":0,"problem":"Cannot read properties of undefined (reading 'estado')"}

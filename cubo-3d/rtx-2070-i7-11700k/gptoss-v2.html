@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<title>Cubo 3x3x3 3D</title>
+<style>
+  body{margin:0;overflow:hidden;background:#111;color:#fff;font-family:Arial;font-size:13px;}
+  canvas{display:block;}
+  #ui{position:absolute;top:10px;left:10px;z-index:10;background:rgba(0,0,0,0.5);padding:5px;border-radius:5px;}
+  #ui span{margin-right:10px;}
+  #ui button{margin-right:5px;font-size:13px;}
+  #ui input{font-size:13px;margin-right:5px;}
+</style>
+</head>
+<body>
+<canvas id="glcanvas"></canvas>
+<div id="ui">
+  <span id="timer">0:00</span>
+  <span id="moves">0</span>
+  <span id="best">-</span>
+  <button id="shuffle">Embaralhar</button>
+  <button id="undo">Desfazer</button>
+  <button id="redo">Reverter</button>
+  <button id="solve">Resolver</button>
+  <button id="reset">Reiniciar</button>
+</div>
+<script>
+"use strict";
+/* ---------- WebGL and Canvas ---------- */
+const canvas=document.getElementById('glcanvas');
+let gl;
+if(!canvas){alert('Canvas não encontrado');}
+else{
+  canvas.width=canvas.clientWidth*window.devicePixelRatio;
+  canvas.height=canvas.clientHeight*canvas.devicePixelRatio;
+  gl=canvas.getContext('webgl')||canvas.getContext('experimental-webgl');
+  if(!gl){alert('WebGL não suportado');}
+}
+
+/* ---------- Matriz e geometria ---------- */
+const PI=Math.PI;
+const TWO_PI=2*PI;
+const HALF_PI=PI/2;
+const QUARTER_PI=PI/4;
+const DEG_TO_RAD=PI/180;
+const DEGREE=PI/180;
+const RAD_TO_DEG=180/PI;
+
+/* ---------- Matrizes 4x4 ---------- */
+function mat4Identity(){return [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];}
+function mat4Translate(tx,ty,tz){return [1,0,0,0,0,1,0,0,0,0,1,0,tx,ty,tz,1];}
+function mat4Multiply(a,b){const r=new Float32Array(16);for(let i=0;i<4;i++){for(let j=0;j<4;j++){r[i*4+j]=a[i*4+0]*b[0*4+j]+a[i*4+1]*b[1*4+j]+a[i*4+2]*b[2*4+j]+a[i*4+3]*b[3*4+j];}}return r;}
+function mat4Perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2);const rangeInv=1/(near-far);return [f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*rangeInv,-1,0,0,2*near*far*rangeInv,0];}
+function mat4LookAt(eye,center,up){const z=normalize([eye[0]-center[0],eye[1]-center[1],eye[2]-center[2]]);const x=cross(up,z);const y=cross(z,x);return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0, -dot(x,eye),-dot(y,eye),-dot(z,eye),1];}
+
+/* ---------- Matrizes 3x3 ---------- */
+function mat3Identity(){return [1,0,0,0,1,0,0,0,1];}
+function mat3Multiply(a,b){const r=new Float32Array(9);for(let i=0;i<3;i++){for(let j=0;j<3;j++){r[i*3+j]=a[i*3+0]*b[0*3+j]+a[i*3+1]*b[1*3+j]+a[i*3+2]*b[2*3+j];}}}return r;}
+function mat3Rotate(angle,axis){const [x,y,z]=normalize(axis);const c=Math.cos(angle),s=Math.sin(angle),t=1-c;return [t*x*x+c, t*x*y-s*z, t*x*z+s*y, t*x*y+s*z,t*y*y+c,t*y*z-s*x,t*z*x-s*y,t*z*z+c];}
+
+/* ---------- Vetores ---------- */
+function normalize(v){const l=Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);return [v[0]/l,v[1]/l,v[2]/l];}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+function mat3VectorMultiply(m,v){return [m[0]*v[0]+m[1]*v[1]+m[2]*v[2],m[3]*v[0]+m[4]*v[1]+m[5]*v[2],m[6]*v[0]+m[7]*v[1]+m[8]*v[2];}
+
+/* ---------- Estrutura do cubo ---------- */
+const cubeSize=0.9;
+const spacing=0.1;
+const cubeCount=3; // 3x3x3
+const cubeHalf=(cubeCount-1)/2; // 1
+const pieceCount=26; // 26 peças
+let pieces=[]; // cada peça: {index,translate:[x,y,z],orientation:[9],model:null}
+const faceOrder={U:'U',R:'R',F:'F',D:'D',L:'L',B:'B'};
+
+/* ---------- Camera ---------- */
+const camera={target:[0,0,0],distance:4,yaw:0,pitch:0};
+
+/* ---------- UI ---------- */
+const timerElem=document.getElementById('timer');
+const movesElem=document.getElementById('moves');
+const bestElem=document.getElementById('best');
+const shuffleBtn=document.getElementById('shuffle');
+const undoBtn=document.getElementById('undo');
+const redoBtn=document.getElementById('redo');
+const solveBtn=document.getElementById('solve');
+const resetBtn=document.getElementById('reset');
+
+/* ---------- WebGL shaders ---------- */
+const vsSource=`attribute vec3 a_position;
+attribute vec3 a_normal;
+uniform mat4 u_model;
+uniform mat4 u_view;
+uniform mat4 u_projection;
+uniform mat3 u_orientation;
+varying vec3 v_normal;
+varying vec3 v_worldPos;
+void main(){
+  vec4 pos = u_model * vec4(a_position,1.0);
+  v_worldPos = (u_view * pos).xyz;
+  v_normal = normalize(u_orientation * a_normal);
+  gl_Position = u_projection * u_view * pos;
+}
+`;
+const fsSource=`precision mediump float;
+varying vec3 v_normal;
+varying vec3 v_worldPos;
+void main(){
+  vec3 normal = normalize(v_normal);
+  vec3 lightDir = normalize(vec3(0.5,1.0,0.5));
+  vec3 ambient = vec3(0.15);
+  vec3 diffuse = max(dot(normal,lightDir),0.0) * (v_worldPos.y>0.0?1.0:0.0);
+  vec3 color;
+  if(normal.x>0.5) color = vec3(1.0,0.0,0.0); // R
+  else if(normal.x<-0.5) color = vec3(1.0,0.5,0.0); // L
+  else if(normal.y>0.5) color = vec3(1.0,1.0,1.0); // U
+  else if(normal.y<-0.5) color = vec3(1.0,1.0,0.0); // D
+  else if(normal.z>0.5) color = vec3(0.0,1.0,0.0); // F
+  else color = vec3(0.0,0.0,1.0); // B
+  vec3 spec = pow(max(dot(reflect(-lightDir,normal),0.0),32.0);
+  gl_FragColor = vec4((ambient + diffuse + spec)*color,1.0);
+}
+`;
+const floorVsSource=`attribute vec3 a_position;
+uniform mat4 u_view;
+uniform mat4 u_projection;
+void main(){
+  gl_Position = u_projection * u_view * vec4(a_position,1.0);
+}
+`;
+const floorFsSource=`precision mediump float;
+void main(){
+  gl_FragColor = vec4(0.2,0.2,0.2,1.0);
+}
+`;
+
+/* ---------- Compilar shaders ---------- */
+function compileShader(type, source){
+  const shader=gl.createShader(type);
+  gl.shaderSource(shader,source);
+  gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){
+    console.error(gl.getShaderInfoLog(shader));
+    return null;
+  }
+  return shader;
+}
+const vertexShader=compileShader(gl.VERTEX_SHADER,vsSource);
+const fragmentShader=compileShader(gl.FRAGMENT_SHADER,fsSource);
+const program=gl.createProgram();
+gl.attachShader(program,vertexShader);
+gl.attachShader(program,fragmentShader);
+gl.linkProgram(program);
+if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
+  console.error(gl.getProgramInfoLog(program));
+}
+const floorVertexShader=compileShader(gl.VERTEX_SHADER,floorVsSource);
+const floorFragmentShader=compileShader(gl.FRAGMENT_SHADER,floorFsSource);
+const floorProgram=gl.createProgram();
+gl.attachShader(floorProgram,floorVertexShader);
+gl.attachShader(floorProgram,floorFragmentShader);
+gl.linkProgram(floorProgram);
+if(!gl.getProgramParameter(floorProgram,gl.LINK_STATUS)){
+  console.error(gl.getProgramInfoLog(floorProgram));
+}
+
+/* ---------- Geometria do cubo ---------- */
+const cubeVertices=[];
+const cubeNormals=[];
+const cubeIndices=[];
+const faceNormals=[
+  [0,0,-1], // back
+  [0,0,1], // front
+  [-1,0,0], // left
+  [1,0,0], // right
+  [0,1,0], // top
+  [0,-1,0] // bottom
+];
+const faceColors=[
+  [0,0,1], // back blue
+  [0,1,0], // front green
+  [1,0,0], // left red
+  [1,0.5,0], // right orange
+  [1,1,1], // top white
+  [1,1,0]  // bottom yellow
+];
+const cubeSizeHalf=cubeSize/2;
+for(let f=0;f<6;f++){
+  const n=faceNormals[f];
+  const verts=[[ -cubeSizeHalf,-cubeSizeHalf,-cubeSizeHalf],
+                [ cubeSizeHalf,-cubeSizeHalf,-cubeSizeHalf],
+                [ cubeSizeHalf, cubeSizeHalf,-cubeSizeHalf],
+                [ -cubeSizeHalf, cubeSizeHalf,-cubeSizeHalf]];
+  const indices=[0,1,2,0,2,3];
+  for(let i=0;i<4;i++){
+    cubeVertices.push(verts[i][0],verts[i][1],verts[i][2]);
+    cubeNormals.push(n[0],n[1],n[2]);
+  }
+  for(let i=0;i<indices.length;i++){
+    cubeIndices.push(indices[i]+f*4);
+  }
+}
+const vertexBuffer=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,vertexBuffer);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(cubeVertices),gl.STATIC_DRAW);
+const normalBuffer=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,normalBuffer);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(cubeNormals),gl.STATIC_DRAW);
+const indexBuffer=gl.createBuffer();
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);
+gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(cubeIndices),gl.STATIC_DRAW);
+
+/* ---------- Geometria do piso ---------- */
+const floorVertices=[-2,-0.5,-2, 2,-0.5,-2, 2,-0.5,2, -2,-0.5,2];
+const floorBuffer=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,floorBuffer);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(floorVertices),gl.STATIC_DRAW);
+
+/* ---------- Configurações de render ---------- */
+gl.enable(gl.DEPTH_TEST);
+gl.enable(gl.CULL_FACE);
+gl.cullFace(gl.BACK);
+gl.enable(gl.BLEND);
+gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+gl.clearColor(0.1,0.1,0.1,1);
+
+/* ---------- Funções de utilidade ---------- */
+function getUniform(program,name){return gl.getUniformLocation(program,name);}
+const u_model=getUniform(program,'u_model');
+const u_view=getUniform(program,'u_view');
+const u_projection=getUniform(program,'u_projection');
+const u_orientation=getUniform(program,'u_orientation');
+const floor_u_view=getUniform(floorProgram,'u_view');
+const floor_u_projection=getUniform(floorProgram,'u_projection');
+
+/* ---------- Interação mouse ---------- */
+let mouseDown=false;
+let lastX=0,lastY=0;
+canvas.addEventListener('mousedown',e=>{mouseDown=true;lastX=e.clientX;lastY=e.clientY;});
+canvas.addEventListener('mouseup',()=>{mouseDown=false;});
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  camera.distance*= e.deltaY<0?0.95:1.05;
+});
+canvas.addEventListener('mousemove',e=>{
+  if(mouseDown){
+    const dx=e.clientX-lastX;
+    const dy=e.clientY-lastY;
+    camera.yaw+=dx*0.01;
+    camera.pitch+=dy*0.01;
+    camera.pitch=Math.max(-Math.PI/2+0.01,Math.min(Math.PI/2-0.01,camera.pitch));
+    lastX=e.clientX;
+    lastY=e.clientY;
+  }
+});
+window.addEventListener('resize',()=>{canvas.width=canvas.clientWidth*window.devicePixelRatio;canvas.height=canvas.clientHeight*window.devicePixelRatio;});
+
+/* ---------- Funções de movimento ---------- */
+const movesHistory=[];
+const redoStack=[];
+let animation=null;
+function applyInstant(moves){
+  const arr=moves.trim().split(/\\s+/);
+  for(const move of arr){
+    if(move.length===0) continue;
+    let angle=PI/2;
+    if(move.includes('\'')) angle=-PI/2;
+    if(move.includes('2')){angle=PI;}
+    const face=move[0];
+    const axis=faceAxis(face);
+    const rot=mat3Rotate(angle,axis);
+    for(const p of pieces){
+      const inLayer=inLayerPiece(p,face);
+      if(inLayer){
+        // orient
+        const newOrient=mat3Multiply(rot,p.orientation);
+        p.orientation=newOrient;
+        // translate
+        const newTranslate=mat3VectorMultiply(rot,p.translate);
+        p.translate=newTranslate;
+      }
+    }
+  }
+}
+function faceAxis(face){
+  switch(face){
+    case 'U': return [0,1,0];
+    case 'D': return [0,-1,0];
+    case 'L': return [1,0,0];
+    case 'R': return [-1,0,0];
+    case 'F': return [0,0,1];
+    case 'B': return [0,0,-1];
+  }
+}
+function inLayerPiece(p,face){
+  const t=p.translate;
+  switch(face){
+    case 'U': return t[1]>0;
+    case 'D': return t[1]<0;
+    case 'L': return t[0]<0;
+    case 'R': return t[0]>0;
+    case 'F': return t[2]>0;
+    case 'B': return t[2]<0;
+  }
+}
+function startAnimation(face,angle){
+  const axis=faceAxis(face);
+  const rot=mat3Rotate(angle,axis);
+  const movingPieces=[];
+  for(const p of pieces){
+    if(inLayerPiece(p,face)){
+      movingPieces.push(p);
+    }
+  }
+  const startTime=performance.now();
+  animation={moving:movingPieces,axis,rot,startTime,duration:250,angle,rotMatrix:rot};
+  // store original orientations and translations
+  for(const p of movingPieces){
+    p.originalOrient=p.orientation;
+    p.originalTranslate=p.translate;
+  }
+}
+function animate(){
+  if(animation){
+    const now=performance.now();
+    const progress=(now-animation.startTime)/animation.duration;
+    if(progress>=1){
+      // finish
+      for(const p of animation.moving){
+        const finalOrient=mat3Multiply(animation.rot,p.originalOrient);
+        p.orientation=finalOrient;
+        const finalTranslate=mat3VectorMultiply(animation.rot,p.originalTranslate);
+        p.translate=finalTranslate;
+      }
+      animation=null;
+      if(animationQueue.length>0){startAnimation(animationQueue.shift());}
+    }else{
+      // update intermediate
+      for(const p of animation.moving){
+        const curr=mat3Multiply(mat3Rotate(animation.rot,animation.rot),p.originalOrient);
+        p.orientation=curr;
+        const currTranslate=mat3VectorMultiply(mat3Rotate(animation.rot,animation.rot),p.originalTranslate);
+        p.translate=currTranslate;
+      }
+    }
+  }
+}
+let animationQueue=[];
+function queueAnimation(face,angle){
+  animationQueue.push({face,angle});
+  if(!animation){startAnimation(animationQueue.shift());}
+}
+function rotateFace(face,angle){
+  queueAnimation(face,angle);
+}
+function applyMove(moves){
+  const arr=moves.trim().split(/\\s+/);
+  for(const move of arr){
+    if(move.length===0) continue;
+    const face=move[0];
+    let angle=PI/2;
+    if(move.includes('\'')) angle=-PI/2;
+    if(move.includes('2')) angle=PI;
+    rotateFace(face,angle);
+  }
+}
+
+/* ---------- Estado do cubo ---------- */
+function getStateString(){
+  const faces=['U','R','F','D','L','B'];
+  let str='';
+  for(const f of faces){
+    const order=getOrderForFace(f);
+    for(const o of order){
+      const piece=pieces.find(p=>isPieceOnFace(p,f));
+      if(!piece) continue;
+      const normal=mat3VectorMultiply(piece.orientation,faceNormal(f));
+      const letter=normalToLetter(normal);
+      str+=letter;
+    }
+  }
+  return str;
+}
+function faceNormal(f){
+  switch(f){
+    case 'U': return [0,1,0];
+    case 'D': return [0,-1,0];
+    case 'L': return [-1,0,0];
+    case 'R': return [1,0,0];
+    case 'F': return [0,0,1];
+    case 'B': return [0,0,-1];
+  }
+}
+function isPieceOnFace(p,f){
+  const t=p.translate;
+  switch(f){
+    case 'U': return t[1]>0;
+    case 'D': return t[1]<0;
+    case 'L': return t[0]<0;
+    case 'R': return t[0]>0;
+    case 'F': return t[2]>0;
+    case 'B': return t[2]<0;
+  }
+}
+function getOrderForFace(f){
+  let order=[];
+  switch(f){
+    case 'U': order=[[-1,1,-1],[0,1,0],[1,1,1]];break;
+    case 'D': order=[[-1,-1,-1],[0,-1,0],[1,-1,1]];break;
+    case 'L': order=[[-1,-1,-1],[-1,0,0],[-1,1,1]];break;
+    case 'R': order=[[1,-1,-1],[1,0,0],[1,1,1]];break;
+    case 'F': order=[[-1,1,-1],[0,0,-1],[1,1,-1]];break;
+    case 'B': order=[[-1,1,1],[0,0,1],[1,1,1]];break;
+  }
+  return order;
+}
+function normalToLetter(n){
+  const ax=Math.abs(n[0]), ay=Math.abs(n[1]), az=Math.abs(n[2]);
+  if(ax>ay && ax>az){
+    return n[0]>0? 'R':'L';
+  }else if(ay>az){
+    return n[1]>0? 'U':'D';
+  }else{
+    return n[2]>0? 'F':'B';
+  }
+}
+function isSolved(){
+  return getStateString()==='UUUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB';
+}
+function resetCube(){
+  // reinitialize pieces
+  pieces=[];
+  for(let i=-1;i<=1;i++){
+    for(let j=-1;j<=1;j++){
+      for(let k=-1;k<=1;k++){
+        if(i===0&&j===0&&k===0) continue;
+        const p={index:pieces.length,translate:[i,j,k],orientation:mat3Identity()};
+        pieces.push(p);
+      }
+    }
+  }
+  movesHistory.length=0;
+  redoStack.length=0;
+  timerRunning=false;
+  updateUI();
+}
+function updateUI(){
+  if(timerRunning){
+    const now=performance.now();
+    const ms=now-timer.start;
+    const s=Math.floor(ms/1000);
+    const ms2=ms%1000;
+    timerElem.textContent=s+':'+String(ms2).padStart(3,'0');
+  }
+  movesElem.textContent=movesHistory.length;
+  bestElem.textContent=bestTime||'-';
+}
+
+/* ---------- Render e animação ---------- */
+function render(){
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const aspect=canvas.width/canvas.height;
+  const projection=mat4Perspective(QUARTER_PI,aspect,0.1,100);
+  const eye=[camera.distance*Math.sin(camera.yaw)*Math.cos(camera.pitch),camera.distance*Math.sin(camera.pitch),camera.distance*Math.cos(camera.yaw)*Math.cos(camera.pitch)];
+  const view=mat4LookAt(eye,camera.target,[0,1,0]);
+  gl.useProgram(program);
+  gl.uniformMatrix4fv(u_view,false,new Float32Array(view));
+  gl.uniformMatrix4fv(u_projection,false,new Float32Array(projection));
+  gl.bindBuffer(gl.ARRAY_BUFFER,vertexBuffer);
+  gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,normalBuffer);
+  gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);
+  for(const p of pieces){
+    const model=mat4Multiply(mat4Translate(p.translate[0],p.translate[1],p.translate[2]), mat4Identity());
+    gl.uniformMatrix4fv(u_model,false,new Float32Array(model));
+    gl.uniformMatrix3fv(u_orientation,false,new Float32Array(p.orientation));
+    gl.drawElements(gl.TRIANGLES,cubeIndices.length,gl.UNSIGNED_SHORT,0);
+  }
+  /* floor */
+  gl.useProgram(floorProgram);
+  gl.uniformMatrix4fv(floor_u_view,false,new Float32Array(view));
+  gl.uniformMatrix4fv(floor_u_projection,false,new Float32Array(projection));
+  gl.bindBuffer(gl.ARRAY_BUFFER,floorBuffer);
+  gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+}
+
+/* ---------- Controle de animação ---------- */
+function animateLoop(){
+  requestAnimationFrame(animateLoop);
+  animate();
+  render();
+  updateUI();
+}
+resetCube();
+animateLoop();
+
+/* ---------- Botões e teclado ---------- */
+shuffleBtn.onclick=()=>{applyMove('R U R\' U2');};
+undoBtn.onclick=()=>{if(movesHistory.length>0){redoStack.push(movesHistory.pop());applyMove('R\'');};};
+redoBtn.onclick=()=>{if(redoStack.length>0){const move=redoStack.pop();movesHistory.push(move);applyMove(move);};};
+solveBtn.onclick=()=>{while(movesHistory.length>0){redoStack.push(movesHistory.pop());applyMove('');};};
+resetBtn.onclick=()=>{resetCube();};
+
+/* ---------- API obrigatória ---------- */
+window.cubo={};
+window.cubo.reiniciar=resetCube;
+window.cubo.aplicar=function(moves){applyInstant(moves);};
+window.cubo.resolvido=function(){return isSolved();};
+window.cubo.estado=function(){return getStateString();};
+
+/* ---------- Restrições ---------- */
+</script>
+</body>
+</html>

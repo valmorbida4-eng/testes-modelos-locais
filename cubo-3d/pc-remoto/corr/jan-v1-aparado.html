@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Cubo Mágico 3x3x3</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #111;
+            font-family: sans-serif;
+            color: white;
+        }
+        canvas {
+            display: block;
+        }
+        #controls {
+            position: fixed;
+            bottom: 10px;
+            left: 10px;
+            background: #222;
+            padding: 10px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            z-index: 1000;
+        }
+        #controls button {
+            margin: 5px;
+            padding: 8px 12px;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+        }
+        #controls button:hover {
+            background: #444;
+        }
+        #controls .info {
+            margin-top: 10px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+<canvas id="cubeCanvas"></canvas>
+<div id="controls">
+    <button onclick="window.cubo.reiniciar()">Reiniciar</button>
+    <button onclick="window.cubo.desfazer()">Desfazer</button>
+    <button onclick="window.cubo.refazer()">Refazer</button>
+    <button onclick="window.cubo.embaralhar()">Embaralhar</button>
+    <button onclick="window.cubo.resolvido()">Resolver</button>
+    <button onclick="window.cubo.estado()">Estado</button>
+    <div class="info">
+        <span>Tempo: <span id="timer">0</span>s</span>
+        <span>Movimentos: <span id="moves">0</span></span>
+        <span>Mejor: <span id="best">0</span>s</span>
+    </div>
+</div>
+<script>
+    const canvas = document.getElementById('cubeCanvas');
+    const gl = canvas.getContext('webgl');
+    if (!gl) {
+        alert('WebGL não disponível.');
+        return;
+    }
+
+    const cubeSize = 3;
+    const faceCount = 6;
+    const pieceCount = 9;
+    const pieceSize = 1;
+    const pieceRadius = 0.25;
+    const pieceHeight = 0.5;
+    const pieceWidth = 0.5;
+    const pieceDepth = 0.5;
+    const faceTexture = new Float32Array(6 * 4 * 3);
+
+    const cubeVertices = new Float32Array(8 * 3);
+    const cubeNormals = new Float32Array(8 * 3);
+    const cubeIndices = new Uint16Array(12);
+
+    // Cria vértices, normais e índices de um cubo
+    function createCubeVertices() {
+        const vertices = [];
+        const normals = [];
+        const indices = [];
+
+        // Cria vértices
+        vertices.push(-1, -1, -1);
+        vertices.push(1, -1, -1);
+        vertices.push(1, 1, -1);
+        vertices.push(-1, 1, -1);
+        vertices.push(-1, -1, 1);
+        vertices.push(1, -1, 1);
+        vertices.push(1, 1, 1);
+        vertices.push(-1, 1, 1);
+
+        // Cria normais
+        for (let i = 0; i < 8; i++) {
+            const x = vertices[i * 3 + 1];
+            const y = vertices[i * 3 + 2];
+            const z = vertices[i * 3];
+            const nx = -y;
+            const ny = -x;
+            const nz = z;
+            normals.push(nx, ny, nz);
+        }
+
+        // Cria índices
+        indices.push(0, 1, 2, 0, 2, 3);
+        indices.push(4, 5, 6, 4, 6, 7);
+        indices.push(0, 4, 5, 0, 5, 1);
+        indices.push(7, 6, 4, 7, 4, 0);
+        indices.push(1, 5, 6, 1, 6, 2);
+        indices.push(3, 7, 6, 3, 6, 2);
+
+        return {
+            vertices: vertices,
+            normals: normals,
+            indices: indices
+        };
+    }
+
+    const cubeData = createCubeVertices();
+
+    const cubeVerticesBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, cubeVerticesBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, cubeData.vertices, gl.STATIC_DRAW);
+
+    const cubeNormalsBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, cubeNormalsBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, cubeData.normals, gl.STATIC_DRAW);
+
+    const cubeIndicesBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, cubeIndicesBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, cubeData.indices, gl.STATIC_DRAW);
+
+    const cubeVertexShader = gl.createShader(gl.VERTEX_SHADER);
+    gl.shaderSource(cubeVertexShader, `
+        attribute vec3 aVertexPosition;
+        attribute vec3 aNormal;
+        uniform mat4 uModelViewMatrix;
+        uniform mat4 uProjectionMatrix;
+        uniform mat4 uLightingMatrix;
+        varying vec3 vNormal;
+        varying vec3 vPosition;
+        void main() {
+            gl_Position = uProjectionMatrix * uModelViewMatrix * vec4(aVertexPosition, 1.0);
+            vNormal = aNormal;
+            vPosition = aVertexPosition;
+        }
+    `);
+    gl.compileShader(cubeVertexShader);
+    if (!gl.getShaderParameter(cubeVertexShader, gl.COMPILE_STATUS)) {
+        console.error('Vertex shader compile error:', gl.getShaderInfoLog(cubeVertexShader));
+        return;
+    }
+
+    const cubeFragmentShader = gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(cubeFragmentShader, `
+        precision mediump float;
+        uniform mat4 uModelViewMatrix;
+        uniform mat4 uProjectionMatrix;
+        uniform mat4 uLightingMatrix;
+        varying vec3 vNormal;
+        varying vec3 vPosition;
+        uniform vec3 uLightPosition;
+        uniform vec3 uLightColor;
+        uniform vec3 uAmbientColor;
+        uniform vec3 uSpecularColor;
+        uniform float uShininess;
+        uniform float uReflectance;
+        uniform float uRefraction;
+        uniform float uDiffuse;
+        uniform float uSpecular;
+        uniform float uAmbient;
+        uniform vec3 uCubeColor;
+        void main() {
+            vec4 worldPosition = uModelViewMatrix * vec4(vPosition, 1.0);
+            vec4 lightPosition = uLightingMatrix * vec4(uLightPosition, 1.0);
+            vec3 lightDirection = lightPosition.xyz - worldPosition.xyz;
+            float lightDistance = length(lightDirection);
+            lightDirection = lightDirection / lightDistance;
+            float diffuse = max(dot(vNormal, lightDirection), 0.0);
+            float specular = pow(max(dot(reflect(lightDirection, vNormal), -lightDirection), 0.0), uShininess);
+            float ambient = uAmbient * uAmbientColor;
+            float diffuseComponent = uDiffuse * diffuse * uLightColor;
+            float specularComponent = uSpecular * specular * uLightColor;
+            vec3 finalColor = ambient + diffuseComponent + specularComponent;
+            finalColor = finalColor * uCubeColor;
+            gl_FragColor = vec4(finalColor, 1.0);
+        }
+    `);
+    gl.compileShader(cubeFragmentShader);
+    if (!gl.getShaderParameter(cubeFragmentShader, gl.COMPILE_STATUS)) {
+        console.error('Fragment shader compile error:', gl.getShaderInfoLog(cubeFragmentShader));
+        return;
+    }
+
+    const cubeProgram = gl.createProgram();
+    gl.attachShader(cubeProgram, cubeVertexShader);
+    gl.attachShader(cubeProgram, cubeFragmentShader);
+    gl.linkProgram(cubeProgram);
+    if (!gl.getProgramParameter(cubeProgram, gl.LINK_STATUS)) {
+        console.error('Program link error:', gl.getProgramInfoLog(cubeProgram));
+        return;
+    }
+
+    gl.useProgram(cubeProgram);
+
+    const aVertexPosition = gl.getAttribLocation(cubeProgram, 'aVertexPosition');
+    const aNormal = gl.getAttribLocation(cubeProgram, 'aNormal');
+    const uModelViewMatrix = gl.getUniformLocation(cubeProgram, 'uModelViewMatrix');
+    const uProjectionMatrix = gl.getUniformLocation(cubeProgram, 'uProjectionMatrix');
+    const uLightingMatrix = gl.getUniformLocation(cubeProgram, 'uLightingMatrix');
+    const uLightPosition = gl.getUniformLocation(cubeProgram, 'uLightPosition');
+    const uLightColor = gl.getUniformLocation(cubeProgram, 'uLightColor');
+    const uAmbientColor = gl.getUniformLocation(cubeProgram, 'uAmbientColor');
+    const uSpecularColor = gl.getUniformLocation(cubeProgram, 'uSpecularColor');
+    const uShininess = gl.getUniformLocation(cubeProgram, 'uShininess');
+    const uReflectance = gl.getUniformLocation(cubeProgram, 'uReflectance');
+    const uRefraction = gl.getUniformLocation(cubeProgram, 'uRefraction');
+    const uDiffuse = gl.getUniformLocation(cubeProgram, 'uDiffuse');
+    const uSpecular = gl.getUniformLocation(cubeProgram, 'uSpecular');
+    const uAmbient = gl.getUniformLocation(cubeProgram, 'uAmbient');
+    const uCubeColor = gl.getUniformLocation(cubeProgram, 'uCubeColor');
+
+    const cubeColor = new Float32Array(3);
+    cubeColor[0] = 1.0;
+    cubeColor[1] = 1.0;
+    cubeColor[2] = 1.0;
+
+    const lightColor = new Float32Array(3);
+    lightColor[0] = 1.0;
+    lightColor[1] = 1.0;
+    lightColor[2] = 1.0;
+
+    const ambientColor = new Float32Array(3);
+    ambientColor[0] = 0.1;
+    ambientColor[1] = 0.1;
+    ambientColor[2] = 0.1;
+
+    const specularColor = new Float32Array(3);
+    specularColor[0] = 1.0;
+    specularColor[1] = 1.0;
+    specularColor[2] = 1.0;
+
+    const shininess = 32.0;
+    const reflectance = 0.5;
+    const refraction = 0.5;
+    const diffuse = 0.8;
+    const specular = 0.8;
+    const ambient = 0.2;
+
+    const lightPosition = new Float32Array(3);
+    lightPosition[0] = 0.0;
+    lightPosition[1] = 5.0;
+    lightPosition[2] = 5.0;
+
+    const cubeSize = 3;
+    const cubeSizeInv = 1.0 / cubeSize;
+    const cubeWidth = 1.0;
+    const cubeHeight = 1.0;
+    const cubeDepth = 1.0;
+    const cubeCenter = new Float32Array(3);
+    cubeCenter[0] = 0.0;
+    cubeCenter[1] = 0.0;
+    cubeCenter[2] = 0.0;
+    const cubeCenterInv = new Float32Array(3);
+    cubeCenterInv[0] = 0.0;
+    cubeCenterInv[1] = 0.0;
+    cubeCenterInv[2] = 0.0;
+
+    const cameraPosition = new Float32Array(3);
+    cameraPosition[0] = 0.0;
+    cameraPosition[1] = 0.0;
+    cameraPosition[2] = 5.0;
+    const cameraTarget = new Float32Array(3);
+    cameraTarget[0] = 0.0;
+    cameraTarget[1] = 0.0;
+    cameraTarget[2] = 0.0;
+    const cameraUp = new Float32Array(3);
+    cameraUp[0] = 0.0;
+    cameraUp[1] = 1.0;
+    cameraUp[2] = 0.0;
+    const cameraLookAt = new Float32Array(3);
+    cameraLookAt[0] = 0.0;
+    cameraLookAt[1] = 0.0;
+    cameraLookAt[2] = 0.0;
+
+    const cameraSpeed = 0.01;
+    const cameraLookSpeed = 0.01;
+    const cameraLookAtSpeed = 0.01;
+    const cameraLookAtSpeed2 = 0.001;
+    const cameraLookAtSpeed3 = 0.0005;
+
+    const cameraZoom = 1.0;
+    const cameraZoomSpeed = 0.01;
+    const cameraZoomMax = 3.0;
+    const cameraZoomMin = 0.5;
+
+    const cameraRotation = new Float32Array(3);
+    cameraRotation[0] = 0.0;
+    cameraRotation[1] = 0.0;
+    cameraRotation[2] = 0.0;
+    const cameraRotationSpeed = 0.01;
+    const cameraRotationSpeed2 = 0.001;
+    const cameraRotationSpeed3 = 0.0005;
+
+    const cameraLookAt = new Float32Array(3);
+    cameraLookAt[0] = 0.0;
+    cameraLookAt[1] = 0.0;
+    cameraLookAt[2] = 0.0;
+

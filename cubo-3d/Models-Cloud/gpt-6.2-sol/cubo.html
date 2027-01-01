@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cubo 3×3</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#0d111a;color:#eff4ff}
+*{box-sizing:border-box}
+body{margin:0}
+main{min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 320px;max-width:1500px;margin:auto}
+.palco{position:relative;min-height:460px;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#252e42,#101521 75%)}
+canvas{position:absolute;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.selo{position:absolute;top:20px;left:22px;pointer-events:none;color:#b8c7e1;font-size:.8rem;letter-spacing:.14em}
+#aviso{position:absolute;inset:0;display:grid;place-items:center;padding:30px;text-align:center;background:#101521}
+#aviso[hidden]{display:none}
+aside{padding:26px 22px;background:#141a27;border-left:1px solid #2a3448;display:flex;flex-direction:column;gap:18px;justify-content:center}
+h1,p{margin:0} h1{font-size:1.85rem;letter-spacing:-.04em}
+.dica{font-size:.84rem;line-height:1.5;color:#aebbd1}
+.placar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.placar div{background:#0f1420;border:1px solid #2a3448;border-radius:10px;padding:9px 5px;text-align:center}
+.placar small{display:block;color:#aebbd1;font-size:.7rem;margin-bottom:4px}
+.placar output{font-size:.9rem;font-weight:700;font-variant-numeric:tabular-nums}
+.grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+button{min-height:42px;border:1px solid #35425b;border-radius:9px;background:#202a3c;color:inherit;font:600 .85rem system-ui;cursor:pointer;padding:5px}
+button:hover:not(:disabled){background:#30405a} button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:2px solid #9ec5ff;outline-offset:2px}
+.principal{background:#b9d6ff;color:#101b30;border-color:#b9d6ff}
+.principal:hover:not(:disabled){background:#d5e6ff}
+.face{font-size:1rem;border-bottom:3px solid var(--cor)}
+#status{color:#b9d6ff;font-size:.85rem;min-height:1.3em}
+@media(max-width:720px){
+  main{grid-template-columns:1fr;grid-template-rows:minmax(295px,54dvh) auto}
+  .palco{min-height:0} aside{border-left:0;border-top:1px solid #2a3448;padding:16px;gap:12px}
+  h1{font-size:1.45rem}
+}
+</style>
+<main>
+  <section class="palco" aria-label="Área interativa do cubo">
+    <canvas id="tela" aria-label="Cubo mágico 3D interativo"></canvas>
+    <div class="selo" aria-hidden="true">3 × 3 × 3</div>
+    <p id="aviso" role="alert" hidden></p>
+  </section>
+  <aside aria-label="Controles do cubo">
+    <h1>Cubo mágico</h1>
+    <div class="placar">
+      <div><small>Tempo</small><output id="tempo">0:00.0</output></div>
+      <div><small>Movimentos</small><output id="contagem">0</output></div>
+      <div><small>Melhor tempo</small><output id="recorde">—</output></div>
+    </div>
+    <p id="status" role="status">Cubo resolvido</p>
+    <div id="faces" class="grade" aria-label="Giros de face"></div>
+    <div class="grade" aria-label="Ações">
+      <button id="embaralhar" class="principal">Embaralhar</button>
+      <button id="resolver">Resolver</button>
+      <button id="reiniciar">Reiniciar</button>
+      <button id="desfazer">Desfazer</button>
+      <button id="refazer">Refazer</button>
+      <button id="centralizar">Centralizar</button>
+    </div>
+    <p class="dica">Arraste um adesivo para girar uma camada ou o fundo para orbitar. Use a roda ou a pinça para aproximar. No teclado, Shift inverte U, R, F, D, L e B.</p>
+  </aside>
+</main>
+<script>
+'use strict';
+(() => {
+const el = id => document.getElementById(id);
+const canvas = el('tela');
+const add = (a,b) => a.map((v,i) => v+b[i]);
+const sub = (a,b) => a.map((v,i) => v-b[i]);
+const mul = (a,k) => a.map(v => v*k);
+const dot = (a,b) => a.reduce((s,v,i) => s+v*b[i],0);
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const unit = a => mul(a,1/(Math.hypot(...a)||1));
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const axes = [[1,0,0],[0,1,0],[0,0,1]];
+const I = [[1,0,0],[0,1,0],[0,0,1]];
+const map = (basis,v) => add(add(mul(basis[0],v[0]),mul(basis[1],v[1])),mul(basis[2],v[2]));
+const gap = 1.015;
+const faces = [
+  ['U',[0,1,0],[1,0,0],[.93,.95,.98],'#eef3ff'],
+  ['R',[1,0,0],[0,0,-1],[.91,.052,.078],'#ed354a'],
+  ['F',[0,0,1],[1,0,0],[.026,.73,.31],'#19cc73'],
+  ['D',[0,-1,0],[1,0,0],[.98,.80,.045],'#ffdb45'],
+  ['L',[-1,0,0],[0,0,1],[1,.29,.035],'#ff8334'],
+  ['B',[0,0,-1],[-1,0,0],[.045,.30,.95],'#4985ff']
+].map(([name,n,r,color,css]) => ({name,n,r,u:cross(n,r),color,css,axis:n.findIndex(Boolean)}));
+const solved = faces.map(f => f.name.repeat(9)).join('');
+const turn = (f,k=1) => ({axis:f.axis,layer:f.n[f.axis],q:-f.n[f.axis]*k});
+const inverse = m => ({...m,q:-m.q});
+function rotate(v,axis,angle) {
+  const a = (axis+1)%3, b = (axis+2)%3, c = Math.cos(angle), s = Math.sin(angle);
+  const out = v.slice();
+  out[a] = c*v[a]-s*v[b]; out[b] = s*v[a]+c*v[b];
+  return out;
+}
+function makePieces() {
+  const result = [];
+  for(let x=-1;x<=1;x++) for(let y=-1;y<=1;y++) for(let z=-1;z<=1;z++) {
+    const p = [x,y,z];
+    if(x||y||z) result.push({p,basis:I,stickers:faces.filter(f => dot(p,f.n)===1)});
+  }
+  return result;
+}
+let pieces, base, done, undone, pending, active, phase, moves, started, elapsed, win, operations;
+const clock = () => performance.now();
+const nowText = ms => {
+  const n = Math.floor(Math.max(0,ms)/100);
+  return Math.floor(n/600)+':'+String(Math.floor(n/10)%60).padStart(2,'0')+'.'+n%10;
+};
+const recordKey = 'cubo-3d-melhor-tempo-v1';
+let best = 0;
+try { best = Number(localStorage.getItem(recordKey))||0; } catch {}
+function state() {
+  const out = Array(54);
+  for(const piece of pieces) for(const sticker of piece.stickers) {
+    const n = map(piece.basis,sticker.n);
+    const i = faces.findIndex(f => dot(f.n,n)===1), f = faces[i];
+    const row = 1-dot(piece.p,f.u), col = 1+dot(piece.p,f.r);
+    out[i*9+row*3+col] = sticker.name;
+  }
+  return out.join('');
+}
+function hud(t=clock()) {
+  el('tempo').textContent = nowText(started===null ? elapsed : t-started);
+  el('contagem').textContent = moves;
+  el('recorde').textContent = best ? nowText(best) : '—';
+  el('desfazer').disabled = !done.length && !active && !pending.length;
+  el('refazer').disabled = !undone.length && !active && !pending.length;
+}
+function status(text) { el('status').textContent = text; }
+function reset() {
+  pieces = makePieces(); base = []; done = []; undone = []; pending = [];
+  active = null; phase = 'livre'; moves = 0; started = null; elapsed = 0; win = null;
+  operations = 0; status('Cubo resolvido'); hud();
+}
+function commit(m) {
+  const exact = v => rotate(v,m.axis,m.q*Math.PI/2).map(x => Math.round(x)||0);
+  for(const piece of pieces) if(piece.p[m.axis]===m.layer) {
+    piece.p = exact(piece.p); piece.basis = piece.basis.map(exact);
+  }
+}
+function startMove(t) {
+  win = null;
+  if(phase==='pronto') { phase = 'jogando'; started = t; status('Cronômetro em andamento'); }
+}
+function finish(m,kind,t) {
+  commit(m);
+  if(kind==='mistura') {
+    base.push(m);
+    if(--operations===0) { phase = 'pronto'; status('Embaralhado. Faça o primeiro giro'); }
+  } else if(kind==='solucao') {
+    if(--operations===0) {
+      base = []; done = []; undone = []; phase = 'livre'; win = t;
+      status('Cubo resolvido');
+    }
+  } else {
+    moves++;
+    if(kind==='giro') { done.push(m); undone = []; }
+    if(state()===solved) {
+      if(started!==null) {
+        elapsed = t-started; started = null;
+        if(!best || elapsed<best) {
+          best = elapsed;
+          try { localStorage.setItem(recordKey,String(best)); } catch {}
+        }
+      }
+      phase = 'livre'; win = t; status('Cubo resolvido!');
+    } else if(phase==='livre') status('Giros livres');
+  }
+  hud(t);
+}
+function enqueue(kind,m) { pending.push({kind,m}); hud(); }
+function step(t) {
+  if(active && t-active.t>=248) {
+    const {m,kind} = active;
+    active = null; finish(m,kind,t);
+  }
+  while(!active && pending.length) {
+    let {kind,m} = pending.shift();
+    if(kind==='desfazer') {
+      if(!done.length) continue;
+      const original = done.pop(); undone.push(original); m = inverse(original);
+    } else if(kind==='refazer') {
+      if(!undone.length) continue;
+      m = undone.pop(); done.push(m);
+    } else if(kind==='resolver') {
+      if(state()===solved) continue;
+      if(started!==null) { elapsed = t-started; started = null; }
+      win = null; phase = 'solucao'; status('Resolvendo…');
+      const path = [...base,...done].reverse().map(m => ({kind:'solucao',m:inverse(m)}));
+      operations = path.length; pending = path.concat(pending); continue;
+    }
+    if(kind!=='mistura' && kind!=='solucao') startMove(t);
+    active = {m,kind,t}; hud(t);
+  }
+}
+function scramble() {
+  reset(); phase = 'mistura'; operations = 25; status('Embaralhando…');
+  let previous = -1;
+  for(let i=0;i<25;i++) {
+    let index = Math.floor(Math.random()*(previous<0?6:5));
+    if(previous>=0 && index>=previous) index++;
+    pending.push({kind:'mistura',m:turn(faces[index],[1,-1,2][Math.floor(Math.random()*3)])});
+    previous = index;
+  }
+  hud();
+}
+reset();
+window.cubo = {
+  reiniciar: reset,
+  aplicar(texto) {
+    const tokens = texto.trim().split(/\s+/).filter(Boolean);
+    const list = tokens.map(token => {
+      if(!/^[URFDLB]['2]?$/.test(token)) throw new Error('Movimento inválido: '+token);
+      return turn(faces.find(f=>f.name===token[0]),token[1]==="'"?-1:token[1]==='2'?2:1);
+    });
+    if(!list.length) return;
+    if(active?.kind==='desfazer') done.push(undone.pop());
+    if(active?.kind==='refazer') undone.push(done.pop());
+    if(phase==='solucao' && operations) {
+      const remaining = (active?[active]:[]).concat(pending).slice(0,operations);
+      base = remaining.reverse().map(item => inverse(item.m));
+      done = []; undone = [];
+    }
+    pending = []; active = null; operations = 0;
+    if(phase==='mistura'||phase==='solucao') phase = 'livre';
+    for(const m of list) { const t = clock(); startMove(t); finish(m,'giro',t); }
+  },
+  resolvido: () => state()===solved,
+  estado: state
+};
+for(const f of faces) {
+  const button = document.createElement('button');
+  button.className = 'face'; button.textContent = f.name;
+  button.style.setProperty('--cor',f.css);
+  button.title = f.name+' · Shift para inverter';
+  button.onclick = e => enqueue('giro',turn(f,e.shiftKey?-1:1));
+  el('faces').append(button);
+}
+el('reiniciar').onclick = reset; el('embaralhar').onclick = scramble;
+for(const kind of ['desfazer','refazer','resolver']) el(kind).onclick = () => enqueue(kind);
+window.addEventListener('keydown',e => {
+  if(e.altKey||e.ctrlKey||e.metaKey||e.repeat) return;
+  const f = faces.find(x=>x.name===e.key.toUpperCase());
+  if(f) { e.preventDefault(); enqueue('giro',turn(f,e.shiftKey?-1:1)); }
+});
+
+function mat(b,p=[0,0,0]) {
+  return [...b[0],0,...b[1],0,...b[2],0,...p,1];
+}
+function product(a,b) {
+  return Array.from({length:16},(_,i) => {
+    const r=i%4,c=i-r;
+    return a[r]*b[c]+a[r+4]*b[c+1]+a[r+8]*b[c+2]+a[r+12]*b[c+3];
+  });
+}
+function project(m,p) {
+  const v = [0,1,2,3].map(i=>m[i]*p[0]+m[i+4]*p[1]+m[i+8]*p[2]+m[i+12]);
+  return [v[0]/v[3],v[1]/v[3]];
+}
+const fov = Math.tan(36*Math.PI/360);
+let yaw, pitch, zoom, vx, vy, eye, right, up, forward, vp, aspect, viewWidth, viewHeight;
+function center() { yaw=.67; pitch=.47; zoom=1; vx=0; vy=0; }
+center(); el('centralizar').onclick = center;
+function camera() {
+  const rect = canvas.getBoundingClientRect();
+  viewWidth = Math.max(1,rect.width); viewHeight = Math.max(1,rect.height); aspect = viewWidth/viewHeight;
+  const d = 8.15*zoom/Math.min(1,aspect);
+  eye = mul([Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)],d);
+  forward = unit(mul(eye,-1)); right = unit(cross(forward,axes[1])); up = cross(right,forward);
+  const back = mul(forward,-1);
+  const view = mat(axes.map(a=>[dot(right,a),dot(up,a),dot(back,a)]),[right,up,back].map(a=>-dot(a,eye)));
+  vp = product([1/(aspect*fov),0,0,0,0,1/fov,0,0,0,0,-1.001,-1,0,0,-.10005,0],view);
+}
+function pose(piece,t) {
+  let {p,basis} = piece;
+  const shift = mul(p,gap);
+  let position = shift;
+  if(active && p[active.m.axis]===active.m.layer) {
+    const x = clamp((t-active.t)/248,0,1);
+    const a = active.m.q*Math.PI/2*x*x*(3-2*x);
+    position = rotate(shift,active.m.axis,a); basis = basis.map(v=>rotate(v,active.m.axis,a));
+  }
+  if(win!==null && t-win<1100) {
+    const x = clamp((t-win)/1100,0,1), hop = Math.sin(Math.PI*x);
+    const a = hop*.40*Math.sin(2*Math.PI*x);
+    position = add(rotate(position,1,a),[0,hop*.72,0]); basis = basis.map(v=>rotate(v,1,a));
+  }
+  return {position,basis};
+}
+function vertex(p,n) { return [...p,...n]; }
+const tri = (out,a,b,c) => out.push(...a,...b,...c);
+function bodyMesh() {
+  const out = [], samples = [-.474,-.451,-.421,-.374,.374,.421,.451,.474];
+  for(const {n,r,u} of faces) {
+    const v = (x,y) => {
+      const cube = map([r,u,n],[x,y,.474]), core = cube.map(k=>clamp(k,-.374,.374));
+      const normal = unit(sub(cube,core));
+      return vertex(add(core,mul(normal,.100)),normal);
+    };
+    for(let j=0;j<samples.length-1;j++) for(let i=0;i<samples.length-1;i++) {
+      const a=v(samples[i],samples[j]), b=v(samples[i+1],samples[j]);
+      const c=v(samples[i+1],samples[j+1]), d=v(samples[i],samples[j+1]);
+      tri(out,a,b,c); tri(out,a,c,d);
+    }
+  }
+  return out;
+}
+function stickerMesh() {
+  const out = [], rings = [[],[],[]];
+  for(let quarter=0;quarter<4;quarter++) for(let i=0;i<=5;i++) {
+    const angle = (quarter+i/5)*Math.PI/2, x = Math.cos(angle), y = Math.sin(angle);
+    const cx = (quarter===0||quarter===3?.333:-.333), cy = (quarter<2?.333:-.333);
+    rings[0].push(vertex([cx+.076*x,cy+.076*y,.473],[x,y,0]));
+    rings[1].push(vertex([cx+.076*x,cy+.076*y,.480],unit([x,y,.55])));
+    rings[2].push(vertex([cx+.061*x,cy+.061*y,.494],[0,0,1]));
+  }
+  for(let i=0;i<rings[0].length;i++) {
+    const j = (i+1)%rings[0].length;
+    for(let k=0;k<2;k++) {
+      tri(out,rings[k][i],rings[k][j],rings[k+1][j]); tri(out,rings[k][i],rings[k+1][j],rings[k+1][i]);
+    }
+    tri(out,vertex([0,0,.494],[0,0,1]),rings[2][i],rings[2][j]);
+  }
+  return out;
+}
+const body = bodyMesh(), sticker = stickerMesh();
+const floor = [
+  ...vertex([-10,-2.14,-10],[0,1,0]),...vertex([-10,-2.14,10],[0,1,0]),
+  ...vertex([10,-2.14,10],[0,1,0]),...vertex([-10,-2.14,-10],[0,1,0]),
+  ...vertex([10,-2.14,10],[0,1,0]),...vertex([10,-2.14,-10],[0,1,0])
+];
+const vs = `
+attribute vec3 p,n;
+uniform mat4 model,vp;
+varying vec3 world,normal;
+void main(){
+  vec4 w=model*vec4(p,1.0);
+  world=w.xyz; normal=mat3(model)*n; gl_Position=vp*w;
+}`;
+const fs = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec3 world,normal;
+uniform vec3 color,eye;
+uniform float shiny,isFloor,lift;
+float occlusion(vec2 offset){
+  vec3 light=vec3(-3.8+offset.x,7.0,4.8+offset.y);
+  vec3 ray=light-world;
+  vec3 inv=sign(ray+vec3(.0001))/max(abs(ray),vec3(.0001));
+  vec3 center=vec3(0.0,lift,0.0), halfBox=vec3(1.45);
+  vec3 a=(center-halfBox-world)*inv, b=(center+halfBox-world)*inv;
+  vec3 lo=min(a,b),hi=max(a,b);
+  float enter=max(0.0,max(lo.x,max(lo.y,lo.z)));
+  float leave=min(1.0,min(hi.x,min(hi.y,hi.z)));
+  return smoothstep(-.028,.028,leave-enter);
+}
+void main(){
+  if(isFloor>.5){
+    float shade=occlusion(vec2(0.0))*.22;
+    for(int i=0;i<6;i++){
+      float a=float(i)*1.04719755;
+      shade+=.13*occlusion(vec2(cos(a),sin(a))*2.0);
+    }
+    float fade=1.0-smoothstep(2.0,7.0,length(world.xz));
+    gl_FragColor=vec4(mix(vec3(.15,.18,.24),vec3(.028,.035,.054),shade),fade*.86);
+  } else {
+    vec3 N=normalize(normal), L=normalize(vec3(-3.8,7.0,4.8)-world);
+    vec3 V=normalize(eye-world), H=normalize(L+V);
+    float diffuse=max(dot(N,L),0.0);
+    float spec=pow(max(dot(N,H),0.0),35.0)*shiny*step(.001,diffuse);
+    float rim=pow(1.0-max(dot(N,V),0.0),3.0);
+    vec3 lit=color*(.57+.46*diffuse)+vec3(spec)+vec3(.033,.044,.065)*rim;
+    gl_FragColor=vec4(lit,1.0);
+  }
+}`;
+function notice(message) { el('aviso').textContent=message; el('aviso').hidden=false; }
+let gl, program, uniforms, attrs;
+function buffer(data) {
+  const id=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,id);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+  return {id,count:data.length/6};
+}
+function build(type,source) {
+  const s=gl.createShader(type); gl.shaderSource(s,source); gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+try { gl = canvas.getContext('webgl',{alpha:true,antialias:true,depth:true}); } catch {}
+if(!gl) { notice('WebGL indisponível. Ative a aceleração gráfica ou abra em um navegador compatível.'); return; }
+let meshes;
+try {
+  program=gl.createProgram();
+  gl.attachShader(program,build(gl.VERTEX_SHADER,vs)); gl.attachShader(program,build(gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  attrs=['p','n'].map(name=>gl.getAttribLocation(program,name));
+  uniforms=Object.fromEntries(['model','vp','color','eye','shiny','isFloor','lift'].map(name=>[name,gl.getUniformLocation(program,name)]));
+  meshes={body:buffer(body),sticker:buffer(sticker),floor:buffer(floor)};
+} catch(error) { console.error(error); notice('O navegador não conseguiu iniciar a renderização 3D.'); return; }
+function draw(mesh,m,color,shiny) {
+  gl.bindBuffer(gl.ARRAY_BUFFER,mesh.id);
+  attrs.forEach((a,i)=>gl.vertexAttribPointer(a,3,gl.FLOAT,false,24,i*12));
+  gl.uniformMatrix4fv(uniforms.model,false,m);
+  gl.uniform3fv(uniforms.color,color); gl.uniform1f(uniforms.shiny,shiny);
+  gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+}
+const pointers = new Map();
+let drag=null, pinch=0, last=clock(), lost=false;
+canvas.addEventListener('webglcontextlost',() => {
+  lost=true; notice('A renderização 3D foi interrompida. Recarregue a página para continuar.');
+});
+function frame(t) {
+  if(lost) return;
+  const dt = Math.min(32,t-last); last=t;
+  if(!pointers.size) {
+    yaw+=vx*dt; pitch=clamp(pitch+vy*dt,-1.48,1.48);
+    vx*=Math.exp(-dt/135); vy*=Math.exp(-dt/135);
+  }
+  step(t); camera();
+  const dpr=window.devicePixelRatio||1;
+  const w=Math.round(viewWidth*dpr), h=Math.round(viewHeight*dpr);
+  if(canvas.width!==w||canvas.height!==h) { canvas.width=w; canvas.height=h; }
+  gl.viewport(0,0,w,h); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(program); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
+  attrs.forEach(a=>gl.enableVertexAttribArray(a));
+  gl.uniformMatrix4fv(uniforms.vp,false,vp); gl.uniform3fv(uniforms.eye,eye);
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform1f(uniforms.isFloor,1);
+  gl.uniform1f(uniforms.lift,win!==null && t-win<1100 ? .72*Math.sin(Math.PI*(t-win)/1100) : 0);
+  draw(meshes.floor,mat(I),[0,0,0],0);
+  gl.disable(gl.BLEND); gl.uniform1f(uniforms.isFloor,0);
+  for(const piece of pieces) {
+    const {position,basis}=pose(piece,t);
+    draw(meshes.body,mat(basis,position),[.027,.033,.045],.024);
+    for(const f of piece.stickers) draw(meshes.sticker,mat([f.r,f.u,f.n].map(v=>map(basis,v)),position),f.color,.31);
+  }
+  if(started!==null) el('tempo').textContent=nowText(t-started);
+  requestAnimationFrame(frame);
+}
+camera(); requestAnimationFrame(frame);
+
+function rayBox(origin,direction,radius) {
+  let near=0,far=Infinity;
+  for(let i=0;i<3;i++) {
+    if(Math.abs(direction[i])<1e-8) { if(Math.abs(origin[i])>radius) return false; continue; }
+    const a=(-radius-origin[i])/direction[i], b=(radius-origin[i])/direction[i];
+    near=Math.max(near,Math.min(a,b)); far=Math.min(far,Math.max(a,b));
+    if(near>far) return false;
+  }
+  return true;
+}
+function hitMesh(data,o,d,limit) {
+  let nearest=limit;
+  for(let i=0;i<data.length;i+=18) {
+    const a=data.slice(i,i+3), e1=sub(data.slice(i+6,i+9),a), e2=sub(data.slice(i+12,i+15),a);
+    const p=cross(d,e2), det=dot(e1,p);
+    if(det<1e-8) continue;
+    const s=sub(o,a), u=dot(s,p)/det;
+    if(u<0||u>1) continue;
+    const q=cross(s,e1), v=dot(d,q)/det, t=dot(e2,q)/det;
+    if(v>=0&&u+v<=1&&t>0) nearest=Math.min(nearest,t);
+  }
+  return nearest;
+}
+function pick(x,y) {
+  const rect=canvas.getBoundingClientRect();
+  const d=unit(add(forward,add(mul(right,(2*(x-rect.left)/viewWidth-1)*fov*aspect),mul(up,(1-2*(y-rect.top)/viewHeight)*fov))));
+  let nearest=Infinity, hit=null;
+  for(const piece of pieces) {
+    const {position,basis}=pose(piece,last);
+    const local=sub(eye,position), o=basis.map(v=>dot(v,local)), dir=basis.map(v=>dot(v,d));
+    if(!rayBox(o,dir,.496)) continue;
+    const plastic=hitMesh(body,o,dir,nearest);
+    if(plastic<nearest) { nearest=plastic; hit=null; }
+    for(const f of piece.stickers) {
+      const b=[f.r,f.u,f.n];
+      const distance=hitMesh(sticker,b.map(v=>dot(v,o)),b.map(v=>dot(v,dir)),nearest);
+      if(distance>=nearest) continue;
+      nearest=distance;
+      hit={f,basis,grid:piece.basis,p:piece.p,point:add(eye,mul(d,distance))};
+    }
+  }
+  return hit;
+}
+function dragTurn(hit,dx,dy) {
+  const {f,basis,grid,p,point}=hit, a=project(vp,point);
+  let strength=-1, move=null;
+  for(const tangent of [f.r,f.u]) {
+    const b=project(vp,add(point,mul(map(basis,tangent),.4)));
+    const x=(b[0]-a[0])*viewWidth, y=(a[1]-b[1])*viewHeight;
+    const length=Math.hypot(x,y);
+    if(length<1e-5) continue;
+    const score=(x*dx+y*dy)/length;
+    if(Math.abs(score)>strength) {
+      const axisVector=map(grid,cross(f.n,tangent)), axis=axisVector.findIndex(Boolean);
+      strength=Math.abs(score); move={axis,layer:p[axis],q:axisVector[axis]*Math.sign(score)};
+    }
+  }
+  if(move?.q) enqueue('giro',move);
+}
+const distance=() => {
+  const [a,b]=pointers.values(); return Math.hypot(a.x-b.x,a.y-b.y);
+};
+canvas.addEventListener('pointerdown',e => {
+  if(e.pointerType==='mouse' && e.button!==0) return;
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); vx=0; vy=0;
+  if(pointers.size===1) {
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:clock(),hit:pick(e.clientX,e.clientY)};
+  } else { drag=null; pinch=Math.max(1,distance()); }
+});
+canvas.addEventListener('pointermove',e => {
+  const old=pointers.get(e.pointerId);
+  if(!old) return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size>=2) {
+    const next=Math.max(1,distance()); zoom=clamp(zoom*pinch/next,.73,1.9); pinch=next; return;
+  }
+  if(!drag||drag.id!==e.pointerId) return;
+  const t=clock();
+  if(drag.hit) {
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(Math.hypot(dx,dy)>=9) { dragTurn(drag.hit,dx,dy); drag=null; }
+  } else {
+    const dx=(old.x-e.clientX)*.008, dy=(e.clientY-old.y)*.008;
+    yaw+=dx; pitch=clamp(pitch+dy,-1.48,1.48);
+    const dt=clamp(t-drag.t,8,48);
+    vx=clamp(.4*vx+.6*dx/dt,-.016,.016); vy=clamp(.4*vy+.6*dy/dt,-.016,.016);
+    drag.t=t;
+  }
+});
+function release(e) {
+  if(!pointers.delete(e.pointerId)) return;
+  if(drag && clock()-drag.t>85) { vx=0; vy=0; }
+  drag=null;
+  if(pointers.size>=2) pinch=Math.max(1,distance());
+}
+for(const event of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(event,release);
+canvas.addEventListener('wheel',e => {
+  e.preventDefault();
+  const delta=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?viewHeight:1);
+  zoom=clamp(zoom*Math.exp(clamp(delta,-700,700)*.001),.73,1.9);
+},{passive:false});
+})();
+</script>
+</html>

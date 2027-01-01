@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cubo Mágico 3D</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #080b12;
+    --panel: #111827;
+    --panel2: #182234;
+    --text: #e5edf8;
+    --muted: #93a4bd;
+    --accent: #7dd3fc;
+    --accent2: #a7f3d0;
+    --border: #26364d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 15% 10%, #14213a 0, transparent 35%),
+      radial-gradient(circle at 85% 90%, #102a2a 0, transparent 40%),
+      var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .app {
+    width: min(1180px, 100%);
+    margin: 0 auto;
+    padding: 22px;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(1.35rem, 3vw, 2rem);
+    letter-spacing: -0.03em;
+  }
+  header p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 290px;
+    gap: 16px;
+    align-items: start;
+  }
+  .stage {
+    position: relative;
+    height: min(72vh, 720px);
+    min-height: 430px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    background: #05080e;
+    box-shadow: 0 18px 50px #0008;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+  }
+  .fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px;
+    text-align: center;
+    color: #fecaca;
+    background: #0b0f18;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .fallback[hidden] { display: none; }
+  .victory {
+    position: absolute;
+    left: 50%;
+    top: 18px;
+    transform: translateX(-50%);
+    padding: 10px 16px;
+    border: 1px solid #a7f3d0;
+    border-radius: 999px;
+    background: #0c2b25cc;
+    color: var(--accent2);
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s linear;
+  }
+  .panel {
+    display: grid;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    background: linear-gradient(145deg, var(--panel2), var(--panel));
+    box-shadow: 0 18px 50px #0006;
+  }
+  .panel h2 {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--accent);
+  }
+  .moves {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  button {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #1d2b42;
+    color: var(--text);
+    padding: 10px 12px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button:hover {
+    border-color: var(--accent);
+    background: #243754;
+  }
+  button:active { transform: translateY(1px); }
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .actions button {
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  .stats {
+    display: grid;
+    gap: 7px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .stats div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .stats strong { color: var(--text); }
+  .help {
+    margin: 14px 2px 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+  @media (max-width: 820px) {
+    .app { padding: 14px; }
+    header { display: block; }
+    header p { margin-top: 6px; }
+    .layout { grid-template-columns: 1fr; }
+    .stage {
+      height: 58vh;
+      min-height: 360px;
+      border-radius: 18px;
+    }
+    .panel { border-radius: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Cubo Mágico 3D</h1>
+    <p>WebGL puro, sem bibliotecas</p>
+  </header>
+
+  <div class="layout">
+    <div class="stage" id="stage">
+      <canvas id="gl" aria-label="Cubo mágico 3D interativo"></canvas>
+      <div id="fallback" class="fallback" hidden></div>
+      <div id="victory" class="victory">Vitória! Cubo resolvido.</div>
+    </div>
+
+    <aside class="panel">
+      <h2>Giros</h2>
+      <div class="moves">
+        <button data-face="U">U</button>
+        <button data-face="D">D</button>
+        <button data-face="L">L</button>
+        <button data-face="R">R</button>
+        <button data-face="F">F</button>
+        <button data-face="B">B</button>
+      </div>
+
+      <div class="actions">
+        <button id="scramble">Embaralhar</button>
+        <button id="solve">Resolver</button>
+        <button id="undo">Desfazer</button>
+        <button id="redo">Refazer</button>
+        <button id="reset">Reiniciar</button>
+        <button id="center">Centralizar câmera</button>
+      </div>
+
+      <div class="stats">
+        <div><span>Movimentos</span><strong id="moves">0</strong></div>
+        <div><span>Tempo</span><strong id="timer">0,00 s</strong></div>
+        <div><span>Melhor tempo</span><strong id="best">—</strong></div>
+        <div><span>Estado</span><strong id="status">Resolvido</strong></div>
+      </div>
+    </aside>
+  </div>
+
+  <p class="help">
+    Arraste fora do cubo para girar a câmera. Arraste um adesivo para girar a camada
+    conforme a direção do arraste. Use a roda do mouse ou pinça para zoom. No teclado,
+    U, D, L, R, F e B giram; Shift + tecla faz o giro inverso.
+  </p>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("gl");
+  const stage = document.getElementById("stage");
+  const fallbackEl = document.getElementById("fallback");
+  const victoryEl = document.getElementById("victory");
+  const movesEl = document.getElementById("moves");
+  const timerEl = document.getElementById("timer");
+  const bestEl = document.getElementById("best");
+  const statusEl = document.getElementById("status");
+
+  const V = {
+    add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+    sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+    scale: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    cross: (a, b) => [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0]
+    ],
+    length: a => Math.hypot(a[0], a[1], a[2]),
+    normalize: a => {
+      const l = Math.hypot(a[0], a[1], a[2]);
+      return l > 0 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 0, 0];
+    },
+    eq: (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2],
+    key: a => a.join(",")
+  };
+
+  function m4Identity() {
+    return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  }
+
+  function m4Multiply(a, b) {
+    const out = new Array(16);
+    for (let col = 0; col < 4; col++) {
+      for (let row = 0; row < 4; row++) {
+        out[col * 4 + row] =
+          a[row] * b[col * 4] +
+          a[4 + row] * b[col * 4 + 1] +
+          a[8 + row] * b[col * 4 + 2] +
+          a[12 + row] * b[col * 4 + 3];
+      }
+    }
+    return out;
+  }
+
+  function m4Translate(x, y, z) {
+    return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+  }
+
+  function m4Scale(x, y, z) {
+    return [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1];
+  }
+
+  function m4Rotation(axis, angle) {
+    const a = V.normalize(axis);
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const t = 1 - c;
+    const r = [
+      [c + a[0] * a[0] * t, a[0] * a[1] * t - a[2] * s, a[0] * a[2] * t + a[1] * s],
+      [a[1] * a[0] * t + a[2] * s, c + a[1] * a[1] * t, a[1] * a[2] * t - a[0] * s],
+      [a[2] * a[0] * t - a[1] * s, a[2] * a[1] * t + a[0] * s, c + a[2] * a[2] * t]
+    ];
+    const out = m4Identity();
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 3; col++) {
+        out[col * 4 + row] = r[row][col];
+      }
+    }
+    return out;
+  }
+
+  function m4Perspective(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2);
+    const out = new Array(16).fill(0);
+    out[0] = f / aspect;
+    out[5] = f;
+    out[10] = -(far + near) / (far - near);
+    out[11] = -1;
+    out[14] = -(2 * far * near) / (far - near);
+    return out;
+  }
+
+  function m4LookAt(eye, center, up) {
+    const z = V.normalize(V.sub(eye, center));
+    const x = V.normalize(V.cross(up, z));
+    const y = V.cross(z, x);
+    return [
+      x[0], y[0], z[0], 0,
+      x[1], y[1], z[1], 0,
+      x[2], y[2], z[2], 0,
+      -V.dot(x, eye), -V.dot(y, eye), -V.dot(z, eye), 1
+    ];
+  }
+
+  const FACES = {
+    U: { n: [0, 1, 0], right: [1, 0, 0], up: [0, 0, -1], rgb: [0.96, 0.96, 0.93] },
+    R: { n: [1, 0, 0], right: [0, 0, -1], up: [0, 1, 0], rgb: [0.95, 0.20, 0.25] },
+    F: { n: [0, 0, 1], right: [1, 0, 0], up: [0, 1, 0], rgb: [0.16, 0.82, 0.36] },
+    D: { n: [0, -1, 0], right: [1, 0, 0], up: [0, 0, 1], rgb: [1.0, 0.84, 0.16] },
+    L: { n: [-1, 0, 0], right: [0, 0, 1], up: [0, 1, 0], rgb: [1.0, 0.55, 0.16] },
+    B: { n: [0, 0, -1], right: [-1, 0, 0], up: [0, 1, 0], rgb: [0.16, 0.46, 1.0] }
+  };
+
+  const FACE_LIST = ["U", "R", "F", "D", "L", "B"];
+  const NORMAL_FACE = {};
+  for (const face of FACE_LIST) {
+    NORMAL_FACE[V.key(FACES[face].n)] = face;
+  }
+
+  const SOLVED_STATE = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
+  const H = 0.47;
+  const BEVEL = 0.08;
+  const STICKER_HALF = 0.32;
+  const STICKER_RADIUS = 0.06;
+  const FLOOR_Y = -1.65;
+
+  function createPieces() {
+    const pieces = [];
+    for (let x = -1; x <= 1; x++) {
+      for (let y = -1; y <= 1; y++) {
+        for (let z = -1; z <= 1; z++) {
+          if (x === 0 && y === 0 && z === 0) continue;
+          const pos = [x, y, z];
+          const stickers = [];
+          for (let axis = 0; axis < 3; axis++) {
+            if (pos[axis] === 1 || pos[axis] === -1) {
+              const normal = [0, 0, 0];
+              normal[axis] = pos[axis];
+              const face = NORMAL_FACE[V.key(normal)];
+              stickers.push({ normal, color: face });
+            }
+          }
+          pieces.push({ pos, stickers });
+        }
+      }
+    }
+    return pieces;
+  }
+
+  let pieces = createPieces();
+  let history = [];
+  let redoStack = [];
+  let moveCount = 0;
+  let scrambled = false;
+  let timerRunning = false;
+  let timerStart = 0;
+  let timerElapsed = 0;
+  let animation = null;
+  let queue = [];
+  let solving = false;
+  let solveRemaining = 0;
+  let victoryStart = null;
+  let bestTime = null;
+
+  try {
+    const stored = localStorage.getItem("cuboMagicoBestTime");
+    if (stored !== null) {
+      const value = Number(stored);
+      if (Number.isFinite(value) && value > 0) bestTime = value;
+    }
+  } catch (e) {}
+
+  function canonicalToken(face, amount) {
+    return face + (amount === 1 ? "" : amount === -1 ? "'" : "2");
+  }
+
+  function parseMove(token) {
+    const face = String(token).trim()[0].toUpperCase();
+    if (!FACES[face]) throw new Error("Movimento inválido: " + token);
+    let amount = 1;
+    if (String(token).includes("'")) amount = -1;
+    else if (String(token).includes("2")) amount = 2;
+    const axis = FACES[face].n;
+    const angle = amount === 1 ? -Math.PI / 2 : amount === -1 ? Math.PI / 2 : Math.PI;
+    return { face, amount, axis, angle, token: canonicalToken(face, amount) };
+  }
+
+  function invertToken(token) {
+    const m = parseMove(token);
+    const amount = m.amount === 1 ? -1 : m.amount === -1 ? 1 : 2;
+    return canonicalToken(m.face, amount);
+  }
+
+  function rotateExact(v, axis, angle) {
+    const c = Math.round(Math.cos(angle));
+    const s = Math.round(Math.sin(angle));
+    const cross = V.cross(axis, v);
+    const d = V.dot(axis, v);
+    return [
+      Math.round(v[0] * c + cross[0] * s + axis[0] * d * (1 - c)),
+      Math.round(v[1] * c + cross[1] * s + axis[1] * d * (1 - c)),
+      Math.round(v[2] * c + cross[2] * s + axis[2] * d * (1 - c))
+    ];
+  }
+
+  function rotateAnimated(v, axis, angle) {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const cross = V.cross(axis, v);
+    const d = V.dot(axis, v);
+    return V.add(
+      V.add(V.scale(v, c), V.scale(cross, s)),
+      V.scale(axis, d * (1 - c))
+    );
+  }
+
+  function snapModel() {
+    for (const piece of pieces) {
+      piece.pos = piece.pos.map(v => Math.round(v));
+      for (const sticker of piece.stickers) {
+        sticker.normal = sticker.normal.map(v => Math.round(v));
+      }
+    }
+  }
+
+  function applyInstant(token, record = true, count = true) {
+    const m = parseMove(token);
+    for (const piece of pieces) {
+      if (V.dot(piece.pos, m.axis) === 1) {
+        piece.pos = rotateExact(piece.pos, m.axis, m.angle);
+        for (const sticker of piece.stickers) {
+          sticker.normal = rotateExact(sticker.normal, m.axis, m.angle);
+        }
+      }
+    }
+    snapModel();
+    if (record) {
+      history.push(m.token);
+      redoStack = [];
+    }
+    if (count) {
+      moveCount++;
+      if (scrambled && !timerRunning) startTimer();
+    }
+  }
+
+  function estado() {
+    let out = "";
+    for (const face of FACE_LIST) {
+      const info = FACES[face];
+      for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 3; col++) {
+          const p = V.add(
+            info.n,
+            V.add(V.scale(info.right, col - 1), V.scale(info.up, 1 - row))
+          );
+          let letter = "?";
+          for (const piece of pieces) {
+            if (V.eq(piece.pos, p)) {
+              for (const sticker of piece.stickers) {
+                if (V.eq(sticker.normal, info.n)) {
+                  letter = sticker.color;
+                  break;
+                }
+              }
+            }
+          }
+          out += letter;
+        }
+      }
+    }
+    return out;
+  }
+
+  function resolvido() {
+    return estado() === SOLVED_STATE;
+  }
+
+  function startTimer() {
+    if (!timerRunning) {
+      timerStart = performance.now();
+      timerRunning = true;
+      timerElapsed = 0;
+    }
+  }
+
+  function resetTimer() {
+    timerRunning = false;
+    timerStart = 0;
+    timerElapsed = 0;
+  }
+
+  function formatTime(ms) {
+    return (Math.max(0, ms) / 1000).toFixed(2).replace(".", ",") + " s";
+  }
+
+  function saveBest(ms) {
+    if (bestTime === null || ms < bestTime) {
+      bestTime = ms;
+      try {
+        localStorage.setItem("cuboMagicoBestTime", String(ms));
+      } catch (e) {}
+    }
+  }
+
+  function updateStats() {
+    movesEl.textContent = String(moveCount);
+    bestEl.textContent = bestTime === null ? "—" : formatTime(bestTime);
+    statusEl.textContent = resolvido() ? "Resolvido" : "Em andamento";
+  }
+
+  function afterStateChange(now, allowBest = false) {
+    const solved = resolvido();
+
+    if (solved && timerRunning) {
+      timerRunning = false;
+      timerElapsed = now - timerStart;
+
+      if (allowBest && timerElapsed > 0) {
+        saveBest(timerElapsed);
+        victoryStart = now;
+      }
+    }
+
+    if (solved) scrambled = false;
+    updateStats();
+  }
+
+  function startAnimation(entry) {
+    animation = {
+      entry,
+      parsed: parseMove(entry.token),
+      start: performance.now(),
+      duration: 250
+    };
+  }
+
+  function requestMove(token, options = {}) {
+    const m = parseMove(token);
+    const entry = {
+      token: m.token,
+      record: options.record !== false,
+      count: options.count !== false,
+      kind: options.kind || "user"
+    };
+
+    if (solving && entry.kind === "user") return;
+
+    if (entry.record && entry.count && scrambled && !timerRunning) startTimer();
+
+    if (animation || queue.length) {
+      queue.push(entry);
+      return;
+    }
+    startAnimation(entry);
+  }
+
+  function doUndo() {
+    if (!history.length) return;
+    const token = history.pop();
+    applyInstant(invertToken(token), false, false);
+    redoStack.push(token);
+    if (scrambled && !timerRunning) startTimer();
+    afterStateChange(performance.now(), false);
+  }
+
+  function doRedo() {
+    if (!redoStack.length) return;
+    const token = redoStack.pop();
+    applyInstant(token, false, false);
+    history.push(token);
+    if (scrambled && !timerRunning) startTimer();
+    afterStateChange(performance.now(), false);
+  }
+
+  function doSolve() {
+    if (resolvido()) return;
+    const tokens = history.slice().reverse().map(invertToken);
+    if (!tokens.length) return;
+
+    solving = true;
+    solveRemaining = tokens.length;
+    const entries = tokens.map(token => ({
+      token,
+      record: false,
+      count: false,
+      kind: "solve"
+    }));
+    queue.unshift(...entries);
+  }
+
+  function runNext() {
+    if (animation) return;
+
+    if (solving && solveRemaining === 0) {
+      solving = false;
+      history = [];
+      redoStack = [];
+      updateStats();
+    }
+
+    if (!queue.length) return;
+    const entry = queue.shift();
+
+    if (entry.kind === "undo") {
+      doUndo();
+      runNext();
+      return;
+    }
+    if (entry.kind === "redo") {
+      doRedo();
+      runNext();
+      return;
+    }
+    if (entry.kind === "solve") {
+      doSolve();
+      runNext();
+      return;
+    }
+
+    startAnimation(entry);
+  }
+
+  function finishAnimation(now) {
+    const entry = animation.entry;
+    animation = null;
+
+    if (entry.kind === "solve") solveRemaining--;
+
+    applyInstant(entry.token, entry.record, entry.count);
+
+    const eligibleBest =
+      entry.kind === "user" && entry.record && entry.count;
+
+    afterStateChange(now, eligibleBest);
+    runNext();
+  }
+
+  function undo() {
+    if (solving) return;
+    if (animation || queue.length) {
+      queue.push({ kind: "undo" });
+      return;
+    }
+    doUndo();
+  }
+
+  function redo() {
+    if (solving) return;
+    if (animation || queue.length) {
+      queue.push({ kind: "redo" });
+      return;
+    }
+    doRedo();
+  }
+
+  function solve() {
+    if (solving) return;
+    if (animation || queue.length) {
+      queue.push({ kind: "solve" });
+      return;
+    }
+    doSolve();
+    runNext();
+  }
+
+  function generateScramble() {
+    const moves = [];
+    let previous = null;
+    for (let i = 0; i < 25; i++) {
+      let face = FACE_LIST[Math.floor(Math.random() * FACE_LIST.length)];
+      if (face === previous) {
+        const others = FACE_LIST.filter(f => f !== previous);
+        face = others[Math.floor(Math.random() * others.length)];
+      }
+      const amount = [1, -1, 2][Math.floor(Math.random() * 3)];
+      moves.push(canonicalToken(face, amount));
+      previous = face;
+    }
+    return moves;
+  }
+
+  function scramble() {
+    animation = null;
+    queue = [];
+    solving = false;
+    solveRemaining = 0;
+    pieces = createPieces();
+    history = [];
+    redoStack = [];
+
+    const moves = generateScramble();
+    for (const token of moves) applyInstant(token, true, false);
+
+    moveCount = 0;
+    scrambled = true;
+    resetTimer();
+    victoryStart = null;
+    updateStats();
+    statusEl.textContent = "Embaralhado";
+  }
+
+  function reiniciar() {
+    animation = null;
+    queue = [];
+    solving = false;
+    solveRemaining = 0;
+    pieces = createPieces();
+    history = [];
+    redoStack = [];
+    moveCount = 0;
+    scrambled = false;
+    resetTimer();
+    victoryStart = null;
+    updateStats();
+  }
+
+  function aplicar(moves) {
+    animation = null;
+    queue = [];
+    solving = false;
+    solveRemaining = 0;
+    const tokens = String(moves).trim().split(/\s+/).filter(Boolean);
+    for (const token of tokens) applyInstant(token, true, true);
+    afterStateChange(performance.now(), false);
+  }
+
+  window.cubo = {
+    reiniciar,
+    aplicar,
+    resolvido,
+    estado
+  };
+
+  const camera = {
+    yaw: 0.65,
+    pitch: 0.35,
+    distance: 7.2
+  };
+  const orbitVel = { yaw: 0, pitch: 0 };
+  const pointers = new Map();
+  let gesture = null;
+
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function centerCamera() {
+    camera.yaw = 0.65;
+    camera.pitch = 0.35;
+    camera.distance = 7.2;
+    orbitVel.yaw = 0;
+    orbitVel.pitch = 0;
+  }
+
+  function getCameraInfo() {
+    const rect = canvas.getBoundingClientRect();
+    const aspect = (rect.width || 1) / (rect.height || 1);
+    const cp = Math.cos(camera.pitch);
+    const sp = Math.sin(camera.pitch);
+    const eye = [
+      camera.distance * cp * Math.sin(camera.yaw),
+      camera.distance * sp,
+      camera.distance * cp * Math.cos(camera.yaw)
+    ];
+    const view = m4LookAt(eye, [0, 0, 0], [0, 1, 0]);
+    const proj = m4Perspective(Math.PI / 3, aspect, 0.1, 100);
+    const vp = m4Multiply(proj, view);
+    const forward = V.normalize(V.sub([0, 0, 0], eye));
+    const right = V.normalize(V.cross(forward, [0, 1, 0]));
+    const up = V.normalize(V.cross(right, forward));
+    return { eye, view, proj, vp, forward, right, up, aspect, rect };
+  }
+
+  function rayFromEvent(event) {
+    const info = getCameraInfo();
+    const rect = info.rect;
+    const ndcX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = 1 - ((event.clientY - rect.top) / rect.height) * 2;
+    const tanHalf = Math.tan(Math.PI / 6);
+    const dir = V.normalize(V.add(
+      info.forward,
+      V.add(
+        V.scale(info.right, ndcX * tanHalf * info.aspect),
+        V.scale(info.up, ndcY * tanHalf)
+      )
+    ));
+    return { origin: info.eye, dir, info };
+  }
+
+  function raycastSticker(ray) {
+    let best = null;
+    for (const piece of pieces) {
+      for (const sticker of piece.stickers) {
+        const n = sticker.normal;
+        const denom = V.dot(ray.dir, n);
+        if (denom >= 0) continue;
+
+        const center = V.add(piece.pos, V.scale(n, H + 0.045));
+        const t = V.dot(V.sub(center, ray.origin), n) / denom;
+        if (t <= 0) continue;
+
+        const q = V.add(ray.origin, V.scale(ray.dir, t));
+        const face = NORMAL_FACE[V.key(n)];
+        const info = FACES[face];
+        const rel = V.sub(q, center);
+        const a = V.dot(rel, info.right);
+        const b = V.dot(rel, info.up);
+        const ax = Math.abs(a);
+        const by = Math.abs(b);
+
+        let inside = ax <= STICKER_HALF && by <= STICKER_HALF;
+        if (inside && ax > STICKER_HALF - STICKER_RADIUS && by > STICKER_HALF - STICKER_RADIUS) {
+          const dx = ax - (STICKER_HALF - STICKER_RADIUS);
+          const dy = by - (STICKER_HALF - STICKER_RADIUS);
+          inside = dx * dx + dy * dy <= STICKER_RADIUS * STICKER_RADIUS;
+        }
+
+        if (inside && (!best || t < best.t)) {
+          best = { t, q, normal: n, piece, sticker, face };
+        }
+      }
+    }
+    return best;
+  }
+
+  function projectWorld(p, info) {
+    const vp = info.vp;
+    const x = p[0], y = p[1], z = p[2];
+    const c0 = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
+    const c1 = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
+    const c2 = vp[2] * x + vp[6] * y + vp[10] * z + vp[14];
+    const c3 = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+    if (c3 === 0) return null;
+    const nx = c0 / c3;
+    const ny = c1 / c3;
+    return {
+      x: (nx + 1) * 0.5 * info.rect.width,
+      y: (1 - ny) * 0.5 * info.rect.height
+    };
+  }
+
+  function dragMoveToken(hit, dx, dy) {
+    const info = getCameraInfo();
+    const dragLen = Math.hypot(dx, dy);
+    if (dragLen === 0) return null;
+
+    let best = null;
+
+    for (const face of FACE_LIST) {
+      const axis = FACES[face].n;
+      if (V.dot(hit.piece.pos, axis) !== 1) continue;
+
+      const tangent = V.scale(V.cross(axis, hit.q), -1);
+      const p0 = projectWorld(hit.q, info);
+      const p1 = projectWorld(V.add(hit.q, V.scale(tangent, 0.25)), info);
+      if (!p0 || !p1) continue;
+
+      const sx = p1.x - p0.x;
+      const sy = p1.y - p0.y;
+      const len = Math.hypot(sx, sy);
+      if (len < 1e-6) continue;
+
+      const cosine = (sx * dx + sy * dy) / (len * dragLen);
+      const alignment = Math.abs(cosine);
+
+      if (!best || alignment > best.alignment) {
+        best = {
+          face,
+          alignment,
+          direction: cosine >= 0 ? 1 : -1
+        };
+      }
+    }
+
+    if (best && best.alignment > 0.15) {
+      return best.face + (best.direction === 1 ? "" : "'");
+    }
+
+    const face = hit.face;
+    const axis = FACES[face].n;
+    const tangent = V.scale(V.cross(axis, hit.q), -1);
+    const p0 = projectWorld(hit.q, info);
+    const p1 = projectWorld(V.add(hit.q, V.scale(tangent, 0.25)), info);
+
+    if (!p0 || !p1) return face;
+
+    const sx = p1.x - p0.x;
+    const sy = p1.y - p0.y;
+    const direction = sx * dx + sy * dy >= 0 ? 1 : -1;
+    return face + (direction === 1 ? "" : "'");
+  }
+
+  function beginPinch() {
+    const pts = Array.from(pointers.values()).slice(0, 2);
+    const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    gesture = {
+      type: "pinch",
+      startDist: Math.max(1, dist),
+      startCamera: camera.distance
+    };
+  }
+
+  canvas.addEventListener("pointerdown", event => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    try { canvas.setPointerCapture(event.pointerId); } catch (e) {}
+
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    orbitVel.yaw = 0;
+    orbitVel.pitch = 0;
+
+    if (pointers.size === 2) {
+      beginPinch();
+      return;
+    }
+    if (pointers.size > 2) return;
+
+    const ray = rayFromEvent(event);
+    const hit = raycastSticker(ray);
+
+    if (hit) {
+      gesture = {
+        type: "sticker",
+        pointerId: event.pointerId,
+        hit,
+        startX: event.clientX,
+        startY: event.clientY
+      };
+    } else {
+      gesture = {
+        type: "orbit",
+        pointerId: event.pointerId,
+        lastX: event.clientX,
+        lastY: event.clientY
+      };
+    }
+  });
+
+  canvas.addEventListener("pointermove", event => {
+    if (!pointers.has(event.pointerId)) return;
+    event.preventDefault();
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (gesture && gesture.type === "pinch" && pointers.size >= 2) {
+      const pts = Array.from(pointers.values()).slice(0, 2);
+      const dist = Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+      camera.distance = clamp(
+        gesture.startCamera * gesture.startDist / dist,
+        3.2,
+        16
+      );
+      return;
+    }
+
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+
+    if (gesture.type === "orbit") {
+      const dx = event.clientX - gesture.lastX;
+      const dy = event.clientY - gesture.lastY;
+      camera.yaw -= dx * 0.008;
+      camera.pitch = clamp(camera.pitch - dy * 0.008, -1.2, 1.2);
+      orbitVel.yaw = -dx * 0.008;
+      orbitVel.pitch = -dy * 0.008;
+      gesture.lastX = event.clientX;
+      gesture.lastY = event.clientY;
+      return;
+    }
+
+    if (gesture.type === "sticker") {
+      const dx = event.clientX - gesture.startX;
+      const dy = event.clientY - gesture.startY;
+      if (Math.hypot(dx, dy) > 12) {
+        const token = dragMoveToken(gesture.hit, dx, dy);
+        if (token) requestMove(token);
+        gesture.type = "done";
+      }
+    }
+  });
+
+  function endPointer(event) {
+    pointers.delete(event.pointerId);
+    if (gesture && gesture.pointerId === event.pointerId) gesture = null;
+    if (gesture && gesture.type === "pinch" && pointers.size < 2) gesture = null;
+  }
+
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+  canvas.addEventListener("contextmenu", event => event.preventDefault());
+
+  canvas.addEventListener("wheel", event => {
+    event.preventDefault();
+    camera.distance = clamp(
+      camera.distance * Math.exp(event.deltaY * 0.001),
+      3.2,
+      16
+    );
+  }, { passive: false });
+
+  document.querySelectorAll("[data-face]").forEach(button => {
+    button.addEventListener("click", event => {
+      const face = button.dataset.face;
+      requestMove(face + (event.shiftKey ? "'" : ""));
+    });
+  });
+
+  document.getElementById("scramble").addEventListener("click", scramble);
+  document.getElementById("solve").addEventListener("click", solve);
+  document.getElementById("undo").addEventListener("click", undo);
+  document.getElementById("redo").addEventListener("click", redo);
+  document.getElementById("reset").addEventListener("click", reiniciar);
+  document.getElementById("center").addEventListener("click", centerCamera);
+
+  window.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+    const key = event.key.toLowerCase();
+    if (key.length === 1 && "udlrfb".includes(key)) {
+      event.preventDefault();
+      requestMove(key.toUpperCase() + (event.shiftKey ? "'" : ""));
+    }
+  });
+
+  function solve3(a, b, c, d1, d2, d3) {
+    const det = V.dot(a, V.cross(b, c));
+    if (Math.abs(det) < 1e-8) return null;
+    const p = V.add(
+      V.add(V.scale(V.cross(b, c), d1), V.scale(V.cross(c, a), d2)),
+      V.scale(V.cross(a, b), d3)
+    );
+    return V.scale(p, 1 / det);
+  }
+
+  function planeBasis(n) {
+    const nn = V.normalize(n);
+    const ref = Math.abs(nn[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0];
+    const e1 = V.normalize(V.cross(nn, ref));
+    const e2 = V.normalize(V.cross(nn, e1));
+    return [e1, e2];
+  }
+
+  function makeBodyGeometry() {
+    const planes = [];
+    const addPlane = (n, d) => planes.push({ n, d });
+
+    for (let axis = 0; axis < 3; axis++) {
+      for (const sign of [-1, 1]) {
+        const n = [0, 0, 0];
+        n[axis] = sign;
+        addPlane(n, H);
+      }
+    }
+
+    const pairs = [[0, 1], [0, 2], [1, 2]];
+    for (const [i, j] of pairs) {
+      for (const si of [-1, 1]) {
+        for (const sj of [-1, 1]) {
+          const n = [0, 0, 0];
+          n[i] = si;
+          n[j] = sj;
+          addPlane(n, 2 * H - BEVEL);
+        }
+      }
+    }
+
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          addPlane([sx, sy, sz], 3 * H - 2 * BEVEL);
+        }
+      }
+    }
+
+    const vertices = [];
+    const seen = new Set();
+
+    for (let i = 0; i < planes.length; i++) {
+      for (let j = i + 1; j < planes.length; j++) {
+        for (let k = j + 1; k < planes.length; k++) {
+          const p = solve3(
+            planes[i].n, planes[j].n, planes[k].n,
+            planes[i].d, planes[j].d, planes[k].d
+          );
+          if (!p) continue;
+
+          let valid = true;
+          for (const plane of planes) {
+            if (V.dot(plane.n, p) > plane.d + 1e-6) {
+              valid = false;
+              break;
+            }
+          }
+          if (!valid) continue;
+
+          const key = p.map(v => v.toFixed(5)).join(",");
+          if (!seen.has(key)) {
+            seen.add(key);
+            vertices.push(p);
+          }
+        }
+      }
+    }
+
+    const positions = [];
+    const normals = [];
+
+    function addTriangle(a, b, c, normal) {
+      positions.push(...a, ...b, ...c);
+      normals.push(...normal, ...normal, ...normal);
+    }
+
+    for (const plane of planes) {
+      const on = vertices.filter(v =>
+        Math.abs(V.dot(plane.n, v) - plane.d) < 1e-5
+      );
+      if (on.length < 3) continue;
+
+      const centroid = V.scale(
+        on.reduce((acc, v) => V.add(acc, v), [0, 0, 0]),
+        1 / on.length
+      );
+      const [e1, e2] = planeBasis(plane.n);
+
+      function angle(v) {
+        const rel = V.sub(v, centroid);
+        return Math.atan2(V.dot(rel, e2), V.dot(rel, e1));
+      }
+
+      on.sort((a, b) => angle(a) - angle(b));
+      const normal = V.normalize(plane.n);
+
+      for (let i = 1; i < on.length - 1; i++) {
+        addTriangle(on[0], on[i], on[i + 1], normal);
+      }
+    }
+
+    return { positions, normals };
+  }
+
+  function roundedOutline(s, r, segments) {
+    const corners = [
+      [s - r, s - r, 0],
+      [-s + r, s - r, 90],
+      [-s + r, -s + r, 180],
+      [s - r, -s + r, 270]
+    ];
+    const points = [];
+    for (const [cx, cy, start] of corners) {
+      for (let k = 0; k < segments; k++) {
+        const angle = (start + (k / segments) * 90) * Math.PI / 180;
+        points.push([
+          cx + r * Math.cos(angle),
+          cy + r * Math.sin(angle)
+        ]);
+      }
+    }
+    return points;
+  }
+
+  function makeStickerGeometry(n) {
+    const face = NORMAL_FACE[V.key(n)];
+    const info = FACES[face];
+    const u = info.right;
+    const v = info.up;
+    const outline = roundedOutline(STICKER_HALF, STICKER_RADIUS, 4);
+    const top = H + 0.045;
+    const bottom = H + 0.005;
+
+    const positions = [];
+    const normals = [];
+
+    function addTriangle(a, b, c, normal) {
+      positions.push(...a, ...b, ...c);
+      normals.push(...normal, ...normal, ...normal);
+    }
+
+    const topCenter = V.scale(n, top);
+    const bottomCenter = V.scale(n, bottom);
+
+    function topPoint(point) {
+      return V.add(
+        topCenter,
+        V.add(V.scale(u, point[0]), V.scale(v, point[1]))
+      );
+    }
+
+    function bottomPoint(point) {
+      return V.add(
+        bottomCenter,
+        V.add(V.scale(u, point[0]), V.scale(v, point[1]))
+      );
+    }
+
+    for (let i = 1; i < outline.length - 1; i++) {
+      addTriangle(topCenter, topPoint(outline[i]), topPoint(outline[i + 1]), n);
+    }
+
+    for (let i = 1; i < outline.length - 1; i++) {
+      addTriangle(
+        bottomCenter,
+        bottomPoint(outline[i + 1]),
+        bottomPoint(outline[i]),
+        V.scale(n, -1)
+      );
+    }
+
+    function addSideTriangle(a, b, c, radial) {
+      let normal = V.normalize(V.cross(V.sub(b, a), V.sub(c, a)));
+      if (V.dot(normal, radial) < 0) normal = V.scale(normal, -1);
+      addTriangle(a, b, c, normal);
+    }
+
+    for (let i = 0; i < outline.length; i++) {
+      const j = (i + 1) % outline.length;
+      const a = outline[i];
+      const b = outline[j];
+      const p0 = bottomPoint(a);
+      const p1 = bottomPoint(b);
+      const p2 = topPoint(b);
+      const p3 = topPoint(a);
+      const radial = V.add(
+        V.scale(u, (a[0] + b[0]) * 0.5),
+        V.scale(v, (a[1] + b[1]) * 0.5)
+      );
+      addSideTriangle(p0, p1, p2, radial);
+      addSideTriangle(p0, p2, p3, radial);
+    }
+
+    return { positions, normals };
+  }
+
+  const CUBE_VS = `
+    attribute vec3 aPosition;
+    attribute vec3 aNormal;
+    uniform mat4 uModel;
+    uniform mat4 uViewProj;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    void main() {
+      vec4 world = uModel * vec4(aPosition, 1.0);
+      vWorldPos = world.xyz;
+      vNormal = normalize((uModel * vec4(aNormal, 0.0)).xyz);
+      gl_Position = uViewProj * world;
+    }
+  `;
+
+  const CUBE_FS = `
+    precision highp float;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    uniform vec3 uColor;
+    uniform vec3 uCameraPos;
+    uniform float uSpecular;
+    void main() {
+      vec3 N = normalize(vNormal);
+      vec3 L = normalize(vec3(0.55, 0.75, 0.45));
+      float diffuse = max(dot(N, L), 0.0);
+      vec3 V = normalize(uCameraPos - vWorldPos);
+      vec3 H = normalize(L + V);
+      float spec = pow(max(dot(N, H), 0.0), 32.0) * uSpecular;
+      vec3 color = uColor * (0.32 + 0.85 * diffuse) + vec3(spec);
+      gl_FragColor = vec4(color, 1.0);
+    }
+  `;
+
+  const FLOOR_VS = `
+    attribute vec3 aPosition;
+    uniform mat4 uViewProj;
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 p = vec4(aPosition, 1.0);
+      vWorldPos = p.xyz;
+      gl_Position = uViewProj * p;
+    }
+  `;
+
+  const FLOOR_FS = `
+    precision mediump float;
+    varying vec3 vWorldPos;
+    uniform vec3 uFloorColor;
+    void main() {
+      float d = length(vWorldPos.xz - vec2(0.25, 0.15));
+      float shadow = 1.0 - smoothstep(0.35, 2.8, d);
+      vec3 color = uFloorColor * (1.0 - 0.65 * shadow);
+      gl_FragColor = vec4(color, 1.0);
+    }
+  `;
+
+  let gl = null;
+  let cubeProgram = null;
+  let floorProgram = null;
+  let cubeAttribs = null;
+  let cubeUniforms = null;
+  let floorAttribs = null;
+  let floorUniforms = null;
+  let bodyMesh = null;
+  let floorMesh = null;
+  let stickerMeshCache = new Map();
+
+  function compileShader(type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(shader);
+      gl.deleteShader(shader);
+      throw new Error(log);
+    }
+    return shader;
+  }
+
+  function createProgram(vsSource, fsSource) {
+    const vs = compileShader(gl.VERTEX_SHADER, vsSource);
+    const fs = compileShader(gl.FRAGMENT_SHADER, fsSource);
+    const program = gl.createProgram();
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(program));
+    }
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    return program;
+  }
+
+  function createGLMesh(data) {
+    const positionBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data.positions), gl.STATIC_DRAW);
+
+    const normalBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, normalBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data.normals), gl.STATIC_DRAW);
+
+    return {
+      positionBuffer,
+      normalBuffer,
+      count: data.positions.length / 3
+    };
+  }
+
+  function initGL() {
+    gl = canvas.getContext("webgl", {
+      antialias: true,
+      alpha: false,
+      depth: true
+    });
+    if (!gl) throw new Error("WebGL indisponível");
+
+    cubeProgram = createProgram(CUBE_VS, CUBE_FS);
+    floorProgram = createProgram(FLOOR_VS, FLOOR_FS);
+
+    cubeAttribs = {
+      position: gl.getAttribLocation(cubeProgram, "aPosition"),
+      normal: gl.getAttribLocation(cubeProgram, "aNormal")
+    };
+    cubeUniforms = {
+      model: gl.getUniformLocation(cubeProgram, "uModel"),
+      viewProj: gl.getUniformLocation(cubeProgram, "uViewProj"),
+      color: gl.getUniformLocation(cubeProgram, "uColor"),
+      cameraPos: gl.getUniformLocation(cubeProgram, "uCameraPos"),
+      specular: gl.getUniformLocation(cubeProgram, "uSpecular")
+    };
+
+    floorAttribs = {
+      position: gl.getAttribLocation(floorProgram, "aPosition")
+    };
+    floorUniforms = {
+      viewProj: gl.getUniformLocation(floorProgram, "uViewProj"),
+      floorColor: gl.getUniformLocation(floorProgram, "uFloorColor")
+    };
+
+    bodyMesh = createGLMesh(makeBodyGeometry());
+
+    const floorData = {
+      positions: [
+        -15, FLOOR_Y, -15,
+         15, FLOOR_Y, -15,
+         15, FLOOR_Y,  15,
+        -15, FLOOR_Y, -15,
+         15, FLOOR_Y,  15,
+        -15, FLOOR_Y,  15
+      ],
+      normals: [
+        0, 1, 0,
+        0, 1, 0,
+        0, 1, 0,
+        0, 1, 0,
+        0, 1, 0,
+        0, 1, 0
+      ]
+    };
+    floorMesh = createGLMesh(floorData);
+
+    gl.clearColor(0.02, 0.025, 0.04, 1);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.CULL_FACE);
+  }
+
+  function getStickerMesh(normal) {
+    const key = V.key(normal);
+    if (!stickerMeshCache.has(key)) {
+      stickerMeshCache.set(key, createGLMesh(makeStickerGeometry(normal)));
+    }
+    return stickerMeshCache.get(key);
+  }
+
+  function resize() {
+    if (!gl) return;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const width = Math.max(1, Math.round(rect.width * dpr));
+    const height = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+
+  function drawMesh(mesh, model, color, specular) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.positionBuffer);
+    gl.vertexAttribPointer(cubeAttribs.position, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(cubeAttribs.position);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normalBuffer);
+    gl.vertexAttribPointer(cubeAttribs.normal, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(cubeAttribs.normal);
+
+    gl.uniformMatrix4fv(cubeUniforms.model, false, model);
+    gl.uniform3fv(cubeUniforms.color, color);
+    gl.uniform1f(cubeUniforms.specular, specular);
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  }
+
+  function drawFloor(info) {
+    gl.useProgram(floorProgram);
+    gl.uniformMatrix4fv(floorUniforms.viewProj, false, info.vp);
+    gl.uniform3fv(floorUniforms.floorColor, [0.12, 0.13, 0.15]);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, floorMesh.positionBuffer);
+    gl.vertexAttribPointer(floorAttribs.position, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(floorAttribs.position);
+    gl.drawArrays(gl.TRIANGLES, 0, floorMesh.count);
+  }
+
+  function easeInOut(t) {
+    return t < 0.5
+      ? 4 * t * t * t
+      : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function pieceModel(piece, now) {
+    let center = piece.pos;
+    let rotation = null;
+
+    if (animation) {
+      const m = animation.parsed;
+      if (V.dot(piece.pos, m.axis) === 1) {
+        const t = clamp((now - animation.start) / animation.duration, 0, 1);
+        const angle = m.angle * easeInOut(t);
+        center = rotateAnimated(piece.pos, m.axis, angle);
+        rotation = m4Rotation(m.axis, angle);
+      }
+    }
+
+    let model = m4Translate(center[0], center[1], center[2]);
+    if (rotation) model = m4Multiply(model, rotation);
+    return model;
+  }
+
+  function getVictoryMatrix(now) {
+    if (!victoryStart) return null;
+    const t = (now - victoryStart) / 1500;
+    if (t >= 1) {
+      victoryStart = null;
+      return null;
+    }
+    const angle = t * Math.PI * 2;
+    const bounce = Math.sin(t * Math.PI) * 0.22;
+    const scale = 1 + 0.04 * Math.sin(t * Math.PI);
+    const rotation = m4Rotation([0, 1, 0], angle);
+    const scaling = m4Scale(scale, scale, scale);
+    const translation = m4Translate(0, bounce, 0);
+    return m4Multiply(translation, m4Multiply(rotation, scaling));
+  }
+
+  function draw(info, now) {
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    if (info.eye[1] > FLOOR_Y) drawFloor(info);
+
+    gl.useProgram(cubeProgram);
+    gl.uniformMatrix4fv(cubeUniforms.viewProj, false, info.vp);
+    gl.uniform3fv(cubeUniforms.cameraPos, info.eye);
+
+    const victory = getVictoryMatrix(now);
+
+    for (const piece of pieces) {
+      let model = pieceModel(piece, now);
+      if (victory) model = m4Multiply(victory, model);
+
+      drawMesh(bodyMesh, model, [0.03, 0.03, 0.035], 0.05);
+
+      for (const sticker of piece.stickers) {
+        const mesh = getStickerMesh(sticker.normal);
+        drawMesh(mesh, model, FACES[sticker.color].rgb, 0.45);
+      }
+    }
+  }
+
+  function updateTimer(now) {
+    if (timerRunning) timerElapsed = now - timerStart;
+    timerEl.textContent = formatTime(timerElapsed);
+  }
+
+  function frame(now) {
+    resize();
+
+    if (animation && now - animation.start >= animation.duration) {
+      finishAnimation(now);
+    }
+
+    if (!gesture && (orbitVel.yaw !== 0 || orbitVel.pitch !== 0)) {
+      camera.yaw += orbitVel.yaw;
+      camera.pitch = clamp(camera.pitch + orbitVel.pitch, -1.2, 1.2);
+      orbitVel.yaw *= 0.92;
+      orbitVel.pitch *= 0.92;
+      if (Math.abs(orbitVel.yaw) < 0.0001) orbitVel.yaw = 0;
+      if (Math.abs(orbitVel.pitch) < 0.0001) orbitVel.pitch = 0;
+    }
+
+    const info = getCameraInfo();
+    draw(info, now);
+    updateTimer(now);
+
+    if (victoryStart) {
+      const t = (now - victoryStart) / 1500;
+      victoryEl.style.opacity = t < 1 ? String(Math.max(0, 1 - t)) : "0";
+    } else {
+      victoryEl.style.opacity = "0";
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  function showFallback(message) {
+    fallbackEl.hidden = false;
+    fallbackEl.textContent = message;
+  }
+
+  updateStats();
+
+  window.addEventListener("resize", resize);
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(resize).observe(stage);
+  }
+
+  try {
+    initGL();
+    resize();
+    requestAnimationFrame(frame);
+  } catch (error) {
+    console.error(error);
+    showFallback(
+      "WebGL não está disponível ou não foi possível inicializar. " +
+      "Ative a aceleració de hardware ou use um navegador com suporte a WebGL."
+    );
+  }
+})();
+</script>
+</body>
+</html>

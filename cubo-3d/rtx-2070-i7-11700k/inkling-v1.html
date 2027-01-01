@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cubo Mágico 3x3x3</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#0b0c10;color:#e8e9ee;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  #gl.dragging{cursor:grabbing}
+  #ui{position:fixed;top:0;left:0;right:0;padding:12px 14px;display:flex;flex-direction:column;gap:10px;pointer-events:none;z-index:10}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:auto}
+  .title{font-size:18px;font-weight:700;letter-spacing:.3px;display:flex;align-items:center;gap:10px}
+  .title .dot{width:10px;height:10px;border-radius:3px;background:linear-gradient(135deg,#ffffff,#ffd500);box-shadow:0 0 12px rgba(255,255,255,.4)}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .stat{background:rgba(20,22,30,.72);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 12px;backdrop-filter:blur(10px);min-width:86px}
+  .stat .label{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:#9aa0b0}
+  .stat .value{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+  .btn{background:rgba(28,30,40,.85);border:1px solid rgba(255,255,255,.1);color:#e8e9ee;border-radius:10px;padding:9px 13px;font-size:13px;font-weight:600;cursor:pointer;transition:transform .12s,background .12s,border-color .12s;backdrop-filter:blur(10px)}
+  .btn:hover{background:rgba(40,43,58,.95);border-color:rgba(255,255,255,.2);transform:translateY(-1px)}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:linear-gradient(135deg,#2f6df6,#7a3ff0);border-color:transparent}
+  .btn.primary:hover{filter:brightness(1.1)}
+  .btn.ghost{background:rgba(20,22,30,.6)}
+  .moves{display:flex;gap:6px;flex-wrap:wrap}
+  .move{width:44px;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(28,30,40,.85);color:#fff;font-weight:800;font-size:15px;cursor:pointer;transition:transform .1s,background .1s}
+  .move:hover{transform:translateY(-2px);background:rgba(45,48,65,.95)}
+  .move:active{transform:translateY(1px)}
+  .move.U{background:#e8e8e8;color:#222}
+  .move.D{background:#ffd500;color:#222}
+  .move.F{background:#009b48;color:#fff}
+  .move.B{background:#0046ad;color:#fff}
+  .move.R{background:#c41e3a;color:#fff}
+  .move.L{background:#ff5800;color:#fff}
+  #msg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0b0c10;z-index:50;text-align:center;padding:24px}
+  #msg .card{max-width:420px;background:#16181f;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:28px}
+  #msg h2{margin-bottom:10px;font-size:20px}
+  #msg p{color:#a9aebf;line-height:1.5}
+  #hint{position:fixed;bottom:12px;left:0;right:0;text-align:center;font-size:12px;color:#7d8296;pointer-events:none;z-index:10}
+  @media (max-width:640px){
+    .title{font-size:15px}
+    .stat{min-width:70px;padding:6px 9px}
+    .stat .value{font-size:15px}
+    .btn{padding:8px 10px;font-size:12px}
+    .move{width:40px;height:40px;font-size:14px}
+    #hint{display:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="ui">
+  <div class="row">
+    <div class="title"><span class="dot"></span>Cubo Mágico 3x3x3</div>
+    <div class="stats">
+      <div class="stat"><div class="label">Tempo</div><div class="value" id="timer">0:00.0</div></div>
+      <div class="stat"><div class="label">Movimentos</div><div class="value" id="moves">0</div></div>
+      <div class="stat"><div class="label">Melhor</div><div class="value" id="best">—</div></div>
+    </div>
+  </div>
+  <div class="row">
+    <button class="btn primary" id="btnShuffle">Embaralhar</button>
+    <button class="btn" id="btnUndo">Desfazer</button>
+    <button class="btn" id="btnRedo">Refazer</button>
+    <button class="btn" id="btnReset">Reiniciar</button>
+    <button class="btn" id="btnSolve">Resolver</button>
+    <button class="btn ghost" id="btnCenter">Centralizar</button>
+  </div>
+  <div class="row moves">
+    <button class="move U" data-face="U">U</button>
+    <button class="move D" data-face="D">D</button>
+    <button class="move L" data-face="L">L</button>
+    <button class="move R" data-face="R">R</button>
+    <button class="move F" data-face="F">F</button>
+    <button class="move B" data-face="B">B</button>
+  </div>
+</div>
+<div id="hint">Arraste fora do cubo para girar · arraste um adesivo para mover a camada · Shift + tecla = giro inverso</div>
+<div id="msg"><div class="card"><h2>WebGL indisponível</h2><p>Seu navegador não conseguiu inicializar o WebGL. Abra a página em um navegador atualizado com aceleração de hardware habilitada.</p></div></div>
+
+<script>
+(function(){
+"use strict";
+
+// ---------- Constantes ----------
+const COLORS = {
+  U:[1.0,1.0,1.0],
+  D:[1.0,0.84,0.0],
+  F:[0.0,0.61,0.28],
+  B:[0.0,0.27,0.68],
+  R:[0.77,0.12,0.23],
+  L:[1.0,0.35,0.0]
+};
+const BODY_COLOR = [0.11,0.11,0.13];
+const SOLVED_STR = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
+const HALF = 0.45, BEVEL = 0.09, STICKER_HALF = 0.31;
+
+// ---------- Estado lógico ----------
+function createCubies(){
+  const cubies=[];
+  for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){
+    if(x===0&&y===0&&z===0) continue;
+    const stickers=[];
+    if(x===1) stickers.push({n:[1,0,0],c:'R'});
+    if(x===-1) stickers.push({n:[-1,0,0],c:'L'});
+    if(y===1) stickers.push({n:[0,1,0],c:'U'});
+    if(y===-1) stickers.push({n:[0,-1,0],c:'D'});
+    if(z===1) stickers.push({n:[0,0,1],c:'F'});
+    if(z===-1) stickers.push({n:[0,0,-1],c:'B'});
+    cubies.push({pos:[x,y,z], stickers});
+  }
+  return cubies;
+}
+let state = createCubies();
+
+const MOVES = {
+  U:{axis:1,sign:1,ang:-Math.PI/2},
+  D:{axis:1,sign:-1,ang:Math.PI/2},
+  L:{axis:0,sign:-1,ang:Math.PI/2},
+  R:{axis:0,sign:1,ang:-Math.PI/2},
+  F:{axis:2,sign:1,ang:-Math.PI/2},
+  B:{axis:2,sign:-1,ang:Math.PI/2}
+};
+
+function rotVec(v, axis, ang){
+  const c=Math.cos(ang), s=Math.sin(ang);
+  if(axis===0) return [v[0], v[1]*c - v[2]*s, v[1]*s + v[2]*c];
+  if(axis===1) return [v[0]*c + v[2]*s, v[1], -v[0]*s + v[2]*c];
+  return [v[0]*c - v[1]*s, v[0]*s + v[1]*c, v[2]];
+}
+
+function parseMove(tok){
+  const m = tok.match(/^([UDLRFB])(2|')?$/);
+  if(!m) return null;
+  const face=m[1], mod=m[2]||'';
+  const base=MOVES[face];
+  let ang=base.ang;
+  if(mod==='2') ang=Math.PI;
+  else if(mod==="'") ang=-base.ang;
+  return {face, axis:base.axis, sign:base.sign, ang};
+}
+
+function inverseToken(tok){
+  const m=tok.match(/^([UDLRFB])(2|')?$/);
+  if(!m) return tok;
+  const face=m[1], mod=m[2]||'';
+  if(mod==='2') return face+'2';
+  if(mod==="'") return face;
+  return face+"'";
+}
+
+function applyMoveLogical(mv){
+  for(const cubie of state){
+    if(cubie.pos[mv.axis]===mv.sign){
+      cubie.pos = rotVec(cubie.pos, mv.axis, mv.ang).map(v=>Math.round(v));
+      for(const s of cubie.stickers){
+        s.n = rotVec(s.n, mv.axis, mv.ang).map(v=>Math.round(v));
+      }
+    }
+  }
+}
+
+const FACE_POS = {
+  U:{n:[0,1,0], pos:(r,c)=>[c-1,1,r-1]},
+  R:{n:[1,0,0], pos:(r,c)=>[1,1-r,1-c]},
+  F:{n:[0,0,1], pos:(r,c)=>[c-1,1-r,1]},
+  D:{n:[0,-1,0], pos:(r,c)=>[c-1,-1,1-r]},
+  L:{n:[-1,0,0], pos:(r,c)=>[-1,1-r,c-1]},
+  B:{n:[0,0,-1], pos:(r,c)=>[1-c,1-r,-1]}
+};
+
+function estado(){
+  let out='';
+  for(const face of ['U','R','F','D','L','B']){
+    const f=FACE_POS[face];
+    for(let r=0;r<3;r++)for(let c=0;c<3;c++){
+      const p=f.pos(r,c);
+      const cubie=state.find(cb=>cb.pos[0]===p[0]&&cb.pos[1]===p[1]&&cb.pos[2]===p[2]);
+      const sticker=cubie.stickers.find(s=>s.n[0]===f.n[0]&&s.n[1]===f.n[1]&&s.n[2]===f.n[2]);
+      out+=sticker.c;
+    }
+  }
+  return out;
+}
+
+function resolvido(){ return estado()===SOLVED_STR; }
+
+// ---------- WebGL ----------
+const canvas=document.getElementById('gl');
+const gl=canvas.getContext('webgl',{antialias:true,alpha:false,depth:true});
+if(!gl){
+  document.getElementById('msg').style.display='flex';
+  return;
+}
+gl.enable(gl.DEPTH_TEST);
+gl.enable(gl.CULL_FACE);
+gl.cullFace(gl.BACK);
+gl.clearColor(0.043,0.047,0.063,1);
+
+function compileShader(type, src){
+  const sh=gl.createShader(type);
+  gl.shaderSource(sh,src);
+  gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){
+    console.error(gl.getShaderInfoLog(sh));
+    return null;
+  }
+  return sh;
+}
+function createProgram(vs,fs){
+  const p=gl.createProgram();
+  gl.attachShader(p,compileShader(gl.VERTEX_SHADER,vs));
+  gl.attachShader(p,compileShader(gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)){
+    console.error(gl.getProgramInfoLog(p));
+    return null;
+  }
+  return p;
+}
+
+const VS=`
+attribute vec3 aPos;
+attribute vec3 aNormal;
+attribute vec3 aColor;
+attribute vec2 aLocal;
+uniform mat4 uModel;
+uniform mat4 uView;
+uniform mat4 uProj;
+varying vec3 vNormal;
+varying vec3 vColor;
+varying vec3 vWorld;
+varying vec2 vLocal;
+void main(){
+  vec4 world = uModel * vec4(aPos,1.0);
+  vWorld = world.xyz;
+  vNormal = mat3(uModel) * aNormal;
+  vColor = aColor;
+  vLocal = aLocal;
+  gl_Position = uProj * uView * world;
+}`;
+const FS=`
+precision mediump float;
+varying vec3 vNormal;
+varying vec3 vColor;
+varying vec3 vWorld;
+varying vec2 vLocal;
+uniform vec3 uLightDir;
+uniform vec3 uCamPos;
+uniform float uShininess;
+uniform float uRounded;
+void main(){
+  if(uRounded>0.5){
+    vec2 p=abs(vLocal);
+    float r=0.35;
+    if(p.x>1.0-r && p.y>1.0-r){
+      vec2 d=p-vec2(1.0-r);
+      if(dot(d,d)>r*r) discard;
+    }
+  }
+  vec3 N=normalize(vNormal);
+  vec3 L=normalize(uLightDir);
+  float diff=max(dot(N,L),0.0);
+  vec3 V=normalize(uCamPos-vWorld);
+  vec3 R=reflect(-L,N);
+  float spec=pow(max(dot(R,V),0.0),40.0)*uShininess;
+  vec3 col=vColor*(0.35+0.65*diff)+vec3(1.0)*spec;
+  gl_FragColor=vec4(col,1.0);
+}`;
+const FLOOR_VS=`
+attribute vec3 aPos;
+uniform mat4 uView;
+uniform mat4 uProj;
+varying vec3 vWorld;
+void main(){
+  vWorld=aPos;
+  gl_Position=uProj*uView*vec4(aPos,1.0);
+}`;
+const FLOOR_FS=`
+precision mediump float;
+varying vec3 vWorld;
+void main(){
+  float d=length(vWorld.xz);
+  float shadow=1.0-smoothstep(0.8,2.6,d);
+  vec3 col=mix(vec3(0.055,0.06,0.075), vec3(0.018,0.018,0.026), shadow*0.75);
+  float fade=smoothstep(9.0,3.0,d);
+  col=mix(vec3(0.03,0.03,0.04), col, fade);
+  gl_FragColor=vec4(col,1.0);
+}`;
+
+const prog=createProgram(VS,FS);
+const floorProg=createProgram(FLOOR_VS,FLOOR_FS);
+if(!prog||!floorProg){
+  document.getElementById('msg').style.display='flex';
+  return;
+}
+
+const aPos=gl.getAttribLocation(prog,'aPos');
+const aNormal=gl.getAttribLocation(prog,'aNormal');
+const aColor=gl.getAttribLocation(prog,'aColor');
+const aLocal=gl.getAttribLocation(prog,'aLocal');
+const uModel=gl.getUniformLocation(prog,'uModel');
+const uView=gl.getUniformLocation(prog,'uView');
+const uProj=gl.getUniformLocation(prog,'uProj');
+const uLightDir=gl.getUniformLocation(prog,'uLightDir');
+const uCamPos=gl.getUniformLocation(prog,'uCamPos');
+const uShininess=gl.getUniformLocation(prog,'uShininess');
+const uRounded=gl.getUniformLocation(prog,'uRounded');
+
+const fPos=gl.getAttribLocation(floorProg,'aPos');
+const fView=gl.getUniformLocation(floorProg,'uView');
+const fProj=gl.getUniformLocation(floorProg,'uProj');
+
+// ---------- Geometria ----------
+function buildBodyGeometry(){
+  const h=HALF, b=BEVEL, c=h-b;
+  const pos=[], norm=[], col=[];
+  function quad(p1,p2,p3,p4,n){
+    pos.push(...p1,...p2,...p3,...p1,...p3,...p4);
+    for(let i=0;i<6;i++){ norm.push(...n); col.push(...BODY_COLOR); }
+  }
+  function tri(p1,p2,p3,n){
+    pos.push(...p1,...p2,...p3);
+    for(let i=0;i<3;i++){ norm.push(...n); col.push(...BODY_COLOR); }
+  }
+  quad([h,-c,-c],[h,c,-c],[h,c,c],[h,-c,c],[1,0,0]);
+  quad([-h,-c,c],[-h,c,c],[-h,c,-c],[-h,-c,-c],[-1,0,0]);
+  quad([-c,h,-c],[c,h,-c],[c,h,c],[-c,h,c],[0,1,0]);
+  quad([-c,-h,c],[c,-h,c],[c,-h,-c],[-c,-h,-c],[0,-1,0]);
+  quad([-c,-c,h],[c,-c,h],[c,c,h],[-c,c,h],[0,0,1]);
+  quad([-c,-c,-h],[-c,c,-h],[c,c,-h],[c,-c,-h],[0,0,-1]);
+  const inv=1/Math.sqrt(2);
+  quad([h,c,-c],[h,c,c],[c,h,c],[c,h,-c],[inv,inv,0]);
+  quad([h,-c,-c],[h,-c,c],[c,-h,c],[c,-h,-c],[inv,-inv,0]);
+  quad([-h,c,-c],[-h,c,c],[-c,h,c],[-c,h,-c],[-inv,inv,0]);
+  quad([-h,-c,-c],[-h,-c,c],[-c,-h,c],[-c,-h,-c],[-inv,-inv,0]);
+  quad([h,-c,c],[h,c,c],[c,c,h],[c,-c,h],[inv,0,inv]);
+  quad([h,-c,-c],[h,c,-c],[c,c,-h],[c,-c,-h],[inv,0,-inv]);
+  quad([-h,-c,c],[-h,c,c],[-c,c,h],[-c,-c,h],[-inv,0,inv]);
+  quad([-h,-c,-c],[-h,c,-c],[-c,c,-h],[-c,-c,-h],[-inv,0,-inv]);
+  quad([-c,h,c],[c,h,c],[c,c,h],[-c,c,h],[0,inv,inv]);
+  quad([-c,h,-c],[c,h,-c],[c,c,-h],[-c,c,-h],[0,inv,-inv]);
+  quad([-c,-h,c],[c,-h,c],[c,-c,h],[-c,-c,h],[0,-inv,inv]);
+  quad([-c,-h,-c],[c,-h,-c],[c,-c,-h],[-c,-c,-h],[0,-inv,-inv]);
+  const inv3=1/Math.sqrt(3);
+  tri([h,c,c],[c,h,c],[c,c,h],[inv3,inv3,inv3]);
+  tri([h,c,-c],[c,h,-c],[c,c,-h],[inv3,inv3,-inv3]);
+  tri([h,-c,c],[c,-h,c],[c,c,h],[inv3,-inv3,inv3]);
+  tri([h,-c,-c],[c,-h,-c],[c,c,-h],[inv3,-inv3,-inv3]);
+  tri([-h,c,c],[-c,h,c],[-c,c,h],[-inv3,inv3,inv3]);
+  tri([-h,c,-c],[-c,h,-c],[-c,c,-h],[-inv3,inv3,-inv3]);
+  tri([-h,-c,c],[-c,-h,c],[-c,c,h],[-inv3,-inv3,inv3]);
+  tri([-h,-c,-c],[-c,-h,-c],[-c,c,-h],[-inv3,-inv3,-inv3]);
+  return {pos,norm,col};
+}
+const bodyGeo=buildBodyGeometry();
+
+function makeBuffer(data, stride, count){
+  const buf=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+  return buf;
+}
+const bodyPosBuf=makeBuffer(bodyGeo.pos,3,bodyGeo.pos.length/3);
+const bodyNormBuf=makeBuffer(bodyGeo.norm,3,bodyGeo.norm.length/3);
+const bodyColBuf=makeBuffer(bodyGeo.col,3,bodyGeo.col.length/3);
+const bodyLocalBuf=makeBuffer(new Array(bodyGeo.pos.length/3*2).fill(0),2,bodyGeo.pos.length/3);
+const bodyIndexBuf=(function(){
+  const idx=[];
+  for(let i=0;i<bodyGeo.pos.length/3;i++) idx.push(i);
+  const buf=gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+  return buf;
+})();
+
+// Floor
+const floorPos=[-10,-1.6,-10, 10,-1.6,-10, 10,-1.6,10, -10,-1.6,10];
+const floorIdx=[0,1,2, 0,2,3];
+const floorPosBuf=makeBuffer(floorPos,3,4);
+const floorIdxBuf=(function(){
+  const buf=gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(floorIdx),gl.STATIC_DRAW);
+  return buf;
+})();
+
+// Dynamic buffers
+const stickerPosBuf=gl.createBuffer();
+const stickerNormBuf=gl.createBuffer();
+const stickerColBuf=gl.createBuffer();
+const stickerLocalBuf=gl.createBuffer();
+const stickerIdxBuf=(function(){
+  const idx=[];
+  for(let i=0;i<54;i++){
+    const b=i*4;
+    idx.push(b,b+1,b+2, b,b+2,b+3);
+  }
+  const buf=gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+  return buf;
+})();
+
+const internalPosBuf=gl.createBuffer();
+const internalNormBuf=gl.createBuffer();
+const internalColBuf=gl.createBuffer();
+const internalLocalBuf=gl.createBuffer();
+const internalIdxBuf=(function(){
+  const idx=[];
+  for(let i=0;i<26*6;i++){
+    const b=i*4;
+    idx.push(b,b+1,b+2, b,b+2,b+3);
+  }
+  const buf=gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+  return buf;
+})();
+
+const particlePosBuf=gl.createBuffer();
+const particleNormBuf=gl.createBuffer();
+const particleColBuf=gl.createBuffer();
+const particleLocalBuf=gl.createBuffer();
+const particleIdxBuf=(function(){
+  const idx=[];
+  for(let i=0;i<120;i++){
+    const b=i*4;
+    idx.push(b,b+1,b+2, b,b+2,b+3);
+  }
+  const buf=gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+  return buf;
+})();
+
+// ---------- Matrizes ----------
+function mat4Perspective(fov,aspect,near,far){
+  const f=1/Math.tan(fov/2);
+  const nf=1/(near-far);
+  return [
+    f/aspect,0,0,0,
+    0,f,0,0,
+    0,0,(far+near)/(near-far),-1,
+    0,0,2*far*near*nf,0
+  ];
+}
+function mat4LookAt(eye,center,up){
+  let f=[center[0]-eye[0],center[1]-eye[1],center[2]-eye[2]];
+  const fl=Math.hypot(f[0],f[1],f[2]); f=f.map(v=>v/fl);
+  let r=[f[1]*up[2]-f[2]*up[1], f[2]*up[0]-f[0]*up[2], f[0]*up[1]-f[1]*up[0]];
+  const rl=Math.hypot(r[0],r[1],r[2]); r=r.map(v=>v/rl);
+  let u=[r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]];
+  return [
+    r[0],r[1],r[2],-(r[0]*eye[0]+r[1]*eye[1]+r[2]*eye[2]),
+    u[0],u[1],u[2],-(u[0]*eye[0]+u[1]*eye[1]+u[2]*eye[2]),
+    -f[0],-f[1],-f[2],(f[0]*eye[0]+f[1]*eye[1]+f[2]*eye[2]),
+    0,0,0,1
+  ];
+}
+function mat4RotAxis(axis,ang){
+  const c=Math.cos(ang), s=Math.sin(ang);
+  if(axis===0) return [1,0,0,0, 0,c,-s,0, 0,s,c,0, 0,0,0,1];
+  if(axis===1) return [c,0,s,0, 0,1,0,0, -s,0,c,0, 0,0,0,1];
+  return [c,-s,0,0, s,c,0,0, 0,0,1,0, 0,0,0,1];
+}
+function mat4Translate(x,y,z){
+  return [1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1];
+}
+function mat4Mul(a,b){
+  const out=new Array(16);
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+    let s=0;
+    for(let k=0;k<4;k++) s+=a[i*4+k]*b[k*4+j];
+    out[i*4+j]=s;
+  }
+  return out;
+}
+
+// ---------- Câmera ----------
+const cam={yaw:0.7,pitch:0.45,distance:6.5};
+let camVel={yaw:0,pitch:0};
+let cameraDrag=null, stickerDrag=null, pinchStart=null;
+const pointers=new Map();
+
+function cameraEye(){
+  const cp=Math.cos(cam.pitch), sp=Math.sin(cam.pitch);
+  return [cam.distance*Math.sin(cam.yaw)*cp, cam.distance*sp, cam.distance*Math.cos(cam.yaw)*cp];
+}
+function cameraBasis(){
+  const eye=cameraEye();
+  let f=[-eye[0],-eye[1],-eye[2]];
+  const fl=Math.hypot(f[0],f[1],f[2]); f=f.map(v=>v/fl);
+  let r=[f[1]*0-f[2]*1, f[2]*0-f[0]*0, f[0]*1-f[1]*0]; // cross(f, up=(0,1,0))
+  // cross(f,up) = (f.y*up.z - f.z*up.y, f.z*up.x - f.x*up.z, f.x*up.y - f.y*up.x)
+  r=[f[1]*0-f[2]*1, f[2]*0-f[0]*0, f[0]*1-f[1]*0];
+  const rl=Math.hypot(r[0],r[1],r[2]); r=r.map(v=>v/rl);
+  let u=[r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]];
+  return {eye,f,r,u};
+}
+
+// ---------- Animação ----------
+let anim=null;
+let queue=[];
+let history=[];
+let redoStack=[];
+let moveCount=0;
+let shuffled=false;
+let timerRunning=false, timerStart=0, timerElapsed=0;
+let victoryParticles=[], victoryStart=0;
+
+function easeInOut(t){ return t<0.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2; }
+
+function currentAngle(){
+  if(!anim) return 0;
+  const t=Math.min(1,(performance.now()-anim.start)/anim.duration);
+  return anim.from + (anim.to-anim.from)*easeInOut(t);
+}
+
+function currentRotation(){
+  if(anim) return {axis:anim.axis, angle:currentAngle(), cubies:anim.cubies};
+  if(stickerDrag) return {axis:stickerDrag.axis, angle:stickerDrag.angle, cubies:state.filter(cb=>cb.pos[stickerDrag.axis]===stickerDrag.sign)};
+  return null;
+}
+
+function startMove(mv, fromAngle, token){
+  const cubies=state.filter(cb=>cb.pos[mv.axis]===mv.sign);
+  anim={axis:mv.axis, sign:mv.sign, from:fromAngle||0, to:mv.ang, start:performance.now(), duration:250, cubies, token:token||null};
+}
+
+function applyMoveToken(token, fromAngle){
+  const mv=parseMove(token);
+  if(!mv) return;
+  if(anim){ queue.push(token); return; }
+  history.push(token);
+  redoStack=[];
+  moveCount++;
+  if(shuffled && !timerRunning && !resolvido()) startTimer();
+  startMove(mv, fromAngle||0, token);
+}
+
+function startTimer(){ timerRunning=true; timerStart=performance.now(); timerElapsed=0; }
+function stopTimer(){ if(timerRunning){ timerElapsed=(performance.now()-timerStart)/1000; timerRunning=false; } }
+
+function onMoveCommitted(){
+  if(resolvido()){
+    stopTimer();
+    const t=timerElapsed;
+    const best=localStorage.getItem('cubo_best');
+    if(!best || t<parseFloat(best)){ localStorage.setItem('cubo_best', String(t)); }
+    spawnVictory();
+  }
+}
+
+function spawnVictory(){
+  victoryParticles=[];
+  for(let i=0;i<90;i++){
+    const a=Math.random()*Math.PI*2, b=Math.random()*Math.PI;
+    const speed=2+Math.random()*3;
+    victoryParticles.push({
+      pos:[0,0,0],
+      vel:[Math.sin(b)*Math.cos(a)*speed, Math.cos(b)*speed+2.5, Math.sin(b)*Math.sin(a)*speed],
+      color:[Math.random(),Math.random(),Math.random()],
+      life:1.5+Math.random()*1.5,
+      size:0.08+Math.random()*0.12
+    });
+  }
+  victoryStart=performance.now();
+}
+
+// ---------- Raycasting ----------
+function basis(n){
+  let up=[0,1,0];
+  if(Math.abs(n[1])>0.9) up=[0,0,1];
+  let u=[n[1]*up[2]-n[2]*up[1], n[2]*up[0]-n[0]*up[2], n[0]*up[1]-n[1]*up[0]];
+  const ul=Math.hypot(u[0],u[1],u[2]); u=u.map(v=>v/ul);
+  let v=[n[1]*u[2]-n[2]*u[1], n[2]*u[0]-n[0]*u[2], n[0]*u[1]-n[1]*u[0]];
+  return [u,v];
+}
+
+function rayFromPointer(px,py){
+  const rect=canvas.getBoundingClientRect();
+  const x=((px-rect.left)/rect.width)*2-1;
+  const y=-(((py-rect.top)/rect.height)*2-1);
+  const {eye,f,r,u}=cameraBasis();
+  const fov=Math.PI/4;
+  const tan=Math.tan(fov/2);
+  const aspect=rect.width/rect.height;
+  const dir=[
+    f[0]+r[0]*x*tan*aspect+u[0]*y*tan,
+    f[1]+r[1]*x*tan*aspect+u[1]*y*tan,
+    f[2]+r[2]*x*tan*aspect+u[2]*y*tan
+  ];
+  const dl=Math.hypot(dir[0],dir[1],dir[2]);
+  return {origin:eye, dir:dir.map(v=>v/dl)};
+}
+
+function intersectPlane(ray, center, normal){
+  const d=ray.dir[0]*normal[0]+ray.dir[1]*normal[1]+ray.dir[2]*normal[2];
+  if(Math.abs(d)<1e-6) return null;
+  const t=((center[0]-ray.origin[0])*normal[0]+(center[1]-ray.origin[1])*normal[1]+(center[2]-ray.origin[2])*normal[2])/d;
+  if(t<0) return null;
+  return [ray.origin[0]+ray.dir[0]*t, ray.origin[1]+ray.dir[1]*t, ray.origin[2]+ray.dir[2]*t];
+}
+
+function raycastSticker(px,py){
+  const ray=rayFromPointer(px,py);
+  const rot=currentRotation();
+  let best=null, bestT=Infinity;
+  for(const cubie of state){
+    let pos=cubie.pos, stickers=cubie.stickers;
+    if(rot && rot.cubies.includes(cubie)){
+      pos=rotVec(cubie.pos, rot.axis, rot.angle);
+      stickers=cubie.stickers.map(s=>({n:rotVec(s.n,rot.axis,rot.angle),c:s.c}));
+    }
+    for(const s of stickers){
+      const n=s.n;
+      const center=[pos[0]+n[0]*(HALF+0.02), pos[1]+n[1]*(HALF+0.02), pos[2]+n[2]*(HALF+0.02)];
+      const q=intersectPlane(ray, center, n);
+      if(!q) continue;
+      const [u,v]=basis(n);
+      const rel=[q[0]-center[0],q[1]-center[1],q[2]-center[2]];
+      const uc=rel[0]*u[0]+rel[1]*u[1]+rel[2]*u[2];
+      const vc=rel[0]*v[0]+rel[1]*v[1]+rel[2]*v[2];
+      if(Math.abs(uc)<=STICKER_HALF && Math.abs(vc)<=STICKER_HALF){
+        const t=(q[0]-ray.origin[0])*ray.dir[0]+(q[1]-ray.origin[1])*ray.dir[1]+(q[2]-ray.origin[2])*ray.dir[2];
+        if(t<bestT){
+          bestT=t;
+          const axis=Math.abs(n[0])>0.5?0:(Math.abs(n[1])>0.5?1:2);
+          const sign=n[axis]>0?1:-1;
+          const centerLayer=[axis===0?sign:0, axis===1?sign:0, axis===2?sign:0];
+          best={point:q, normal:n, axis, sign, center:centerLayer, cubie};
+        }
+      }
+    }
+  }
+  return best;
+}
+
+function signedAngle(a,b,n){
+  const an=a[0]*n[0]+a[1]*n[1]+a[2]*n[2];
+  const bn=b[0]*n[0]+b[1]*n[1]+b[2]*n[2];
+  const ap=[a[0]-n[0]*an, a[1]-n[1]*an, a[2]-n[2]*an];
+  const bp=[b[0]-n[0]*bn, b[1]-n[1]*bn, b[2]-n[2]*bn];
+  const cross=[ap[1]*bp[2]-ap[2]*bp[1], ap[2]*bp[0]-ap[0]*bp[2], ap[0]*bp[1]-ap[1]*bp[0]];
+  const s=cross[0]*n[0]+cross[1]*n[1]+cross[2]*n[2];
+  const c=ap[0]*bp[0]+ap[1]*bp[1]+ap[2]*bp[2];
+  return Math.atan2(s,c);
+}
+
+// ---------- Interação ----------
+function startStickerDrag(hit){
+  stickerDrag={axis:hit.axis, sign:hit.sign, normal:hit.normal, center:hit.center, startPoint:hit.point, angle:0};
+  canvas.classList.add('dragging');
+}
+function updateStickerDrag(px,py){
+  const ray=rayFromPointer(px,py);
+  const q=intersectPlane(ray, stickerDrag.center, stickerDrag.normal);
+  if(!q) return;
+  const pRel=[stickerDrag.startPoint[0]-stickerDrag.center[0], stickerDrag.startPoint[1]-stickerDrag.center[1], stickerDrag.startPoint[2]-stickerDrag.center[2]];
+  const qRel=[q[0]-stickerDrag.center[0], q[1]-stickerDrag.center[1], q[2]-stickerDrag.center[2]];
+  const ang=signedAngle(pRel,qRel,stickerDrag.normal);
+  stickerDrag.angle=Math.max(-2.4,Math.min(2.4,ang));
+}
+function endStickerDrag(){
+  const target=Math.round(stickerDrag.angle/(Math.PI/2))*(Math.PI/2);
+  const axis=stickerDrag.axis, sign=stickerDrag.sign;
+  const fromAngle=stickerDrag.angle;
+  stickerDrag=null;
+  canvas.classList.remove('dragging');
+  if(Math.abs(target)>0.01){
+    const face=Object.keys(MOVES).find(f=>MOVES[f].axis===axis&&MOVES[f].sign===sign);
+    const base=MOVES[face];
+    let token=null;
+    if(Math.abs(target-base.ang)<0.1) token=face;
+    else if(Math.abs(target+base.ang)<0.1) token=face+"'";
+    else if(Math.abs(target-Math.PI)<0.1||Math.abs(target+Math.PI)<0.1) token=face+"2";
+    if(token){
+      const mv=parseMove(token);
+      history.push(token);
+      redoStack=[];
+      moveCount++;
+      if(shuffled && !timerRunning && !resolvido()) startTimer();
+      anim={axis, sign, from:fromAngle, to:mv.ang, start:performance.now(), duration:250, cubies:state.filter(cb=>cb.pos[axis]===sign), token};
+    } else {
+      anim={axis, sign, from:fromAngle, to:0, start:performance.now(), duration:200, cubies:state.filter(cb=>cb.pos[axis]===sign), token:null};
+    }
+  } else {
+    anim={axis, sign, from:fromAngle, to:0, start:performance.now(), duration:200, cubies:state.filter(cb=>cb.pos[axis]===sign), token:null};
+  }
+}
+
+function startCameraDrag(px,py){
+  cameraDrag={lastX:px,lastY:py,velX:0,velY:0};
+  canvas.classList.add('dragging');
+}
+function updateCameraDrag(px,py){
+  const dx=px-cameraDrag.lastX, dy=py-cameraDrag.lastY;
+  cam.yaw+=dx*0.005;
+  cam.pitch=Math.max(-1.4,Math.min(1.4,cam.pitch+dy*0.005));
+  cameraDrag.velX=dx*0.005; cameraDrag.velY=dy*0.005;
+  cameraDrag.lastX=px; cameraDrag.lastY=py;
+}
+function endCameraDrag(){
+  camVel.yaw=cameraDrag.velX*60; camVel.pitch=cameraDrag.velY*60;
+  cameraDrag=null;
+  canvas.classList.remove('dragging');
+}
+
+function pinchDist(){
+  const pts=[...pointers.values()];
+  if(pts.length<2) return 0;
+  return Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+}
+
+canvas.addEventListener('pointerdown', e=>{
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===1){
+    const hit=raycastSticker(e.clientX,e.clientY);
+    if(hit && !anim){ startStickerDrag(hit); }
+    else { startCameraDrag(e.clientX,e.clientY); }
+  } else if(pointers.size===2){
+    cameraDrag=null; stickerDrag=null;
+    pinchStart={dist:pinchDist(), distance:cam.distance};
+  }
+});
+canvas.addEventListener('pointermove', e=>{
+  if(!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2){
+    const d=pinchDist();
+    if(d>0 && pinchStart) cam.distance=Math.max(3,Math.min(12,pinchStart.distance*pinchStart.dist/d));
+    return;
+  }
+  if(stickerDrag) updateStickerDrag(e.clientX,e.clientY);
+  else if(cameraDrag) updateCameraDrag(e.clientX,e.clientY);
+});
+function pointerEnd(e){
+  pointers.delete(e.pointerId);
+  if(stickerDrag) endStickerDrag();
+  if(cameraDrag) endCameraDrag();
+  pinchStart=null;
+}
+canvas.addEventListener('pointerup', pointerEnd);
+canvas.addEventListener('pointercancel', pointerEnd);
+canvas.addEventListener('wheel', e=>{
+  e.preventDefault();
+  cam.distance=Math.max(3,Math.min(12,cam.distance*(1+e.deltaY*0.001)));
+},{passive:false});
+
+// ---------- Botões e teclado ----------
+document.getElementById('btnShuffle').addEventListener('click', shuffle);
+document.getElementById('btnUndo').addEventListener('click', undo);
+document.getElementById('btnRedo').addEventListener('click', redo);
+document.getElementById('btnReset').addEventListener('click', reiniciar);
+document.getElementById('btnSolve').addEventListener('click', solve);
+document.getElementById('btnCenter').addEventListener('click', ()=>{ cam.yaw=0.7; cam.pitch=0.45; cam.distance=6.5; camVel={yaw:0,pitch:0}; });
+document.querySelectorAll('.move').forEach(btn=>{
+  btn.addEventListener('click', ()=>applyMoveToken(btn.dataset.face));
+});
+window.addEventListener('keydown', e=>{
+  const k=e.key.toUpperCase();
+  if(['U','D','L','R','F','B'].includes(k)){
+    const token=k+(e.shiftKey?"'":"");
+    applyMoveToken(token);
+  }
+});
+
+function shuffle(){
+  state=createCubies();
+  history=[]; redoStack=[]; queue=[]; anim=null;
+  moveCount=0; timerRunning=false; timerElapsed=0; shuffled=true;
+  let lastFace='';
+  for(let i=0;i<25;i++){
+    let face;
+    do{ face=['U','D','L','R','F','B'][Math.floor(Math.random()*6)]; }while(face===lastFace);
+    lastFace=face;
+    const mods=['','','',"'",'2'];
+    const mod=mods[Math.floor(Math.random()*mods.length)];
+    const mv=parseMove(face+mod);
+    applyMoveLogical(mv);
+  }
+}
+
+function undo(){
+  if(history.length===0) return;
+  const token=history.pop();
+  redoStack.push(token);
+  const inv=inverseToken(token);
+  if(anim){ queue.push(inv); return; }
+  moveCount++;
+  if(shuffled && !timerRunning && !resolvido()) startTimer();
+  startMove(parseMove(inv),0,inv);
+}
+function redo(){
+  if(redoStack.length===0) return;
+  const token=redoStack.pop();
+  history.push(token);
+  if(anim){ queue.push(token); return; }
+  moveCount++;
+  if(shuffled && !timerRunning && !resolvido()) startTimer();
+  startMove(parseMove(token),0,token);
+}
+function reiniciar(){
+  state=createCubies();
+  history=[]; redoStack=[]; queue=[]; anim=null;
+  moveCount=0; timerRunning=false; timerElapsed=0; shuffled=false;
+  victoryParticles=[];
+}
+function solve(){
+  if(history.length===0) return;
+  const tokens=[];
+  for(let i=history.length-1;i>=0;i--) tokens.push(inverseToken(history[i]));
+  history=[]; redoStack=[];
+  for(const t of tokens) queue.push(t);
+  if(!anim){
+    const next=queue.shift();
+    if(next) startMove(parseMove(next),0,next);
+  }
+}
+
+// ---------- API ----------
+window.cubo={
+  reiniciar: reiniciar,
+  aplicar: function(str){
+    const tokens=str.trim().split(/\s+/).filter(Boolean);
+    for(const t of tokens){
+      const mv=parseMove(t);
+      if(mv) applyMoveLogical(mv);
+    }
+    history.push(...tokens);
+    redoStack=[];
+    moveCount+=tokens.length;
+    if(shuffled && !timerRunning && !resolvido()) startTimer();
+    if(resolvido()){ stopTimer(); const t=timerElapsed; const best=localStorage.getItem('cubo_best'); if(!best||t<parseFloat(best)) localStorage.setItem('cubo_best',String(t)); spawnVictory(); }
+  },
+  resolvido: resolvido,
+  estado: estado
+};
+
+// ---------- Render ----------
+function resize(){
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=Math.floor(canvas.clientWidth*dpr);
+  canvas.height=Math.floor(canvas.clientHeight*dpr);
+  gl.viewport(0,0,canvas.width,canvas.height);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function drawBody(model, view, proj){
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(uModel,false,model);
+  gl.uniformMatrix4fv(uView,false,view);
+  gl.uniformMatrix4fv(uProj,false,proj);
+  gl.uniform3fv(uLightDir,[0.5,0.8,0.4]);
+  gl.uniform3fv(uCamPos,cameraEye());
+  gl.uniform1f(uShininess,0.0);
+  gl.uniform1f(uRounded,0.0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bodyPosBuf);
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bodyNormBuf);
+  gl.enableVertexAttribArray(aNormal);
+  gl.vertexAttribPointer(aNormal,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bodyColBuf);
+  gl.enableVertexAttribArray(aColor);
+  gl.vertexAttribPointer(aColor,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bodyLocalBuf);
+  gl.enableVertexAttribArray(aLocal);
+  gl.vertexAttribPointer(aLocal,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,bodyIndexBuf);
+  gl.drawElements(gl.TRIANGLES,bodyGeo.pos.length/3,gl.UNSIGNED_SHORT,0);
+}
+
+function drawStickers(view, proj){
+  const rot=currentRotation();
+  const posArr=[], normArr=[], colArr=[], localArr=[];
+  for(const cubie of state){
+    let pos=cubie.pos, stickers=cubie.stickers;
+    if(rot && rot.cubies.includes(cubie)){
+      pos=rotVec(cubie.pos, rot.axis, rot.angle);
+      stickers=cubie.stickers.map(s=>({n:rotVec(s.n,rot.axis,rot.angle),c:s.c}));
+    }
+    for(const s of stickers){
+      const n=s.n;
+      const center=[pos[0]+n[0]*(HALF+0.02), pos[1]+n[1]*(HALF+0.02), pos[2]+n[2]*(HALF+0.02)];
+      const [u,v]=basis(n);
+      const half=STICKER_HALF;
+      const corners=[
+        [center[0]-u[0]*half-v[0]*half, center[1]-u[1]*half-v[1]*half, center[2]-u[2]*half-v[2]*half],
+        [center[0]+u[0]*half-v[0]*half, center[1]+u[1]*half-v[1]*half, center[2]+u[2]*half-v[2]*half],
+        [center[0]+u[0]*half+v[0]*half, center[1]+u[1]*half+v[1]*half, center[2]+u[2]*half+v[2]*half],
+        [center[0]-u[0]*half+v[0]*half, center[1]-u[1]*half+v[1]*half, center[2]-u[2]*half+v[2]*half]
+      ];
+      const col=COLORS[s.c];
+      const locals=[[-1,-1],[1,-1],[1,1],[-1,1]];
+      for(let i=0;i<4;i++){
+        posArr.push(...corners[i]);
+        normArr.push(...n);
+        colArr.push(...col);
+        localArr.push(...locals[i]);
+      }
+    }
+  }
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(uModel,false,[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+  gl.uniformMatrix4fv(uView,false,view);
+  gl.uniformMatrix4fv(uProj,false,proj);
+  gl.uniform3fv(uLightDir,[0.5,0.8,0.4]);
+  gl.uniform3fv(uCamPos,cameraEye());
+  gl.uniform1f(uShininess,0.55);
+  gl.uniform1f(uRounded,1.0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,stickerPosBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(posArr),gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,stickerNormBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(normArr),gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aNormal);
+  gl.vertexAttribPointer(aNormal,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,stickerColBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(colArr),gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aColor);
+  gl.vertexAttribPointer(aColor,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,stickerLocalBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(localArr),gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aLocal);
+  gl.vertexAttribPointer(aLocal,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,stickerIdxBuf);
+  gl.drawElements(gl.TRIANGLES,54*6,gl.UNSIGNED_SHORT,0);
+}
+
+function drawInternal(view, proj){
+  const rot=currentRotation();
+  if(!rot) return;
+  const posArr=[], normArr=[], colArr=[], localArr=[];
+  for(const cubie of rot.cubies){
+    const pos=rotVec(cubie.pos, rot.axis, rot.angle);
+    const normals=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    for(const n0 of normals){
+      const n=rotVec(n0, rot.axis, rot.angle);
+      const dot=n[0]*pos[0]+n[1]*pos[1]+n[2]*pos[2];
+      if(dot<0){
+        const center=[pos[0]+n[0]*HALF, pos[1]+n[1]*HALF, pos[2]+n[2]*HALF];
+        const [u,v]=basis(n);
+        const half=HALF;
+        const corners=[
+          [center[0]-u[0]*half-v[0]*half, center[1]-u[1]*half-v[1]*half, center[2]-u[2]*half-v[2]*half],
+          [center[0]+u[0]*half-v[0]*half, center[1]+u[1]*half-v[1]*half, center[2]+u[2]*half-v[2]*half],
+          [center[0]+u[0]*half+v[0]*half, center[1]+u[1]*half+v[1]*half, center[2]+u[2]*half+v[2]*half],
+          [center[0]-u[0]*half+v[0]*half, center[1]-u[1]*half+v[1]*half, center[2]-u[2]*half+v[2]*half]
+        ];
+        for(let i=0;i<4;i++){
+          posArr.push(...corners[i]);
+          normArr.push(...n);
+          colArr.push(0.02,0.02,0.03);
+          localArr.push(0,0);
+        }
+      }
+    }
+  }
+  if(posArr.length===0) return;
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(uModel,false,[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+  gl.uniformMatrix4fv(uView,false,view);
+  gl.uniformMatrix4fv(uProj,false,proj);
+  gl.uniform3fv(uLightDir,[0.5,0.8,0.4]);
+  gl.uniform3fv(uCamPos,cameraEye());
+  gl.uniform1f(uShininess,0.0);
+  gl.uniform1f(uRounded,0.0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,internalPosBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(posArr),gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,internalNormBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(normArr),gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aNormal);
+  gl.vertexAttribPointer(aNormal,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,internalColBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(colArr),gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aColor);
+  gl.vertexAttribPointer(aColor,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,internalLocalBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(localArr),gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aLocal);
+  gl.vertexAttribPointer(aLocal,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,internalIdxBuf);
+  gl.drawElements(gl.TRIANGLES,(posArr.length/3)*2,gl.UNSIGNED_SHORT,0);
+}
+
+function drawFloor(view, proj){
+  gl.useProgram(floorProg);
+  gl.uniformMatrix4fv(fView,false,view);
+  gl.uniformMatrix4fv(fProj,false,proj);
+  gl.bindBuffer(gl.ARRAY_BUFFER,floorPosBuf);
+  gl.enableVertexAttribArray(fPos);
+  gl.vertexAttribPointer(fPos,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,floorIdxBuf);
+  gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0);
+}
+
+function drawParticles(view, proj, dt){
+  if(victoryParticles.length===0) return;
+  const now=performance.now();
+  if(now-victoryStart>4000){ victoryParticles=[]; return; }
+  const {eye,f,r,u}=cameraBasis();
+  const posArr=[], normArr=[], colArr=[], localArr=[];
+  for(const p of victoryParticles){
+    p.pos[0]+=p.vel[0]*dt; p.pos[1]+=p.vel[1]*dt; p.pos[2]+=p.vel[2]*dt;
+    p.vel[1]-=5*dt;
+    p.life-=dt;
+    if(p.life<=0) continue;
+    const size=p.size;
+    const center=p.pos;
+    const corners=[
+      [center[0]-r[0]*size-u[0]*size, center[1]-r[1]*size-u[1]*size, center[2]-r[2]*size-u[2]*size],
+      [center[0]+r[0]*size-u[0]*size, center[1]+r[1]*size-u[1]*size, center[2]+r[2]*size-u[2]*size],
+      [center[0]+r[0]*size+u[0]*size, center[1]+r[1]*size+u[1]*size, center[2]+r[2]*size+u[2]*size],
+      [center[0]-r[0]*size+u[0]*size, center[1]-r[1]*size+u[1]*size, center[2]-r[2]*size+u[2]*size]
+    ];
+    const col=[p.color[0]*Math.min(1,p.life), p.color[1]*Math.min(1,p.life), p.color[2]*Math.min(1,p.life)];
+    for(let i=0;i<4;i++){
+      posArr.push(...corners[i]);
+      normArr.push(...f);
+      colArr.push(...col);
+      localArr.push(0,0);
+    }
+  }
+  victoryParticles=victoryParticles.filter(p=>p.life>0);
+  if(posArr.length===0) return;
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(uModel,false,[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+  gl.uniformMatrix4fv(uView,false,view);
+  gl.uniformMatrix4fv(uProj,false,proj);
+  gl.uniform3fv(uLightDir,[0.5,0.8,0.4]);
+  gl.uniform3fv(uCamPos,cameraEye());
+  gl.uniform1f(uShininess,0.0);
+  gl.uniform1f(uRounded,0.0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,particlePosBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(posArr),gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,particleNormBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(normArr),gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aNormal);
+  gl.vertexAttribPointer(aNormal,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,particleColBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(colArr),gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aColor);
+  gl.vertexAttribPointer(aColor,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,particleLocalBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(localArr),gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aLocal);
+  gl.vertexAttribPointer(aLocal,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,particleIdxBuf);
+  gl.drawElements(gl.TRIANGLES,(posArr.length/3)*2,gl.UNSIGNED_SHORT,0);
+}
+
+let lastTime=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-lastTime)/1000);
+  lastTime=now;
+
+  // Inércia da câmera
+  if(!cameraDrag && (Math.abs(camVel.yaw)>0.0001 || Math.abs(camVel.pitch)>0.0001)){
+    cam.yaw+=camVel.yaw*dt;
+    cam.pitch=Math.max(-1.4,Math.min(1.4,cam.pitch+camVel.pitch*dt));
+    camVel.yaw*=Math.pow(0.05,dt);
+    camVel.pitch*=Math.pow(0.05,dt);
+  }
+
+  // Atualizar animação
+  if(anim){
+    const t=(now-anim.start)/anim.duration;
+    if(t>=1){
+      const mv={axis:anim.axis, sign:anim.sign, ang:anim.to};
+      if(anim.token){
+        applyMoveLogical(mv);
+        onMoveCommitted();
+      }
+      anim=null;
+      if(queue.length){
+        const next=queue.shift();
+        startMove(parseMove(next),0,next);
+      }
+    }
+  }
+
+  // Atualizar UI
+  const timerEl=document.getElementById('timer');
+  const movesEl=document.getElementById('moves');
+  const bestEl=document.getElementById('best');
+  let t=timerRunning?(now-timerStart)/1000:timerElapsed;
+  const m=Math.floor(t/60), s=t%60;
+  timerEl.textContent=m+":"+(s<10?"0":"")+s.toFixed(1);
+  movesEl.textContent=moveCount;
+  const best=localStorage.getItem('cubo_best');
+  bestEl.textContent=best?(Math.floor(parseFloat(best)/60)+":"+(parseFloat(best)%60<10?"0":"")+(parseFloat(best)%60).toFixed(1)):"—";
+
+  // Render
+  const rect=canvas.getBoundingClientRect();
+  const aspect=rect.width/rect.height;
+  const eye=cameraEye();
+  const view=mat4LookAt(eye,[0,0,0],[0,1,0]);
+  const proj=mat4Perspective(Math.PI/4,aspect,0.1,100);
+
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  drawFloor(view,proj);
+
+  const rot=currentRotation();
+  for(const cubie of state){
+    let model;
+    if(rot && rot.cubies.includes(cubie)){
+      model=mat4Mul(mat4RotAxis(rot.axis,rot.angle), mat4Translate(cubie.pos[0],cubie.pos[1],cubie.pos[2]));
+    } else {
+      model=mat4Translate(cubie.pos[0],cubie.pos[1],cubie.pos[2]);
+    }
+    drawBody(model,view,proj);
+  }
+  drawInternal(view,proj);
+  drawStickers(view,proj);
+  drawParticles(view,proj,dt);
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Cubo Mágico 3D</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #e8ecf8;
+    background: radial-gradient(ellipse at 50% 40%, #2a3354 0%, #131829 55%, #0a0d17 100%);
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #app {
+    height: 100%; height: 100dvh;
+    display: grid;
+    grid-template: "topo" auto "palco" minmax(0, 1fr) "painel" auto / minmax(0, 1fr);
+  }
+  header {
+    grid-area: topo;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top));
+  }
+  h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: .02em; }
+  .placar { display: flex; gap: 8px; }
+  .item {
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.09);
+    border-radius: 10px; padding: 5px 12px; min-width: 88px; text-align: center;
+  }
+  .item small { display: block; font-size: .65rem; color: #98a3c4; text-transform: uppercase; letter-spacing: .08em; }
+  .item b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+  #palco { grid-area: palco; position: relative; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  #aviso {
+    position: absolute; left: 50%; top: 8px; transform: translate(-50%, -10px);
+    background: #f5c842; color: #221a00; font-weight: 700; border-radius: 30px;
+    padding: 9px 20px; white-space: nowrap; opacity: 0; pointer-events: none; transition: .35s;
+  }
+  #aviso.visivel { opacity: 1; transform: translate(-50%, 0); }
+  #dica { position: absolute; bottom: 4px; width: 100%; text-align: center; font-size: .72rem; color: #8590b3; pointer-events: none; padding: 0 8px; }
+  #erro {
+    position: absolute; inset: 16px; display: none; align-items: center; justify-content: center; text-align: center;
+    background: #2b1620; border: 1px solid #a3435a; border-radius: 14px; padding: 24px; line-height: 1.6;
+  }
+  footer {
+    grid-area: painel; width: 100%; max-width: 620px; justify-self: center;
+    padding: 8px 12px; padding-bottom: max(12px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .giros { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .acoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  button {
+    font: inherit; font-weight: 600; color: inherit; cursor: pointer;
+    background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 10px; padding: 9px 4px; min-height: 40px; touch-action: manipulation;
+    transition: background .15s, transform .08s;
+  }
+  button:hover { background: rgba(255,255,255,.17); }
+  button:active { transform: scale(.95); }
+  button:disabled { opacity: .35; cursor: default; transform: none; }
+  .acoes button { font-size: .86rem; }
+  #embaralhar { background: #3b64e0; border-color: #5b82f5; }
+  #embaralhar:hover { background: #4a73ee; }
+  @media (orientation: landscape) and (max-height: 560px) {
+    #app { grid-template: "topo painel" auto "palco painel" minmax(0, 1fr) / minmax(0, 1fr) minmax(250px, 40%); }
+    footer { align-self: center; max-height: 100%; overflow-y: auto; }
+    button { min-height: 34px; padding: 5px 2px; }
+    #dica { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Cubo Mágico 3D</h1>
+    <div class="placar">
+      <div class="item"><small>Tempo</small><b id="tempo">00:00.00</b></div>
+      <div class="item"><small>Movimentos</small><b id="movimentos">0</b></div>
+      <div class="item"><small>Melhor</small><b id="melhor">—</b></div>
+    </div>
+  </header>
+  <main id="palco">
+    <canvas id="tela" aria-label="Cubo mágico em 3D"></canvas>
+    <div id="aviso" role="status"></div>
+    <div id="dica">Arraste um adesivo para girar a camada · arraste o fundo para ver outros lados · Shift inverte</div>
+    <div id="erro" role="alert"></div>
+  </main>
+  <footer>
+    <div class="giros" id="giros"></div>
+    <div class="acoes">
+      <button id="embaralhar">Embaralhar</button>
+      <button id="desfazer">Desfazer</button>
+      <button id="refazer">Refazer</button>
+      <button id="resolver">Resolver</button>
+      <button id="reiniciar">Reiniciar</button>
+      <button id="centralizar">Centralizar</button>
+    </div>
+  </footer>
+</div>
+
+<script>
+"use strict";
+(function () {
+  /* ================= Estado lógico ================= */
+  const FACES = "URFDLB";
+  // Para cada face: normal n, direita u e cima v, como vistas de frente (padrão Kociemba).
+  const BASE = [
+    { n: [0, 1, 0],  u: [1, 0, 0],  v: [0, 0, -1] },
+    { n: [1, 0, 0],  u: [0, 0, -1], v: [0, 1, 0] },
+    { n: [0, 0, 1],  u: [1, 0, 0],  v: [0, 1, 0] },
+    { n: [0, -1, 0], u: [1, 0, 0],  v: [0, 0, 1] },
+    { n: [-1, 0, 0], u: [0, 0, 1],  v: [0, 1, 0] },
+    { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0] }
+  ];
+  // eixo (0=x, 1=y, 2=z), camada e quartos de volta em torno do eixo positivo
+  const NOTACAO = {
+    U: [1, 1, -1], D: [1, -1, 1], R: [0, 1, -1], L: [0, -1, 1], F: [2, 1, -1], B: [2, -1, 1],
+    M: [0, 0, 1],  E: [1, 0, 1],  S: [2, 0, -1]
+  };
+
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+  const norm = a => { const l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; };
+
+  let pecas = [];
+  function montarPecas() {
+    pecas = [];
+    for (let x = -1; x <= 1; x++)
+      for (let y = -1; y <= 1; y++)
+        for (let z = -1; z <= 1; z++) {
+          if (!x && !y && !z) continue;
+          const casa = [x, y, z];
+          pecas.push({
+            casa, pos: casa.slice(),
+            ori: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+            adesivos: BASE.map((f, i) => dot(f.n, casa) === 1 ? i : -1).filter(i => i >= 0)
+          });
+        }
+  }
+  montarPecas();
+
+  function rotacionar(vec, eixo, ang) {
+    const b = (eixo + 1) % 3, c = (eixo + 2) % 3;
+    const co = Math.cos(ang), se = Math.sin(ang), r = vec.slice();
+    r[b] = co * vec[b] - se * vec[c];
+    r[c] = se * vec[b] + co * vec[c];
+    return r;
+  }
+  // Arredonda o resultado: o estado usa só inteiros, sem erro acumulado.
+  const girarInteiro = (vec, eixo, q) => rotacionar(vec, eixo, q * Math.PI / 2).map(n => Math.round(n) || 0);
+
+  function moverEstado(m) {
+    for (const p of pecas) {
+      if (p.pos[m.eixo] !== m.camada) continue;
+      p.pos = girarInteiro(p.pos, m.eixo, m.q);
+      p.ori = p.ori.map(col => girarInteiro(col, m.eixo, m.q));
+    }
+  }
+
+  const orientar = (ori, v) => [0, 1, 2].map(i => ori[0][i] * v[0] + ori[1][i] * v[1] + ori[2][i] * v[2]);
+
+  function estado() {
+    const letras = new Array(54);
+    for (const p of pecas)
+      for (const origem of p.adesivos) {
+        const n = orientar(p.ori, BASE[origem].n);
+        const f = BASE.findIndex(b => dot(b.n, n) === 1);
+        const col = dot(p.pos, BASE[f].u) + 1, lin = 1 - dot(p.pos, BASE[f].v);
+        letras[f * 9 + lin * 3 + col] = FACES[origem];
+      }
+    return letras.join("");
+  }
+
+  function resolvido() {
+    const e = estado();
+    for (let f = 0; f < 6; f++)
+      for (let i = 1; i < 9; i++)
+        if (e[f * 9 + i] !== e[f * 9]) return false;
+    return true;
+  }
+
+  const movimento = (letra, sufixo = 1) => {
+    const [eixo, camada, q] = NOTACAO[letra];
+    return { eixo, camada, q: sufixo === 2 ? 2 : q * sufixo };
+  };
+  const inverso = m => ({ eixo: m.eixo, camada: m.camada, q: m.q === 2 ? 2 : -m.q });
+
+  function interpretar(texto) {
+    return String(texto).replace(/[’′]/g, "'").trim().split(/\s+/).filter(Boolean).map(t => {
+      const r = /^([URFDLBMES])(2'?|')?$/.exec(t);
+      if (!r) throw new Error("Movimento inválido: " + t);
+      return movimento(r[1], !r[2] ? 1 : r[2][0] === "2" ? 2 : -1);
+    });
+  }
+
+  function simplificar(lista) {
+    const saida = [];
+    for (const m of lista) {
+      const ult = saida[saida.length - 1];
+      if (ult && ult.eixo === m.eixo && ult.camada === m.camada) {
+        saida.pop();
+        const q = ((ult.q + m.q) % 4 + 4) % 4;
+        if (q) saida.push({ eixo: m.eixo, camada: m.camada, q: q === 3 ? -1 : q });
+      } else saida.push(m);
+    }
+    return saida;
+  }
+
+  /* ================= Partida: fila, histórico, cronômetro ================= */
+  let fila = [], anim = null, historico = [], refazerPilha = [];
+  let movimentos = 0, armado = false, correndo = false, inicio = 0, tempo = 0;
+  let vitoria = 0;
+  let melhor = null;
+  try { melhor = Number(localStorage.getItem("cubo3d.melhor")) || null; } catch (e) { /* armazenamento bloqueado */ }
+
+  const $ = id => document.getElementById(id);
+  let avisoTimer = 0;
+  function avisar(texto) {
+    $("aviso").textContent = texto;
+    $("aviso").classList.add("visivel");
+    clearTimeout(avisoTimer);
+    avisoTimer = setTimeout(() => $("aviso").classList.remove("visivel"), 3500);
+  }
+  function formatar(ms) {
+    const c = Math.floor(ms / 10);
+    const dois = n => String(n).padStart(2, "0");
+    return dois(Math.floor(c / 6000)) + ":" + dois(Math.floor(c / 100) % 60) + "." + dois(c % 100);
+  }
+  const podeDesfazer = () => historico.length > 0 && !historico[historico.length - 1].embaralho;
+  function atualizarUI() {
+    $("movimentos").textContent = movimentos;
+    $("tempo").textContent = formatar(tempo);
+    $("melhor").textContent = melhor ? formatar(melhor) : "—";
+    $("desfazer").disabled = !podeDesfazer();
+    $("refazer").disabled = !refazerPilha.length;
+  }
+  function pararCronometro() { armado = correndo = false; }
+
+  function enfileirar(m, opcoes) {
+    vitoria = 0;
+    fila.push(Object.assign({ m, dur: m.q === 2 ? 320 : 250, conta: true }, opcoes));
+  }
+  function jogar(m) {
+    historico.push({ m });
+    refazerPilha = [];
+    enfileirar(m);
+    atualizarUI();
+  }
+  function desfazer() {
+    if (!podeDesfazer()) return;
+    const h = historico.pop();
+    refazerPilha.push(h);
+    enfileirar(inverso(h.m));
+    atualizarUI();
+  }
+  function refazer() {
+    const h = refazerPilha.pop();
+    if (!h) return;
+    historico.push(h);
+    enfileirar(h.m);
+    atualizarUI();
+  }
+  function embaralhar() {
+    pararCronometro();
+    tempo = 0;
+    refazerPilha = [];
+    let anterior = "";
+    for (let i = 0; i < 25; i++) {
+      let face;
+      do face = FACES[Math.random() * 6 | 0]; while (face === anterior);
+      anterior = face;
+      const m = movimento(face, [1, -1, 2][Math.random() * 3 | 0]);
+      historico.push({ m, embaralho: true });
+      enfileirar(m, { conta: false, dur: 100, fimEmbaralho: i === 24 });
+    }
+    atualizarUI();
+  }
+  function resolver() {
+    pararCronometro();
+    const volta = simplificar(historico.map(h => h.m)).reverse().map(inverso);
+    historico = [];
+    refazerPilha = [];
+    for (const m of volta) enfileirar(m, { conta: false, dur: 130 });
+    atualizarUI();
+  }
+  function reiniciar() {
+    fila = []; anim = null; historico = []; refazerPilha = [];
+    pararCronometro();
+    movimentos = 0; tempo = 0; vitoria = 0;
+    montarPecas();
+    $("aviso").classList.remove("visivel");
+    atualizarUI();
+  }
+
+  function concluir(item) {
+    moverEstado(item.m);
+    if (item.conta) movimentos++;
+    if (item.fimEmbaralho) { armado = true; movimentos = 0; tempo = 0; }
+    if (item.conta && correndo && resolvido()) {
+      tempo = performance.now() - inicio;
+      correndo = false;
+      const recorde = !melhor || tempo < melhor;
+      if (recorde) {
+        melhor = tempo;
+        try { localStorage.setItem("cubo3d.melhor", String(Math.round(melhor))); } catch (e) { /* ignora */ }
+      }
+      vitoria = performance.now();
+      avisar((recorde ? "Novo recorde! " : "Resolvido! ") + formatar(tempo));
+    }
+    atualizarUI();
+  }
+
+  function aplicar(texto) {
+    const lista = interpretar(texto);
+    if (anim) { const item = anim.item; anim = null; concluir(item); }
+    while (fila.length) concluir(fila.shift());
+    pararCronometro();
+    vitoria = 0;
+    for (const m of lista) { moverEstado(m); historico.push({ m }); }
+    if (lista.length) refazerPilha = [];
+    atualizarUI();
+  }
+
+  window.cubo = { reiniciar, aplicar, resolvido, estado };
+
+  /* ================= Controles de botões e teclado ================= */
+  for (const sufixo of [1, -1])
+    for (const letra of "UDLRFB") {
+      const b = document.createElement("button");
+      b.textContent = letra + (sufixo < 0 ? "'" : "");
+      b.title = "Girar face " + b.textContent;
+      b.onclick = () => jogar(movimento(letra, sufixo));
+      $("giros").appendChild(b);
+    }
+  $("embaralhar").onclick = embaralhar;
+  $("desfazer").onclick = desfazer;
+  $("refazer").onclick = refazer;
+  $("resolver").onclick = resolver;
+  $("reiniciar").onclick = reiniciar;
+  $("centralizar").onclick = () => centralizar();
+
+  window.addEventListener("keydown", e => {
+    const k = e.key.toUpperCase();
+    if (e.ctrlKey || e.metaKey) {
+      if (k === "Z") { e.preventDefault(); e.shiftKey ? refazer() : desfazer(); }
+      else if (k === "Y") { e.preventDefault(); refazer(); }
+      return;
+    }
+    if (e.altKey || e.repeat || k.length !== 1 || !"UDLRFB".includes(k)) return;
+    e.preventDefault();
+    jogar(movimento(k, e.shiftKey ? -1 : 1));
+  });
+
+  /* ================= Câmera ================= */
+  const PADRAO = { yaw: 0.62, pitch: 0.5, zoom: 1 };
+  const cam = Object.assign({ vy: 0, vp: 0 }, PADRAO);
+  const ALVO = [0, -0.25, 0], FOV = 34 * Math.PI / 180, LIMITE = 1.45;
+  let retorno = null;
+  const tela = $("tela");
+
+  const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
+  function centralizar() {
+    cam.vy = cam.vp = 0;
+    const volta = Math.PI * 2;
+    cam.yaw = ((cam.yaw - PADRAO.yaw + Math.PI) % volta + volta) % volta - Math.PI + PADRAO.yaw;
+    retorno = { t: performance.now(), de: { yaw: cam.yaw, pitch: cam.pitch, zoom: cam.zoom } };
+  }
+  function visao() {
+    const asp = (tela.clientWidth || 1) / (tela.clientHeight || 1);
+    const t = Math.tan(FOV / 2);
+    const dist = 2.75 / Math.sin(Math.atan(Math.min(t, t * asp))) * cam.zoom;
+    const cp = Math.cos(cam.pitch);
+    const dir = [cp * Math.sin(cam.yaw), Math.sin(cam.pitch), cp * Math.cos(cam.yaw)];
+    const olho = add(ALVO, dir, dist);
+    const frente = [-dir[0], -dir[1], -dir[2]];
+    const direita = norm(cross(frente, [0, 1, 0]));
+    const cima = cross(direita, frente);
+    return { olho, frente, direita, cima, t, asp };
+  }
+  function projetar(v, p) {
+    const d = add(p, v.olho, -1), z = dot(d, v.frente);
+    return [
+      (dot(d, v.direita) / (z * v.t * v.asp) + 1) / 2 * tela.clientWidth,
+      (1 - dot(d, v.cima) / (z * v.t)) / 2 * tela.clientHeight
+    ];
+  }
+  function raio(v, x, y) {
+    const nx = x / tela.clientWidth * 2 - 1, ny = 1 - y / tela.clientHeight * 2;
+    return norm(add(add(v.frente, v.direita, nx * v.t * v.asp), v.cima, ny * v.t));
+  }
+  // Interseção do raio com a superfície externa do cubo (método das fatias).
+  function tocarCubo(x, y) {
+    const v = visao(), o = v.olho, d = raio(v, x, y), meio = 1.51;
+    let perto = -Infinity, longe = Infinity, eixo = 0;
+    for (let i = 0; i < 3; i++) {
+      let a = (-meio - o[i]) / d[i], b = (meio - o[i]) / d[i];
+      if (a > b) [a, b] = [b, a];
+      if (a > perto) { perto = a; eixo = i; }
+      longe = Math.min(longe, b);
+    }
+    if (perto > longe || perto < 0) return null;
+    const ponto = add(o, d, perto);
+    const n = [0, 0, 0];
+    n[eixo] = Math.sign(ponto[eixo]);
+    const celula = ponto.map(c => limitar(Math.round(c), -1, 1));
+    return { ponto, n, eixo, celula };
+  }
+
+  /* ================= Mouse e toque ================= */
+  const ponteiros = new Map();
+  let gesto = null;
+  const posicao = e => { const r = tela.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const distancia = () => { const [a, b] = [...ponteiros.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+
+  tela.addEventListener("pointerdown", e => {
+    if (e.button > 0) return;
+    e.preventDefault();
+    try { tela.setPointerCapture(e.pointerId); } catch (err) { /* ponteiro já liberado */ }
+    const p = posicao(e);
+    ponteiros.set(e.pointerId, p);
+    cam.vy = cam.vp = 0;
+    retorno = null;
+    vitoria = 0;
+    if (ponteiros.size > 1) { gesto = { tipo: "pinca", d: distancia() }; return; }
+    const toque = tocarCubo(p[0], p[1]);
+    gesto = toque ? { tipo: "adesivo", id: e.pointerId, ini: p, toque }
+                  : { tipo: "orbita", id: e.pointerId, ult: p, t: performance.now() };
+  });
+
+  tela.addEventListener("pointermove", e => {
+    if (!ponteiros.has(e.pointerId)) return;
+    const p = posicao(e);
+    ponteiros.set(e.pointerId, p);
+    if (!gesto) return;
+    if (gesto.tipo === "pinca") {
+      if (ponteiros.size < 2) return;
+      const d = distancia();
+      if (d > 0 && gesto.d > 0) cam.zoom = limitar(cam.zoom * gesto.d / d, 0.65, 1.9);
+      gesto.d = d;
+    } else if (e.pointerId !== gesto.id) {
+      return;
+    } else if (gesto.tipo === "orbita") {
+      const agora = performance.now(), dt = Math.max(agora - gesto.t, 8);
+      const dy = -(p[0] - gesto.ult[0]) * 0.0085, dp = (p[1] - gesto.ult[1]) * 0.0085;
+      cam.yaw += dy;
+      cam.pitch = limitar(cam.pitch + dp, -LIMITE, LIMITE);
+      cam.vy = dy / dt;
+      cam.vp = dp / dt;
+      gesto.ult = p;
+      gesto.t = agora;
+    } else {
+      const ax = p[0] - gesto.ini[0], ay = p[1] - gesto.ini[1];
+      if (Math.hypot(ax, ay) < 12) return;
+      arrastarAdesivo(gesto.toque, ax, ay);
+      gesto = null;
+    }
+  });
+
+  function arrastarAdesivo(toque, ax, ay) {
+    const v = visao(), a = projetar(v, toque.ponto);
+    let melhorNota = 0, tangente = null;
+    for (let i = 0; i < 3; i++) {
+      if (i === toque.eixo) continue;
+      const t = [0, 0, 0];
+      t[i] = 1;
+      const b = projetar(v, add(toque.ponto, t, 0.5));
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const nota = (ax * dx + ay * dy) / (Math.hypot(dx, dy) || 1);
+      if (Math.abs(nota) > Math.abs(melhorNota)) {
+        melhorNota = nota;
+        tangente = t.map(c => c * Math.sign(nota));
+      }
+    }
+    if (!tangente) return;
+    const giro = cross(toque.n, tangente);
+    const eixo = giro.findIndex(c => c !== 0);
+    jogar({ eixo, camada: toque.celula[eixo], q: giro[eixo] });
+  }
+
+  function soltar(e) {
+    if (!ponteiros.delete(e.pointerId)) return;
+    if (gesto && gesto.tipo === "orbita" && performance.now() - gesto.t > 70) cam.vy = cam.vp = 0;
+    if (!ponteiros.size) gesto = null;
+    else if (gesto && gesto.tipo === "pinca") gesto = ponteiros.size > 1 ? { tipo: "pinca", d: distancia() } : null;
+  }
+  tela.addEventListener("pointerup", soltar);
+  tela.addEventListener("pointercancel", soltar);
+  tela.addEventListener("lostpointercapture", soltar);
+  tela.addEventListener("contextmenu", e => e.preventDefault());
+  tela.addEventListener("wheel", e => {
+    e.preventDefault();
+    retorno = null;
+    const passo = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+    cam.zoom = limitar(cam.zoom * Math.exp(passo * 0.0012), 0.65, 1.9);
+  }, { passive: false });
+
+  /* ================= Geometria ================= */
+  const MEIO = 0.49, RAIO = 0.075;
+
+  // Caixa chanfrada: cada ponto é o da caixa interna deslocado pelo raio na direção da normal.
+  function malhaPeca() {
+    const dados = [], idx = [], dentro = MEIO - RAIO, passos = 4;
+    const amostras = [];
+    for (let i = passos; i >= 0; i--) amostras.push(-dentro - RAIO * Math.tan(i / passos * Math.PI / 4));
+    for (let i = 0; i <= passos; i++) amostras.push(dentro + RAIO * Math.tan(i / passos * Math.PI / 4));
+    const k = amostras.length;
+    for (const f of BASE) {
+      const ini = dados.length / 6;
+      for (const b of amostras)
+        for (const a of amostras) {
+          const c = add(add(f.n.map(x => x * MEIO), f.u, a), f.v, b);
+          const miolo = c.map(x => limitar(x, -dentro, dentro));
+          const n = norm(add(c, miolo, -1));
+          dados.push(...add(miolo, n, RAIO), ...n);
+        }
+      for (let j = 0; j < k - 1; j++)
+        for (let i = 0; i < k - 1; i++) {
+          const p = ini + j * k + i;
+          idx.push(p, p + 1, p + k + 1, p, p + k + 1, p + k);
+        }
+    }
+    return { dados, idx };
+  }
+
+  // Adesivo: quadrado de cantos redondos com borda em quarto de círculo (relevo).
+  function malhaAdesivo() {
+    const dados = [], idx = [], meio = 0.395, canto = 0.095, borda = 0.018, seg = 8, aneis = 4;
+    const contorno = [];
+    const c = meio - canto;
+    [[c, c], [-c, c], [-c, -c], [c, -c]].forEach((centro, q) => {
+      for (let i = 0; i <= seg; i++) {
+        const a = (q + i / seg) * Math.PI / 2;
+        contorno.push([centro[0], centro[1], Math.cos(a), Math.sin(a)]);
+      }
+    });
+    const n = contorno.length;
+    for (let r = 0; r <= aneis; r++) {
+      const fi = (1 - r / aneis) * Math.PI / 2;
+      const recuo = borda * (1 - Math.sin(fi)), alt = borda * Math.cos(fi) - 0.001;
+      for (const [cx, cy, nx, ny] of contorno)
+        dados.push(cx + nx * (canto - recuo), cy + ny * (canto - recuo), alt,
+                   nx * Math.sin(fi), ny * Math.sin(fi), Math.cos(fi));
+    }
+    for (let r = 0; r < aneis; r++)
+      for (let i = 0; i < n; i++) {
+        const a = r * n + i, b = r * n + (i + 1) % n;
+        idx.push(a, b, b + n, a, b + n, a + n);
+      }
+    const centro = dados.length / 6;
+    dados.push(0, 0, borda - 0.001, 0, 0, 1);
+    for (let i = 0; i < n; i++) idx.push(centro, aneis * n + i, aneis * n + (i + 1) % n);
+    return { dados, idx };
+  }
+
+  // Esfera escura no centro, para não haver vão visível durante os giros.
+  function malhaNucleo() {
+    const dados = [], idx = [], lat = 12, lon = 18, r = 0.49;
+    for (let j = 0; j <= lat; j++) {
+      const a = j / lat * Math.PI - Math.PI / 2;
+      for (let i = 0; i <= lon; i++) {
+        const b = i / lon * Math.PI * 2;
+        const n = [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)];
+        dados.push(n[0] * r, n[1] * r, n[2] * r, ...n);
+      }
+    }
+    for (let j = 0; j < lat; j++)
+      for (let i = 0; i < lon; i++) {
+        const p = j * (lon + 1) + i;
+        idx.push(p, p + 1, p + lon + 2, p, p + lon + 2, p + lon + 1);
+      }
+    return { dados, idx };
+  }
+
+  /* ================= Matrizes 4x4 (ordem por colunas) ================= */
+  function multiplicar(a, b) {
+    const r = new Float32Array(16);
+    for (let c = 0; c < 4; c++)
+      for (let l = 0; l < 4; l++)
+        r[c * 4 + l] = a[l] * b[c * 4] + a[4 + l] * b[c * 4 + 1] + a[8 + l] * b[c * 4 + 2] + a[12 + l] * b[c * 4 + 3];
+    return r;
+  }
+  const matriz = (x, y, z, t) => new Float32Array([...x, 0, ...y, 0, ...z, 0, ...t, 1]);
+  const olharDe = (olho, direita, cima, frente) => new Float32Array([
+    direita[0], cima[0], -frente[0], 0,
+    direita[1], cima[1], -frente[1], 0,
+    direita[2], cima[2], -frente[2], 0,
+    -dot(direita, olho), -dot(cima, olho), dot(frente, olho), 1
+  ]);
+  function perspectiva(t, asp, perto, longe) {
+    return new Float32Array([
+      1 / (t * asp), 0, 0, 0,
+      0, 1 / t, 0, 0,
+      0, 0, (longe + perto) / (perto - longe), -1,
+      0, 0, 2 * longe * perto / (perto - longe), 0
+    ]);
+  }
+  function ortogonal(m, perto, longe) {
+    return new Float32Array([
+      1 / m, 0, 0, 0,
+      0, 1 / m, 0, 0,
+      0, 0, -2 / (longe - perto), 0,
+      0, 0, -(longe + perto) / (longe - perto), 1
+    ]);
+  }
+
+  const LUZ = norm([0.38, 1, 0.55]);
+  const LUZ_VP = (() => {
+    const frente = LUZ.map(c => -c);
+    const direita = norm(cross(frente, [0, 1, 0]));
+    return multiplicar(ortogonal(4.6, 2, 18), olharDe(LUZ.map(c => c * 10), direita, cross(direita, frente), frente));
+  })();
+  const LOCAIS_ADESIVO = BASE.map(f => matriz(f.u, f.v, f.n, f.n.map(c => c * MEIO)));
+  const IDENTIDADE = matriz([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]);
+  const CORES = [
+    [0.94, 0.94, 0.92], // U branco
+    [0.80, 0.04, 0.09], // R vermelho
+    [0.00, 0.62, 0.27], // F verde
+    [1.00, 0.83, 0.00], // D amarelo
+    [1.00, 0.44, 0.00], // L laranja
+    [0.02, 0.30, 0.78]  // B azul
+  ];
+
+  /* ================= Shaders ================= */
+  const PRECISAO = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+  `;
+  const VS_CENA = `
+    attribute vec3 aPos;
+    attribute vec3 aNormal;
+    uniform mat4 uModelo, uVP;
+    varying vec3 vNormal, vMundo;
+    void main() {
+      vec4 mundo = uModelo * vec4(aPos, 1.0);
+      vMundo = mundo.xyz;
+      vNormal = (uModelo * vec4(aNormal, 0.0)).xyz;
+      gl_Position = uVP * mundo;
+    }`;
+  const FS_CENA = PRECISAO + `
+    uniform vec3 uCor, uOlho, uLuz, uApoio;
+    uniform float uBrilho, uForca;
+    varying vec3 vNormal, vMundo;
+    void main() {
+      vec3 n = normalize(vNormal);
+      vec3 v = normalize(uOlho - vMundo);
+      float ambiente = 0.50 + 0.08 * n.y;
+      float principal = max(dot(n, uLuz), 0.0);
+      float apoio = max(dot(n, uApoio), 0.0);
+      vec3 cor = uCor * (ambiente + 0.38 * principal + 0.25 * apoio);
+      float esp = pow(max(dot(n, normalize(uLuz + v)), 0.0), uBrilho);
+      float esp2 = pow(max(dot(n, normalize(uApoio + v)), 0.0), uBrilho);
+      cor += vec3(uForca * (esp + 0.35 * esp2));
+      cor += vec3(0.05 * pow(1.0 - max(dot(n, v), 0.0), 3.0));
+      gl_FragColor = vec4(cor, 1.0);
+    }`;
+  const VS_SOMBRA = `
+    attribute vec3 aPos;
+    uniform mat4 uModelo, uVP;
+    void main() { gl_Position = uVP * uModelo * vec4(aPos, 1.0); }`;
+  const FS_SOMBRA = PRECISAO + `
+    void main() {
+      vec4 p = fract(gl_FragCoord.z * vec4(1.0, 255.0, 65025.0, 16581375.0));
+      p -= p.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0);
+      gl_FragColor = p;
+    }`;
+  const VS_PISO = `
+    attribute vec3 aPos;
+    uniform mat4 uVP, uLuzVP;
+    varying vec3 vMundo;
+    varying vec4 vLuz;
+    void main() {
+      vMundo = aPos;
+      vLuz = uLuzVP * vec4(aPos, 1.0);
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }`;
+  const FS_PISO = PRECISAO + `
+    uniform sampler2D uMapa;
+    uniform vec2 uTela;
+    varying vec3 vMundo;
+    varying vec4 vLuz;
+    void main() {
+      vec3 p = vLuz.xyz / vLuz.w * 0.5 + 0.5;
+      float giro = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853;
+      float sombra = 0.0;
+      for (int i = 0; i < 32; i++) {
+        float r = sqrt((float(i) + 0.5) / 32.0) * 0.035;
+        float a = float(i) * 2.399963 + giro;
+        vec2 uv = p.xy + r * vec2(cos(a), sin(a));
+        float z = dot(texture2D(uMapa, uv), vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0));
+        if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 && p.z - 0.003 > z) sombra += 1.0;
+      }
+      float d = length(vMundo.xz);
+      float borda = 1.0 - smoothstep(2.0, 5.5, d);
+      float s = sombra / 32.0 * 0.62 * (1.0 - smoothstep(3.5, 5.5, d));
+      float base = 0.22 * borda;
+      // Esmaece junto às bordas do canvas, para o piso não terminar em linha reta.
+      vec2 q = gl_FragCoord.xy / uTela;
+      vec2 f = smoothstep(vec2(0.0), vec2(0.16), min(q, 1.0 - q));
+      gl_FragColor = vec4(vec3(0.45, 0.53, 0.78) * base * (1.0 - s), base + s * (1.0 - base)) * f.x * f.y;
+    }`;
+
+  /* ================= WebGL ================= */
+  let gl = null, res = null;
+  const TAM_SOMBRA = 1024;
+
+  function criarPrograma(vs, fs) {
+    const prog = gl.createProgram();
+    for (const [tipo, fonte] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(tipo);
+      gl.shaderSource(s, fonte);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(prog, s);
+    }
+    gl.bindAttribLocation(prog, 0, "aPos");
+    gl.bindAttribLocation(prog, 1, "aNormal");
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    const u = {};
+    for (let i = 0; i < gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS); i++) {
+      const nome = gl.getActiveUniform(prog, i).name;
+      u[nome] = gl.getUniformLocation(prog, nome);
+    }
+    return { prog, u };
+  }
+  function criarMalha({ dados, idx }) {
+    const vb = gl.createBuffer(), ib = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dados), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    return { vb, ib, n: idx.length };
+  }
+  function usarMalha(m) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.vb);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+  }
+
+  function iniciarGL() {
+    const cena = criarPrograma(VS_CENA, FS_CENA);
+    const sombra = criarPrograma(VS_SOMBRA, FS_SOMBRA);
+    const piso = criarPrograma(VS_PISO, FS_PISO);
+    const y = -2.55, L = 5.6;
+    const quad = [-L, y, L, 0, 1, 0, L, y, L, 0, 1, 0, L, y, -L, 0, 1, 0, -L, y, -L, 0, 1, 0];
+
+    const textura = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, textura);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, TAM_SOMBRA, TAM_SOMBRA, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+                          [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+      gl.texParameteri(gl.TEXTURE_2D, p, v);
+    const prof = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, prof);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, TAM_SOMBRA, TAM_SOMBRA);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, textura, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, prof);
+
+    res = {
+      cena, sombra, piso, textura, fbo,
+      peca: criarMalha(malhaPeca()),
+      adesivo: criarMalha(malhaAdesivo()),
+      nucleo: criarMalha(malhaNucleo()),
+      chao: criarMalha({ dados: quad, idx: [0, 1, 2, 0, 2, 3] })
+    };
+  }
+
+  const suave = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+  function montarCena(agora) {
+    let giroVit = 0, abre = 0, salto = 0;
+    if (vitoria) {
+      const t = (agora - vitoria) / 2200;
+      if (t >= 1) vitoria = 0;
+      else {
+        giroVit = suave(t) * Math.PI * 4;
+        abre = Math.pow(Math.sin(Math.PI * t), 2) * 0.35;
+        salto = Math.abs(Math.sin(Math.PI * t * 3)) * 0.25 * (1 - t);
+      }
+    }
+    const lista = [];
+    const mundo = (x, y, z, pos) => {
+      const r = v => rotacionar(v, 1, giroVit);
+      return matriz(r(x), r(y), r(z), add(r(pos), [0, salto, 0]));
+    };
+    for (const p of pecas) {
+      let [x, y, z] = p.ori, pos = p.pos.map(c => c * (1 + abre));
+      if (anim && p.pos[anim.item.m.eixo] === anim.item.m.camada) {
+        const { eixo, q } = anim.item.m;
+        const ang = q * Math.PI / 2 * suave(anim.p);
+        [x, y, z, pos] = [x, y, z, pos].map(v => rotacionar(v, eixo, ang));
+      }
+      const m = mundo(x, y, z, pos);
+      lista.push({ malha: res.peca, m, cor: [0.028, 0.03, 0.036], brilho: 40, forca: 0.16 });
+      for (const f of p.adesivos)
+        lista.push({ malha: res.adesivo, m: multiplicar(m, LOCAIS_ADESIVO[f]), cor: CORES[f], brilho: 70, forca: 0.38 });
+    }
+    lista.push({ malha: res.nucleo, m: mundo([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]), cor: [0.008, 0.008, 0.01], brilho: 10, forca: 0 });
+    return lista;
+  }
+
+  function desenhar(agora) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(1, Math.round(tela.clientWidth * dpr)), h = Math.max(1, Math.round(tela.clientHeight * dpr));
+    if (tela.width !== w || tela.height !== h) { tela.width = w; tela.height = h; }
+
+    const lista = montarCena(agora);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.disable(gl.BLEND);
+    gl.enableVertexAttribArray(0);
+
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, res.fbo);
+    gl.viewport(0, 0, TAM_SOMBRA, TAM_SOMBRA);
+    gl.clearColor(1, 1, 1, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(res.sombra.prog);
+    gl.disableVertexAttribArray(1);
+    gl.uniformMatrix4fv(res.sombra.u.uVP, false, LUZ_VP);
+    for (const o of lista) {
+      usarMalha(o.malha);
+      gl.uniformMatrix4fv(res.sombra.u.uModelo, false, o.m);
+      gl.drawElements(gl.TRIANGLES, o.malha.n, gl.UNSIGNED_SHORT, 0);
+    }
+
+    const v = visao();
+    const vp = multiplicar(perspectiva(v.t, v.asp, 0.5, 80), olharDe(v.olho, v.direita, v.cima, v.frente));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(res.cena.prog);
+    gl.enableVertexAttribArray(1);
+    const u = res.cena.u;
+    gl.uniformMatrix4fv(u.uVP, false, vp);
+    gl.uniform3fv(u.uOlho, v.olho);
+    gl.uniform3fv(u.uLuz, LUZ);
+    // Luz de apoio presa à câmera, para que nenhum lado fique escuro.
+    gl.uniform3fv(u.uApoio, norm(add(add(v.direita, v.cima, 0.6), v.frente, -1.6)));
+    for (const o of lista) {
+      usarMalha(o.malha);
+      gl.uniformMatrix4fv(u.uModelo, false, o.m);
+      gl.uniform3fv(u.uCor, o.cor);
+      gl.uniform1f(u.uBrilho, o.brilho);
+      gl.uniform1f(u.uForca, o.forca);
+      gl.drawElements(gl.TRIANGLES, o.malha.n, gl.UNSIGNED_SHORT, 0);
+    }
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.useProgram(res.piso.prog);
+    gl.bindTexture(gl.TEXTURE_2D, res.textura);
+    gl.uniform1i(res.piso.u.uMapa, 0);
+    gl.uniform2f(res.piso.u.uTela, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.uniformMatrix4fv(res.piso.u.uVP, false, vp);
+    gl.uniformMatrix4fv(res.piso.u.uLuzVP, false, LUZ_VP);
+    usarMalha(res.chao);
+    gl.drawElements(gl.TRIANGLES, res.chao.n, gl.UNSIGNED_SHORT, 0);
+    gl.depthMask(true);
+  }
+
+  /* ================= Laço principal ================= */
+  let anterior = performance.now();
+  function quadro(agora) {
+    const dt = limitar(agora - anterior, 0, 50);
+    anterior = agora;
+
+    if (anim) {
+      anim.p = limitar((agora - anim.t0) / anim.item.dur, 0, 1);
+      if (anim.p >= 1) {
+        const item = anim.item;
+        anim = null;
+        concluir(item);
+      }
+    }
+    if (!anim && fila.length) {
+      const item = fila.shift();
+      anim = { item, t0: agora, p: 0 };
+      if (armado && item.conta && !item.fimEmbaralho) {
+        armado = false;
+        correndo = true;
+        inicio = performance.now();
+      }
+    }
+    if (correndo) {
+      tempo = performance.now() - inicio;
+      $("tempo").textContent = formatar(tempo);
+    }
+
+    if (retorno) {
+      const t = limitar((performance.now() - retorno.t) / 500, 0, 1), k = suave(t);
+      for (const c of ["yaw", "pitch", "zoom"]) cam[c] = retorno.de[c] + (PADRAO[c] - retorno.de[c]) * k;
+      if (t >= 1) retorno = null;
+    } else if (!gesto && (cam.vy || cam.vp)) {
+      cam.yaw += cam.vy * dt;
+      cam.pitch = limitar(cam.pitch + cam.vp * dt, -LIMITE, LIMITE);
+      const freio = Math.exp(-dt / 260);
+      cam.vy *= freio;
+      cam.vp *= freio;
+      if (Math.hypot(cam.vy, cam.vp) < 2e-5) cam.vy = cam.vp = 0;
+    }
+
+    if (gl && res && !gl.isContextLost()) desenhar(performance.now());
+    requestAnimationFrame(quadro);
+  }
+
+  function falhar(detalhe) {
+    gl = null;
+    const caixa = $("erro");
+    caixa.style.display = "flex";
+    caixa.textContent = "Não foi possível iniciar o WebGL, necessário para desenhar o cubo em 3D. " +
+      "Ative a aceleração de hardware ou abra em um navegador atualizado." + (detalhe ? " (" + detalhe + ")" : "");
+    $("dica").style.display = "none";
+  }
+
+  try {
+    const opcoes = { antialias: true, alpha: true, premultipliedAlpha: true };
+    gl = tela.getContext("webgl", opcoes) || tela.getContext("experimental-webgl", opcoes);
+    if (!gl) falhar();
+    else iniciarGL();
+  } catch (e) {
+    console.error(e);
+    falhar(e.message);
+  }
+  tela.addEventListener("webglcontextlost", e => { e.preventDefault(); res = null; });
+  tela.addEventListener("webglcontextrestored", () => {
+    try { iniciarGL(); } catch (e) { falhar(e.message); }
+  });
+
+  atualizarUI();
+  requestAnimationFrame(quadro);
+})();
+</script>
+</body>
+</html>

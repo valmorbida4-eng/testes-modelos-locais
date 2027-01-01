@@ -1,0 +1,29 @@
+{
+ "exe": "~/.local/share/polystrata/novo-poly17/x/strata-poly",
+ "args": [
+  "--model",
+  "~/Models/GGUF/Tiel/Tiel-Coder-35B-A3B-MTP-UD-IQ3_XXS.gguf",
+  "--max-context",
+  "65536",
+  "--vram-pool",
+  "--vram-reserve-mib",
+  "256"
+ ],
+ "cwd": "~/.local/share/polystrata/novo-poly17/x",
+ "tokenizer": "~/.local/share/polystrata/tok-tiel/tokenizer",
+ "model_name": "tiel-coder-35b-a3b-poly",
+ "arch": "qwen35moe",
+ "lib_dirs": [
+  "~/.local/share/polystrata/base-0.1.83/engine"
+ ],
+ "parallel": 1,
+ "log": "~/.local/state/strata/launch/tiel-coder-35b-a3b-poly17-64k.engine.log",
+ "vision": {
+  "exe": "~/.local/share/polystrata/novo-poly17/x/strata-vision",
+  "mmproj": "~/Models/GGUF/Tiel/mmproj-Tiel-Coder-35B-BF16.gguf",
+  "model": "~/Models/GGUF/Tiel/Tiel-Coder-35B-A3B-MTP-UD-IQ3_XXS.gguf",
+  "gpu": false,
+  "threads": 8,
+  "max_tokens": 1024
+ }
+}

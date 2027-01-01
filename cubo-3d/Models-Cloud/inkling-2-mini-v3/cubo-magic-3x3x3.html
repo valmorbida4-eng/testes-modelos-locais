@@ -1,0 +1,1784 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1220">
+<title>Cubo Mágico 3x3x3</title>
+<style>
+  :root{
+    --bg:#0d1220;
+    --panel:#151c2e;
+    --panel-2:#1b2438;
+    --line:#2a3652;
+    --text:#e8ecf5;
+    --muted:#8b96b3;
+    --accent:#38bdf8;
+    --accent-2:#fbbf24;
+    --good:#34d399;
+    --u:#f5f5f4; --d:#fbbf24; --f:#22c55e; --b:#3b82f6; --r:#ef4444; --l:#f97316;
+    --radius:16px;
+    --shadow:0 18px 50px rgba(0,0,0,.45);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:radial-gradient(1200px 800px at 30% 20%, #182236 0%, #0d1220 55%, #070a13 100%);
+    color:var(--text);
+    overflow:hidden;
+  }
+  #app{display:flex;height:100dvh;width:100vw;}
+  #canvas-wrap{
+    position:relative;flex:1;min-width:0;min-height:0;overflow:hidden;
+    touch-action:none;
+  }
+  #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;}
+  #gl.dragging{cursor:grabbing;}
+  #webgl-msg{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(7,10,19,.85);backdrop-filter:blur(6px);z-index:20;
+  }
+  #webgl-msg[hidden]{display:none !important;}
+  #webgl-msg .card{max-width:340px;padding:28px;text-align:center;background:var(--panel-2);border:1px solid var(--line);border-radius:var(--radius);}
+  #webgl-msg h2{font-size:1.15rem;margin-bottom:.6rem;color:#fca5a5;}
+  #webgl-msg p{color:var(--muted);font-size:.9rem;line-height:1.5;}
+  #banner{
+    position:absolute;left:50%;top:22px;transform:translate(-50%,-16px);opacity:0;pointer-events:none;
+    background:linear-gradient(135deg,#22c55e,#0ea5e9);color:#04150d;font-weight:800;
+    padding:.65rem 1.4rem;border-radius:999px;font-size:1.05rem;letter-spacing:.02em;
+    box-shadow:0 10px 30px rgba(34,197,94,.35), 0 2px 8px rgba(0,0,0,.4);
+    transition:opacity .35s ease, transform .35s ease;z-index:10;white-space:nowrap;
+  }
+  #banner.show{opacity:1;transform:translate(-50%,0);}
+  #banner small{display:block;font-weight:600;font-size:.72rem;opacity:.85;text-align:center;letter-spacing:.03em;}
+
+  #panel{
+    width:352px;flex-shrink:0;background:linear-gradient(180deg,var(--panel),var(--panel-2));
+    border-left:1px solid var(--line);display:flex;flex-direction:column;
+    padding:18px 18px 12px;gap:12px;overflow-y:auto;height:100dvh;
+  }
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand .logo{
+    width:40px;height:40px;border-radius:10px;flex-shrink:0;
+    background:conic-gradient(from 210deg, var(--u) 0 25%, var(--r) 25% 50%, var(--f) 50% 75%, var(--d) 75% 100%);
+    box-shadow:inset 0 2px 6px rgba(255,255,255,.35), inset 0 -3px 6px rgba(0,0,0,.35), 0 4px 12px rgba(0,0,0,.4);
+    position:relative;
+  }
+  .brand .logo::after{content:"";position:absolute;inset:5px;border-radius:6px;background:radial-gradient(circle at 35% 30%, rgba(15,20,32,.9), rgba(15,20,32,.65));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);}
+  .brand h1{font-size:1.05rem;line-height:1.15;letter-spacing:-0.01em;}
+  .brand p{font-size:.72rem;color:var(--muted);margin-top:2px;}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .stat{background:#0f1523;border:1px solid var(--line);border-radius:12px;padding:9px 10px;}
+  .stat .k{font-size:.62rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);}
+  .stat .v{font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px;}
+  .stat.timer .v{color:var(--accent-2);}
+  .stat.moves .v{color:var(--accent);}
+  .stat .v.ok{color:#34d399;}
+  .stat .v.warn{color:#fbbf24;}
+  .sec-title{font-size:.66rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);display:flex;align-items:center;gap:8px;margin-top:2px;}
+  .sec-title::after{content:"";flex:1;height:1px;background:var(--line);}
+  .faces{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;}
+  .face-btn{
+    aspect-ratio:1;border:none;border-radius:11px;cursor:pointer;color:#0b0f18;
+    font-weight:800;font-size:1.05rem;font-family:inherit;position:relative;
+    box-shadow:0 3px 0 rgba(0,0,0,.35), inset 0 1px 1px rgba(255,255,255,.5);
+    transition:transform .08s ease, box-shadow .08s ease, filter .15s;
+  }
+  .face-btn:hover{filter:brightness(1.08);}
+  .face-btn.clicked{transform:translateY(2px) scale(.96);box-shadow:0 1px 0 rgba(0,0,0,.35), inset 0 1px 1px rgba(255,255,255,.5);filter:brightness(1.15);}
+  .face-btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.35), inset 0 1px 1px rgba(255,255,255,.5);}
+  .face-btn.U{background:linear-gradient(180deg,#ffffff,#d6d9e0);}
+  .face-btn.D{background:linear-gradient(180deg,#ffd34d,#e0a010);}
+  .face-btn.F{background:linear-gradient(180deg,#34d399,#0e9f5e);}
+  .face-btn.B{background:linear-gradient(180deg,#60a5fa,#2563eb);}
+  .face-btn.R{background:linear-gradient(180deg,#f87171,#dc2626);}
+  .face-btn.L{background:linear-gradient(180deg,#fb923c,#ea580c);}
+  .face-btn.inverted{filter:saturate(.35) brightness(.75);}
+  .row-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:#111a2c;color:var(--text);
+    border-radius:12px;padding:.66rem .55rem;font-size:.8rem;font-weight:600;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:7px;
+    transition:transform .08s ease, background .15s, border-color .15s;font-family:inherit;
+  }
+  .btn:hover{background:#182238;border-color:#3a4a6e;}
+  .btn:active{transform:translateY(1px) scale(.99);}
+  .btn svg{width:16px;height:16px;flex-shrink:0;}
+  .btn.primary{background:linear-gradient(135deg,#0ea5e9,#2563eb);border-color:transparent;color:#fff;}
+  .btn.primary:hover{filter:brightness(1.1);}
+  .btn.warn{background:linear-gradient(135deg,#f59e0b,#d97706);border-color:transparent;color:#1c1005;}
+  .btn.good{background:linear-gradient(135deg,#22c55e,#059669);border-color:transparent;color:#03130a;}
+  #reverseToggle{grid-column:1/-1;justify-content:center;}
+  #reverseToggle.on{background:linear-gradient(135deg,#a855f7,#7c3aed);border-color:transparent;color:#fff;}
+  .tip{font-size:.7rem;color:var(--muted);line-height:1.5;text-align:center;padding:2px 4px;}
+  .kbd{display:inline-block;background:#0b1120;border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:.66rem;font-family:ui-monospace,Consolas,monospace;color:#bcd;}
+  @media (max-width:860px){
+    #app{flex-direction:column;}
+    #panel{width:100%;height:auto;max-height:46dvh;border-left:none;border-top:1px solid var(--line);padding:10px 12px 12px;gap:9px;flex-direction:column;}
+    #canvas-wrap{flex:1;min-height:0;}
+    .brand{display:none;}
+
+    .stats{grid-template-columns:repeat(3,1fr);}
+    .faces{grid-template-columns:repeat(6,1fr);}
+    .face-btn{font-size:.95rem;}
+    .tip{display:none;}
+    .row-btns{grid-template-columns:repeat(3,1fr);}
+  }
+</style>
+</head>
+
+<body>
+<div id="app">
+  <div id="canvas-wrap">
+    <canvas id="gl"></canvas>
+    <div id="banner"></div>
+    <div id="webgl-msg" hidden>
+      <div class="card">
+        <h2>WebGL indisponível</h2>
+        <p>Este cubo 3D precisa de um navegador com WebGL ativado. Tente atualizar seu navegador ou verificar as configurações gráficas.</p>
+      </div>
+    </div>
+  </div>
+  <aside id="panel">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>Cubo Mágico 3x3x3</h1>
+        <p>Arraste as faces para girarem · arraste o fundo para orbitar</p>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat timer"><div class="k">Tempo</div><div class="v" id="timer">00:00.0</div></div>
+      <div class="stat moves"><div class="k">Movimentos</div><div class="v" id="moves">0</div></div>
+      <div class="stat"><div class="k">Melhor tempo</div><div class="v" id="best">--:--.-</div></div>
+      <div class="stat"><div class="k">Estado</div><div class="v" id="status">Resolvido</div></div>
+    </div>
+    <div class="sec-title">Giros de face</div>
+    <div class="faces" id="faces">
+      <button class="face-btn U" data-face="U" title="Giro U (Shift = inverso)">U</button>
+      <button class="face-btn D" data-face="D" title="Giro D (Shift = inverso)">D</button>
+      <button class="face-btn L" data-face="L" title="Giro L (Shift = inverso)">L</button>
+      <button class="face-btn R" data-face="R" title="Giro R (Shift = inverso)">R</button>
+      <button class="face-btn F" data-face="F" title="Giro F (Shift = inverso)">F</button>
+      <button class="face-btn B" data-face="B" title="Giro B (Shift = inverso)">B</button>
+    </div>
+    <button class="btn" id="reverseToggle" aria-pressed="false">🔄 Inverter direção</button>
+    <div class="sec-title">Ferramentas</div>
+    <div class="row-btns">
+      <button class="btn primary" id="scrambleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>Embaralhar</button>
+      <button class="btn good" id="solveBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11"/></svg>Resolver</button>
+      <button class="btn" id="undoBtn" title="Desfazer (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>Desfazer</button>
+      <button class="btn" id="redoBtn" title="Refazer (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>Refazer</button>
+      <button class="btn" id="resetBtn" title="Volta ao estado resolvido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Reiniciar</button>
+      <button class="btn" id="centerBtn" title="Centraliza e reset a câmera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Centralizar</button>
+    </div>
+    <div class="tip">
+      Arraste um adesivo para rodar a camada &nbsp;·&nbsp; arraste o fundo para orbitar &nbsp;·&nbsp; roda do mouse / pinça para zoom<br>
+      <span class="kbd">Shift</span> + tecla = giro inverso &nbsp;·&nbsp; <span class="kbd">Espaço</span> embaralha
+    </div>
+  </aside>
+</div>
+<script>
+
+
+"use strict";
+/* ============================================================
+   CUBO MÁGICO 3x3x3 - MOTOR 3D (WebGL puro) + LÓGICA
+   ============================================================ */
+
+// ---------- Constantes / cores ----------
+const CUBE_CENTER = [0, 0, 0];
+const CELL = 1.0;           // passo entre cubos (grid)
+const CUBIE_SIZE = 0.92;    // tamanho do cubo (lado) -> gap 0.08
+const HALF = CUBIE_SIZE / 2;
+
+const FACE_COLOR = {
+  U: [0.956, 0.957, 0.965],  // branco
+  D: [0.996, 0.757, 0.153],  // amarelo
+  F: [0.133, 0.773, 0.373],  // verde
+  B: [0.216, 0.420, 0.957],  // azul
+  R: [0.906, 0.231, 0.227],  // vermelho
+  L: [0.992, 0.443, 0.059],  // laranja
+};
+const SOLVED = 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB';
+
+// ---------- Matemática ----------
+const DEG = Math.PI / 180;
+function rotMat(axis, deg) {
+  const r = deg * DEG, c = Math.cos(r), s = Math.sin(r);
+  if (axis === 'x') return [1,0,0,  0,c,-s,  0,s,c];
+  if (axis === 'y') return [c,0,s,  0,1,0,  -s,0,c];
+  if (axis === 'z') return [c,-s,0,  s,c,0,  0,0,1];
+  throw new Error('axis '+axis);
+}
+function matMul(a, b) { // a * b (apply b first)
+  const out = new Array(9);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    let s = 0;
+    for (let k = 0; k < 3; k++) s += a[i*3+k] * b[k*3+j];
+    out[i*3+j] = s;
+  }
+  return out;
+}
+function matVec(m, v) {
+  return [
+    m[0]*v[0] + m[1]*v[1] + m[2]*v[2],
+    m[3]*v[0] + m[4]*v[1] + m[5]*v[2],
+    m[6]*v[0] + m[7]*v[1] + m[8]*v[2],
+  ];
+}
+function roundV(v){ return [Math.round(v[0]), Math.round(v[1]), Math.round(v[2])]; }
+function clamp(v, lo, hi){ return Math.min(hi, Math.max(lo, v)); }
+function lerp(a, b, t){ return a + (b-a)*t; }
+function easeInOutCubic(t){ return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2; }
+function lerp3(a, b, t){ return [lerp(a[0],b[0],t), lerp(a[1],b[1],t), lerp(a[2],b[2],t)]; }
+
+// ---------- Estado lógico ----------
+const AXIS_SIGN = { U: ['y', 1], D: ['y', -1], F: ['z', 1], B: ['z', -1], R: ['x', 1], L: ['x', -1] };
+const FACE_NAME = { x: 0, y: 1, z: 2 }; // axis index map
+const LETTER = { '1,0,0':'R','-1,0,0':'L','0,1,0':'U','0,-1,0':'D','0,0,1':'F','0,0,-1':'B' };
+const FACES = ['U','R','F','D','L','B'];
+const DIR_OF_LETTER = { U:[0,1,0], D:[0,-1,0], F:[0,0,1], B:[0,0,-1], R:[1,0,0], L:[-1,0,0] };
+
+function buildCubies() {
+  const cubies = [];
+  for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+    if (x === 0 && y === 0 && z === 0) continue;
+    const stickers = [];
+    if (x !== 0) stickers.push({ n: [x, 0, 0], color: LETTER[[x,0,0].join(',')] });
+    if (y !== 0) stickers.push({ n: [0, y, 0], color: LETTER[[0,y,0].join(',')] });
+    if (z !== 0) stickers.push({ n: [0, 0, z], color: LETTER[[0,0,z].join(',')] });
+    cubies.push({
+      pos: [x, y, z],
+      rot: [1,0,0, 0,1,0, 0,0,1],
+      stickers,          // stickers com n = normal LOCAL do adesivo
+      type: (x!==0 && y!==0 && z!==0) ? 'corner' : (x===0 || y===0 || z===0) ? 'edge' : 'center',
+    });
+  }
+  return cubies;
+}
+
+// estado lógico global (fonte da verdade)
+let cubies = buildCubies();
+
+function snapshot(cubies) {
+  return cubies.map(c => ({ pos: [c.pos[0],c.pos[1],c.pos[2]], rot: [...c.rot] }));
+}
+function restore(cubies, snap) {
+  for (let i = 0; i < cubies.length; i++) {
+    cubies[i].pos = [snap[i].pos[0], snap[i].pos[1], snap[i].pos[2]];
+    cubies[i].rot = [...snap[i].rot];
+  }
+}
+
+function applyMoveByAxis(cubies, axis, layerCoord, angleRad) {
+  const axisIdx = FACE_NAME[axis];
+  const deg = angleRad / DEG;
+  const m = rotMat(axis, deg);
+  for (const c of cubies) {
+    if (c.pos[axisIdx] !== layerCoord) continue;
+    c.pos = roundV(matVec(m, c.pos));
+    c.rot = roundMatrix(matMul(m, c.rot));
+  }
+}
+function roundMatrix(m) { return m.map(v => Math.round(v)); }
+
+function applyMove(cubies, face, mult = 1) {
+  // mult: 1 = horário (clockwise olhando face), -1 = inverso, 2 = 180°
+  const [axis, s] = AXIS_SIGN[face];
+  const deg = -90 * s * mult; // clockwise about the normal (s*axis) = -90 about normal, about world axis = -90*s
+  applyMoveByAxis(cubies, axis, s, deg * DEG);
+}
+function parseMoveToken(tok) {
+  const m = /^([UDRFLB])(2?|'|)$/.exec(tok);
+  if (!m) return null;
+  const face = m[1], suf = m[2];
+  if (suf === '2') return { face, mult: 2 };
+  if (suf === "'") return { face, mult: -1 };
+  return { face, mult: 1 };
+}
+
+function estado(cubies) {
+  const out = [];
+  const map = {
+    U: (col, r) => [col - 1, 1, r - 1],
+    R: (col, r) => [1, 1 - r, 1 - col],
+    F: (col, r) => [col - 1, 1 - r, 1],
+    D: (col, r) => [col - 1, -1, 1 - r],
+    L: (col, r) => [-1, 1 - r, 1 - col],
+    B: (col, r) => [1 - col, 1 - r, -1],
+  };
+  for (const face of FACES) {
+    const [axis, s] = AXIS_SIGN[face];
+    const axisIdx = FACE_NAME[axis];
+    const normal = [0,0,0]; normal[axisIdx] = s;
+    for (let r = 0; r < 3; r++) for (let col = 0; col < 3; col++) {
+      const pos = map[face](col, r);
+      const cubie = cubies.find(c => c.pos[0]===pos[0] && c.pos[1]===pos[1] && c.pos[2]===pos[2]);
+      if (!cubie) { out.push('?'); continue; }
+      const st = cubie.stickers.find(sk => {
+        const w = matVec(cubie.rot, sk.n);
+        return Math.round(w[0]) === normal[0] && Math.round(w[1]) === normal[1] && Math.round(w[2]) === normal[2];
+      });
+      out.push(st ? st.color : '?');
+    }
+  }
+  return out.join('');
+}
+
+function isSolved(cubies) { return estado(cubies) === SOLVED; }
+
+// ---------- Câmera (orbit) ----------
+const CAM = {
+  yaw: 0.62,      // radianos, torno
+  pitch: 0.38,    // elevação (pitch)
+  dist: 6.6,
+  targetYaw: 0.62, targetPitch: 0.38, targetDist: 6.6,
+  yawVel: 0, pitchVel: 0,
+  center: [0, 0, 0],
+};
+let tween = null; // {from:{}, to:{}, t0, dur}
+function camPos(yaw, pitch, dist, center) {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return [
+    center[0] + dist * cp * Math.sin(yaw),
+    center[1] + dist * sp,
+    center[2] + dist * cp * Math.cos(yaw),
+  ];
+}
+
+// ---------- WebGL helpers ----------
+let gl = null, canvas = null, glOk = false;
+let progBody, progFloor;
+const vao = { body: null, floor: null, stickers: [] };
+const ext = {};
+
+// Shaders
+const SHADERS = {
+  vert: [
+    'attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aCol; attribute vec2 aUv; attribute float aSticker;',
+    'uniform mat4 uProj; uniform mat4 uView; uniform mat4 uModel;',
+    'varying vec3 vNorW; varying vec3 vCol; varying vec2 vUv; varying float vSticker; varying vec3 vWorld;',
+    'void main(){',
+    '  vNorW = mat3(uModel) * aNor;',
+    '  vCol = aCol; vUv = aUv; vSticker = aSticker;',
+    '  vec4 wp = uModel * vec4(aPos, 1.0);',
+    '  vWorld = wp.xyz;',
+    '  gl_Position = uProj * uView * wp;',
+    '}',
+  ].join('\n'),
+  frag: [
+    'precision highp float;',
+    'varying vec3 vNorW; varying vec3 vCol; varying vec2 vUv; varying float vSticker; varying vec3 vWorld;',
+    'uniform vec3 uLight; uniform vec3 uCam; uniform vec3 uAmbient; uniform vec3 uSpec;',
+    'void main(){',
+    '  vec3 n = normalize(vNorW);',
+    '  vec3 L = normalize(uLight);',
+    '  vec3 V = normalize(uCam - vWorld);',
+    '  float diff = max(dot(n, L), 0.0);',
+    '  vec3 base = pow(vCol, vec3(2.2));',
+    '  vec3 col; float alpha = 1.0;',
+    '  if (vSticker > 0.5) {',
+    '    vec2 p = (vUv - 0.5) * 2.0;',
+    '    vec2 halfSize = vec2(0.88);',
+    '    float r = 0.34;',
+    '    vec2 q = abs(p) - (halfSize - r);',
+    '    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;',
+    '    alpha = 1.0 - smoothstep(-0.02, 0.02, d);',
+    '    if (alpha < 0.02) discard;',
+    '    vec3 H = normalize(L + V);',
+    '    float spec = pow(max(dot(n, H), 0.0), 42.0);',
+    '    float border = 1.0 - smoothstep(-0.14, 0.02, d);',
+    '    col = base * (uAmbient + diff * 0.72);',
+    '    col *= 0.70 + 0.30 * border;',
+    '    col += uSpec * spec * 0.9;',
+    '  } else {',
+    '    col = base * (uAmbient + diff * 0.62);',
+    '  }',
+    '  col = pow(max(col, vec3(0.0)), vec3(0.4545));',
+    '  gl_FragColor = vec4(col, alpha);',
+    '}',
+  ].join('\n'),
+  floorVert: [
+    'attribute vec3 aPos;',
+    'uniform mat4 uProj; uniform mat4 uView;',
+    'varying vec3 vWorld;',
+    'void main(){',
+    '  vec4 wp = vec4(aPos, 1.0);',
+    '  vWorld = wp.xyz;',
+    '  gl_Position = uProj * uView * wp;',
+    '}',
+  ].join('\n'),
+  floorFrag: [
+    'precision highp float;',
+    'varying vec3 vWorld;',
+    'uniform vec3 uLight; uniform vec3 uCam;',
+    'void main(){',
+    '  vec3 base = pow(vec3(0.045, 0.058, 0.095), vec3(2.2));',
+    '  float d = length(vec2(vWorld.x * 1.22, vWorld.z * 1.38));',
+    '  float shadow = (1.0 - smoothstep(0.5, 2.55, d)) * 0.55;',
+    '  float vignette = (1.0 - smoothstep(3.0, 12.0, length(vec2(vWorld.x, vWorld.z)))) * 0.34 + 0.60;',
+    '  vec3 col = base * vignette * (1.0 - shadow);',
+    '  col = pow(max(col, vec3(0.0)), vec3(0.4545));',
+    '  gl_FragColor = vec4(col, 1.0);',
+    '}',
+  ].join('\n'),
+};
+
+function makeProgram(vs, fs) {
+  const compile = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      throw new Error('shader compile error (' + (type === gl.VERTEX_SHADER ? 'vertex' : 'fragment') + '): ' + gl.getShaderInfoLog(s));
+    }
+    return s;
+  };
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error('program link error: ' + gl.getProgramInfoLog(p));
+  }
+  return p;
+}
+
+function mat4FromRotPos(rot9, t, spin, hop) {
+  const m = new Float32Array(16);
+  for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) m[c * 4 + r] = rot9[r * 3 + c];
+  m[12] = t[0]; m[13] = t[1]; m[14] = t[2]; m[15] = 1;
+  if (!spin && !hop) return m;
+  const c = Math.cos(spin), sn = Math.sin(spin);
+  const s = new Float32Array(16);
+  s[0] = c; s[1] = 0; s[2] = -sn; s[3] = 0;
+  s[4] = 0; s[5] = 1; s[6] = 0; s[7] = 0;
+  s[8] = sn; s[9] = 0; s[10] = c; s[11] = 0;
+  s[12] = 0; s[13] = hop; s[14] = 0; s[15] = 1;
+  const out = new Float32Array(16);
+  for (let col = 0; col < 4; col++) {
+    for (let row = 0; row < 4; row++) {
+      let sum = 0;
+      for (let k = 0; k < 4; k++) sum += s[k * 4 + row] * m[col * 4 + k];
+      out[col * 4 + row] = sum;
+    }
+  }
+  return out;
+}
+
+function perspFromFov(fovyDeg, aspect, near, far) {
+  const f = 1.0 / Math.tan(fovyDeg * DEG / 2);
+  const m = new Float32Array(16);
+  m[0] = f / aspect; m[5] = f;
+  m[10] = -(far + near) / (far - near);
+  m[11] = -1;
+  m[14] = -2 * far * near / (far - near);
+  return m;
+}
+
+function viewFromBasis(camPos, right, up, fwd) {
+  const d = (v) => v[0] * camPos[0] + v[1] * camPos[1] + v[2] * camPos[2];
+  const rows = [
+    [right[0], right[1], right[2], -d(right)],
+    [up[0], up[1], up[2], -d(up)],
+    [-fwd[0], -fwd[1], -fwd[2], d(fwd)],
+    [0, 0, 0, 1],
+  ];
+  const m = new Float32Array(16);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) m[c * 4 + r] = rows[r][c];
+  return m;
+}
+
+// ---------- geometria 3D do corpo chanfrado ----------
+function cross3(a, b) { return [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]]; }
+function subV(a, b) { return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
+function normV(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; }
+
+function emitTriangle(pos, nor, desired, p0, p1, p2, n0, n1, n2) {
+  const g = cross3(subV(p1, p0), subV(p2, p0));
+  if (g[0]*desired[0] + g[1]*desired[1] + g[2]*desired[2] < 0) {
+    const t = p1; p1 = p2; p2 = t;
+    const tn = n1; n1 = n2; n2 = tn;
+  }
+  pos.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+  const nn0 = normV(n0), nn1 = normV(n1), nn2 = normV(n2);
+  nor.push(nn0[0], nn0[1], nn0[2], nn1[0], nn1[1], nn1[2], nn2[0], nn2[1], nn2[2]);
+}
+function emitQuad(pos, nor, desired, a, b, c, d, nA, nB, nC, nD) {
+  const finalDesired = desired || [
+    (nA[0]+nB[0]+nC[0]+nD[0])/4,
+    (nA[1]+nB[1]+nC[1]+nD[1])/4,
+    (nA[2]+nB[2]+nC[2]+nD[2])/4,
+  ];
+  emitTriangle(pos, nor, finalDesired, a, b, c, nA, nB, nC);
+  emitTriangle(pos, nor, finalDesired, a, c, d, nA, nC, nD);
+}
+
+function buildBodyGeometry() {
+  const h = HALF, r = 0.13, seg = 5, cornerSeg = 4;
+  const a = h - r;
+  const pos = [], nor = [];
+
+  // 6 faces planas
+  for (const s of [1, -1]) {
+    emitQuad(pos, nor, [s,0,0],
+      [s*h, -a, -a], [s*h, a, -a], [s*h, a, a], [s*h, -a, a],
+      [s,0,0], [s,0,0], [s,0,0], [s,0,0]);
+    emitQuad(pos, nor, [0,s,0],
+      [-a, s*h, -a], [a, s*h, -a], [a, s*h, a], [-a, s*h, a],
+      [0,s,0], [0,s,0], [0,s,0], [0,s,0]);
+    emitQuad(pos, nor, [0,0,s],
+      [-a, -a, s*h], [a, -a, s*h], [a, a, s*h], [-a, a, s*h],
+      [0,0,s], [0,0,s], [0,0,s], [0,0,s]);
+  }
+
+  // 12 arestas (chanfro em arco de 90°)
+  for (const axis of ['x', 'y', 'z']) {
+    for (const s1 of [1, -1]) for (const s2 of [1, -1]) {
+      for (let i = 0; i < seg; i++) {
+        const t0 = (i / seg) * Math.PI / 2;
+        const t1 = ((i + 1) / seg) * Math.PI / 2;
+        const c0 = Math.cos(t0), sn0 = Math.sin(t0);
+        const c1 = Math.cos(t1), sn1 = Math.sin(t1);
+        const zo = a;
+        if (axis === 'x') {
+          const n0 = [0, s1*c0, s2*sn0];
+          const n1 = [0, s1*c1, s2*sn1];
+          emitQuad(pos, nor, null,
+            [zo, s1*(h-r+r*c0), s2*(h-r+r*sn0)],
+            [zo, s1*(h-r+r*c1), s2*(h-r+r*sn1)],
+            [-zo, s1*(h-r+r*c1), s2*(h-r+r*sn1)],
+            [-zo, s1*(h-r+r*c0), s2*(h-r+r*sn0)],
+            n0, n1, n1, n0);
+        } else if (axis === 'y') {
+          const n0 = [s1*c0, 0, s2*sn0];
+          const n1 = [s1*c1, 0, s2*sn1];
+          emitQuad(pos, nor, null,
+            [s1*(h-r+r*c0), zo, s2*(h-r+r*sn0)],
+            [s1*(h-r+r*c1), zo, s2*(h-r+r*sn1)],
+            [s1*(h-r+r*c1), -zo, s2*(h-r+r*sn1)],
+            [s1*(h-r+r*c0), -zo, s2*(h-r+r*sn0)],
+            n0, n1, n1, n0);
+        } else {
+          const n0 = [s1*c0, s2*sn0, 0];
+          const n1 = [s1*c1, s2*sn1, 0];
+          emitQuad(pos, nor, null,
+            [s1*(h-r+r*c0), s2*(h-r+r*sn0), zo],
+            [s1*(h-r+r*c1), s2*(h-r+r*sn1), zo],
+            [s1*(h-r+r*c1), s2*(h-r+r*sn1), -zo],
+            [s1*(h-r+r*c0), s2*(h-r+r*sn0), -zo],
+            n0, n1, n1, n0);
+        }
+      }
+    }
+  }
+
+  // 8 cantos esféricos
+  for (const sx of [1, -1]) for (const sy of [1, -1]) for (const sz of [1, -1]) {
+    const cx = sx * a, cy = sy * a, cz = sz * a;
+    const iMax = cornerSeg, jMax = cornerSeg;
+    const grid = [];
+    for (let i = 0; i <= iMax; i++) {
+      const phi = (i / iMax) * Math.PI / 2;
+      for (let j = 0; j <= jMax; j++) {
+        const theta = (j / jMax) * Math.PI / 2;
+        const u = [sx * Math.sin(phi) * Math.cos(theta), sy * Math.sin(phi) * Math.sin(theta), sz * Math.cos(phi)];
+        grid.push({ p: [cx + r*u[0], cy + r*u[1], cz + r*u[2]], n: u });
+      }
+    }
+    for (let i = 0; i < iMax; i++) {
+      for (let j = 0; j < jMax; j++) {
+        const p00 = grid[i * (jMax+1) + j];
+        const p10 = grid[(i+1) * (jMax+1) + j];
+        const p11 = grid[(i+1) * (jMax+1) + j + 1];
+        const p01 = grid[i * (jMax+1) + j + 1];
+        emitQuad(pos, nor, null, p00.p, p10.p, p11.p, p01.p, p00.n, p10.n, p11.n, p01.n);
+      }
+    }
+  }
+
+  return { pos, nor };
+}
+
+// ---------- adesivo (quad local) ----------
+function stickerQuad(normal) {
+  let u, v;
+  if (normal[0] !== 0) { u = [0, 0, 1]; v = [0, 1, 0]; }
+  else if (normal[1] !== 0) { u = [1, 0, 0]; v = [0, 0, 1]; }
+  else { u = [1, 0, 0]; v = [0, 1, 0]; }
+  const a = 0.315;
+  const c = [normal[0] * (HALF + 0.018), normal[1] * (HALF + 0.018), normal[2] * (HALF + 0.018)];
+  const corners = [
+    [-a, -a], [a, -a], [a, a], [-a, a],
+  ];
+  return corners.map((k, i) => ({
+    p: [c[0] + u[0]*k[0] + v[0]*k[1], c[1] + u[1]*k[0] + v[1]*k[1], c[2] + u[2]*k[0] + v[2]*k[1]],
+    uv: [(k[0] + a) / (2 * a), (k[1] + a) / (2 * a)],
+    n: normal,
+    i,
+  }));
+}
+
+// geometria do adesivo para um cubie — retorna array de vértices {p,n,col,uv,flag}
+function buildStickerGeometry(cubie) {
+  const verts = [];
+  for (const sk of cubie.stickers) {
+    const col = FACE_COLOR[sk.color] || [0.5, 0.5, 0.5];
+    const quad = stickerQuad(sk.n);
+    const want = [sk.n[0], sk.n[1], sk.n[2]];
+    const p00 = quad[0], p10 = quad[1], p11 = quad[2], p01 = quad[3];
+    const tri = (a, b, c) => {
+      const g = cross3(subV(b.p, a.p), subV(c.p, a.p));
+      const wantDot = g[0] * want[0] + g[1] * want[1] + g[2] * want[2];
+      let x, y, z;
+      if (wantDot < 0) { x = a; y = c; z = b; } else { x = a; y = b; z = c; }
+      const nn = normV(sk.n);
+      for (const v of [x, y, z]) {
+        verts.push({ p: [v.p[0], v.p[1], v.p[2]], n: nn, col: col, uv: v.uv, flag: 1 });
+      }
+    };
+    tri(p00, p10, p11);
+    tri(p00, p11, p01);
+  }
+  return verts;
+}
+
+// ---------- buffers & inicialização GL 3D ----------
+const BODY_COLOR = [0.082, 0.085, 0.105];
+const AMBIENT = [0.107, 0.118, 0.181]; // linear
+const SPEC_COLOR = [0.893, 0.893, 1.0]; // linear
+const LIGHT_DIR = [-0.42, 0.78, 0.52]; // direção da luz (normalizada no shader)
+
+let bodyBuf = null, bodyCount = 0;
+let stickerBufs = []; // por cubie: { buf, count }
+let floorBuf = null, floorCount = 0;
+let progConfetti = null, confettiBuf = null;
+const ATTR = {};
+const U = {};
+
+function packedVerts(verts) {
+  const data = new Float32Array(verts.length * 12);
+  verts.forEach((v, i) => {
+    const o = i * 12;
+    data[o+0] = v.p[0]; data[o+1] = v.p[1]; data[o+2] = v.p[2];
+    data[o+3] = v.n[0]; data[o+4] = v.n[1]; data[o+5] = v.n[2];
+    data[o+6] = v.col[0]; data[o+7] = v.col[1]; data[o+8] = v.col[2];
+    data[o+9] = v.uv[0]; data[o+10] = v.uv[1]; data[o+11] = v.flag;
+  });
+  return data;
+}
+
+function makeBodyBuffer() {
+  const geo = buildBodyGeometry(); // { pos:flatFloats, nor:flatFloats }
+  const verts = [];
+  for (let i = 0; i < geo.pos.length / 3; i++) {
+    verts.push({
+      p: [geo.pos[i*3], geo.pos[i*3+1], geo.pos[i*3+2]],
+      n: [geo.nor[i*3], geo.nor[i*3+1], geo.nor[i*3+2]],
+      col: BODY_COLOR, uv: [0, 0], flag: 0,
+    });
+  }
+  return packedVerts(verts);
+}
+
+function makeFloorArray() {
+  // grande quad horizontal em y = -1.78 (piso discreto)
+  const y = -1.78, s = 55;
+  const data = new Float32Array(4 * 3 * 2); // 2 triângulos = 6 verts
+  const verts = [
+    [-s, y, -s], [s, y, -s], [s, y, s],
+    [-s, y, -s], [s, y, s], [-s, y, s],
+  ];
+  for (let i = 0; i < verts.length; i++) {
+    data[i*3+0] = verts[i][0]; data[i*3+1] = verts[i][1]; data[i*3+2] = verts[i][2];
+  }
+  return { data, count: verts.length };
+}
+
+function initGL(canvasElem) {
+  canvas = canvasElem;
+  try {
+    gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  } catch (e) { gl = null; }
+  if (!gl) return false;
+  try {
+    progBody = makeProgram(SHADERS.vert, SHADERS.frag);
+    progFloor = makeProgram(SHADERS.floorVert, SHADERS.floorFrag);
+  } catch (e) {
+    console.error(e);
+    return false;
+  }
+  ATTR.pos = gl.getAttribLocation(progBody, 'aPos');
+  ATTR.nor = gl.getAttribLocation(progBody, 'aNor');
+  ATTR.col = gl.getAttribLocation(progBody, 'aCol');
+  ATTR.uv = gl.getAttribLocation(progBody, 'aUv');
+  ATTR.sticker = gl.getAttribLocation(progBody, 'aSticker');
+  ATTR.fpos = gl.getAttribLocation(progFloor, 'aPos');
+  U.uProj = gl.getUniformLocation(progBody, 'uProj');
+  U.uView = gl.getUniformLocation(progBody, 'uView');
+  U.uModel = gl.getUniformLocation(progBody, 'uModel');
+  U.uLight = gl.getUniformLocation(progBody, 'uLight');
+  U.uCam = gl.getUniformLocation(progBody, 'uCam');
+  U.uAmbient = gl.getUniformLocation(progBody, 'uAmbient');
+  U.uSpec = gl.getUniformLocation(progBody, 'uSpec');
+  U.fProj = gl.getUniformLocation(progFloor, 'uProj');
+  U.fView = gl.getUniformLocation(progFloor, 'uView');
+  U.fLight = gl.getUniformLocation(progFloor, 'uLight');
+  U.fCam = gl.getUniformLocation(progFloor, 'uCam');
+  U.fAmbient = null; U.fSpec = null;
+
+  bodyBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bodyBuf);
+  const bodyData = makeBodyBuffer();
+  gl.bufferData(gl.ARRAY_BUFFER, bodyData, gl.STATIC_DRAW);
+  bodyCount = bodyData.length / 12;
+
+  stickerBufs = cubies.map(cubie => {
+    const verts = buildStickerGeometry(cubie);
+    const data = packedVerts(verts);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    return { buf, count: verts.length };
+  });
+
+  floorBuf = gl.createBuffer();
+  const floor = makeFloorArray();
+  gl.bindBuffer(gl.ARRAY_BUFFER, floorBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, floor.data, gl.STATIC_DRAW);
+  floorCount = floor.count;
+
+  // shader de confetti
+  progConfetti = makeProgram(
+    [
+      'attribute vec3 aPos; attribute vec2 aCorner; attribute vec3 aColor; attribute float aSize; attribute float aAlpha;',
+      'uniform mat4 uProj; uniform mat4 uView; uniform vec3 uRight; uniform vec3 uUp;',
+      'varying vec4 vCol;',
+      'void main(){',
+      '  vec3 world = aPos + uRight * (aCorner.x * aSize) + uUp * (aCorner.y * aSize);',
+      '  vCol = vec4(aColor, aAlpha);',
+      '  gl_Position = uProj * uView * vec4(world, 1.0);',
+      '}',
+    ].join('\n'),
+    [
+      'precision mediump float;',
+      'varying vec4 vCol;',
+      'void main(){ gl_FragColor = vCol; }',
+    ].join('\n')
+  );
+  U.cProj = gl.getUniformLocation(progConfetti, 'uProj');
+  U.cView = gl.getUniformLocation(progConfetti, 'uView');
+  U.cRight = gl.getUniformLocation(progConfetti, 'uRight');
+  U.cUp = gl.getUniformLocation(progConfetti, 'uUp');
+  ATTR.cPos = gl.getAttribLocation(progConfetti, 'aPos');
+  ATTR.cCorner = gl.getAttribLocation(progConfetti, 'aCorner');
+  ATTR.cColor = gl.getAttribLocation(progConfetti, 'aColor');
+  ATTR.cSize = gl.getAttribLocation(progConfetti, 'aSize');
+  ATTR.cAlpha = gl.getAttribLocation(progConfetti, 'aAlpha');
+  confettiBuf = gl.createBuffer();
+
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LESS);
+
+
+  gl.enable(gl.CULL_FACE);
+  gl.cullFace(gl.BACK);
+  gl.frontFace(gl.CCW);
+  gl.clearColor(0, 0, 0, 1);
+  glOk = true;
+  return true;
+}
+
+function bindBodyAttribs(buf, count) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  const stride = 48;
+  gl.enableVertexAttribArray(ATTR.pos);
+  gl.vertexAttribPointer(ATTR.pos, 3, gl.FLOAT, false, stride, 0);
+  gl.enableVertexAttribArray(ATTR.nor);
+  gl.vertexAttribPointer(ATTR.nor, 3, gl.FLOAT, false, stride, 12);
+  gl.enableVertexAttribArray(ATTR.col);
+  gl.vertexAttribPointer(ATTR.col, 3, gl.FLOAT, false, stride, 24);
+  gl.enableVertexAttribArray(ATTR.uv);
+  gl.vertexAttribPointer(ATTR.uv, 2, gl.FLOAT, false, stride, 36);
+  gl.enableVertexAttribArray(ATTR.sticker);
+  gl.vertexAttribPointer(ATTR.sticker, 1, gl.FLOAT, false, stride, 44);
+}
+
+function glCommonUniforms(view, proj, camPos) {
+  gl.uniformMatrix4fv(U.uView, false, view);
+  gl.uniformMatrix4fv(U.uProj, false, proj);
+  gl.uniform3fv(U.uLight, LIGHT_DIR);
+  gl.uniform3fv(U.uCam, camPos);
+  gl.uniform3fv(U.uAmbient, AMBIENT);
+  gl.uniform3fv(U.uSpec, SPEC_COLOR);
+}
+
+function drawFloor(view, proj, camPos) {
+  gl.useProgram(progFloor);
+  gl.disable(gl.CULL_FACE);
+  gl.uniformMatrix4fv(U.fView, false, view);
+  gl.uniformMatrix4fv(U.fProj, false, proj);
+  gl.uniform3fv(U.fLight, LIGHT_DIR);
+  gl.uniform3fv(U.fCam, camPos);
+  gl.bindBuffer(gl.ARRAY_BUFFER, floorBuf);
+  gl.enableVertexAttribArray(ATTR.fpos);
+  gl.vertexAttribPointer(ATTR.fpos, 3, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, floorCount);
+  gl.enable(gl.CULL_FACE);
+}
+
+function drawCubie(index, modelMatrix) {
+  gl.useProgram(progBody);
+  gl.disable(gl.BLEND);
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  gl.uniformMatrix4fv(U.uModel, false, modelMatrix);
+  glCommonUniforms(cachedView, cachedProj, cachedCam);
+  bindBodyAttribs(bodyBuf, bodyCount);
+  gl.drawArrays(gl.TRIANGLES, 0, bodyCount);
+
+  // adesivos (passagem transparente)
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  const sb = stickerBufs[index];
+  bindBodyAttribs(sb.buf, sb.count);
+  gl.drawArrays(gl.TRIANGLES, 0, sb.count);
+  gl.disable(gl.BLEND);
+  gl.depthMask(true);
+}
+
+// estado do render atual (setado pelo loop principal)
+let cachedView = null, cachedProj = null, cachedCam = null;
+
+// ---------- confetti 3D ----------
+let confettiVAOUsed = false;
+function drawConfetti(right, up, view, proj) {
+  if (confetti.length === 0 || !glOk) return;
+  gl.useProgram(progConfetti);
+  gl.uniformMatrix4fv(U.cProj, false, proj);
+  gl.uniformMatrix4fv(U.cView, false, view);
+  gl.uniform3fv(U.cRight, right);
+  gl.uniform3fv(U.cUp, up);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  gl.disable(gl.CULL_FACE);
+  const n = confetti.length;
+  const verts = new Float32Array(n * 4 * 11);
+  for (let i = 0; i < n; i++) {
+    const p = confetti[i];
+    const alpha = clamp(1 - p.t / p.life, 0, 1) * 0.95;
+    // 4 corners de um quad (billboard rotacionado)
+    const base = [
+      [-1, -1], [1, -1], [1, 1], [-1, 1],
+    ];
+    const rot = p.rot;
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+    for (let c = 0; c < 4; c++) {
+      const raw = base[c];
+      const rx = raw[0] * cr - raw[1] * sr;
+      const ry = raw[0] * sr + raw[1] * cr;
+      const vi = (i * 4 + c) * 11;
+      verts[vi + 0] = p.x;
+      verts[vi + 1] = p.y;
+      verts[vi + 2] = p.z;
+      verts[vi + 3] = rx;
+      verts[vi + 4] = ry;
+      verts[vi + 5] = p.color[0];
+      verts[vi + 6] = p.color[1];
+      verts[vi + 7] = p.color[2];
+      verts[vi + 8] = p.size;
+      verts[vi + 9] = alpha;
+      verts[vi + 10] = 0;
+    }
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, confettiBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+  const stride = 11 * 4;
+  gl.enableVertexAttribArray(ATTR.cPos);
+  gl.vertexAttribPointer(ATTR.cPos, 3, gl.FLOAT, false, stride, 0);
+  gl.enableVertexAttribArray(ATTR.cCorner);
+  gl.vertexAttribPointer(ATTR.cCorner, 2, gl.FLOAT, false, stride, 12);
+  gl.enableVertexAttribArray(ATTR.cColor);
+  gl.vertexAttribPointer(ATTR.cColor, 3, gl.FLOAT, false, stride, 20);
+  gl.enableVertexAttribArray(ATTR.cSize);
+  gl.vertexAttribPointer(ATTR.cSize, 1, gl.FLOAT, false, stride, 32);
+  gl.enableVertexAttribArray(ATTR.cAlpha);
+  gl.vertexAttribPointer(ATTR.cAlpha, 1, gl.FLOAT, false, stride, 36);
+  gl.drawArrays(gl.TRIANGLE_FAN, 0, n * 4);
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  gl.disable(gl.BLEND);
+  gl.depthMask(true);
+}
+
+
+// ---------- Câmera / órbita ----------
+const CAM_DEFAULTS = { yaw: 0.62, pitch: 0.38, dist: 6.9 };
+const cam = {
+  yaw: CAM_DEFAULTS.yaw, pitch: CAM_DEFAULTS.pitch, dist: CAM_DEFAULTS.dist,
+  targetYaw: CAM_DEFAULTS.yaw, targetPitch: CAM_DEFAULTS.pitch, targetDist: CAM_DEFAULTS.dist,
+  yawVel: 0, pitchVel: 0,
+  tween: null, // {fromYaw, fromPitch, fromDist, toYaw, toPitch, toDist, t0, dur}
+};
+
+function camPosFrom(yaw, pitch, dist) {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return [
+    dist * cp * Math.sin(yaw),
+    dist * sp,
+    dist * cp * Math.cos(yaw),
+  ];
+}
+
+function computeCamera() {
+  const camPos = camPosFrom(cam.yaw, cam.pitch, cam.dist);
+  const fwd = normV([-camPos[0], -camPos[1], -camPos[2]]);
+  const right = normV(cross3(fwd, [0, 1, 0]));
+  const up = normV(cross3(right, fwd));
+  return { camPos, fwd, right, up };
+}
+
+function makeViewProj(aspect) {
+  const { camPos, fwd, right, up } = computeCamera();
+  const view = viewFromBasis(camPos, right, up, fwd);
+  const proj = perspFromFov(35, aspect, 0.1, 60);
+  return { view, proj, camPos, right, up, fwd };
+}
+
+function updateCamera(dt) {
+  if (cam.tween) {
+    const t = (performance.now() - cam.tween.t0) / cam.tween.dur;
+    if (t >= 1) {
+      cam.targetYaw = cam.tween.toYaw; cam.targetPitch = cam.tween.toPitch; cam.targetDist = cam.tween.toDist;
+      cam.tween = null;
+    } else {
+      const e = easeInOutCubic(t);
+      cam.targetYaw = lerp(cam.tween.fromYaw, cam.tween.toYaw, e);
+      cam.targetPitch = lerp(cam.tween.fromPitch, cam.tween.toPitch, e);
+      cam.targetDist = lerp(cam.tween.fromDist, cam.tween.toDist, e);
+    }
+  }
+  // inércia da órbita
+  if (cam.yawVel || cam.pitchVel) {
+    cam.targetYaw += cam.yawVel * dt;
+    cam.targetPitch = clamp(cam.targetPitch + cam.pitchVel * dt, -1.35, 1.35);
+    const decay = Math.exp(-3.4 * dt);
+    cam.yawVel *= decay; cam.pitchVel *= decay;
+    if (Math.abs(cam.yawVel) < 0.0008) cam.yawVel = 0;
+    if (Math.abs(cam.pitchVel) < 0.0008) cam.pitchVel = 0;
+  }
+  const k = Math.min(1, dt * 15);
+  cam.yaw += (cam.targetYaw - cam.yaw) * k;
+  cam.pitch += (cam.targetPitch - cam.pitch) * k;
+  cam.dist += (cam.targetDist - cam.dist) * Math.min(1, dt * 10);
+}
+
+function centerCamera() {
+  cam.tween = {
+    fromYaw: cam.targetYaw, fromPitch: cam.targetPitch, fromDist: cam.targetDist,
+    toYaw: CAM_DEFAULTS.yaw, toPitch: CAM_DEFAULTS.pitch, toDist: CAM_DEFAULTS.dist,
+    t0: performance.now(), dur: 550,
+  };
+  cam.yawVel = 0; cam.pitchVel = 0;
+}
+
+function screenPointToRay(clientX, clientY, canvasRect) {
+  // retorno {origin, dir, right, up, fwd, camPos}
+  const W = canvasRect.width, H = canvasRect.height;
+  const ndcX = ((clientX - canvasRect.left) / W) * 2 - 1;
+  const ndcY = -(((clientY - canvasRect.top) / H) * 2 - 1);
+  const aspect = W / H;
+  const fovTan = Math.tan(35 * DEG / 2);
+  const { camPos, fwd, right, up } = computeCamera();
+  const dir = normV([
+    fwd[0] + right[0] * ndcX * fovTan * aspect + up[0] * ndcY * fovTan,
+    fwd[1] + right[1] * ndcX * fovTan * aspect + up[1] * ndcY * fovTan,
+    fwd[2] + right[2] * ndcX * fovTan * aspect + up[2] * ndcY * fovTan,
+  ]);
+  return { origin: camPos, dir, right, up, fwd, camPos };
+}
+
+function projectScreen(p3) {
+  // projeta ponto 3D da câmera-mundo para "tela" relativa (canvas px)
+  const { camPos, right, up, fwd } = computeCamera();
+  const d = [p3[0] - camPos[0], p3[1] - camPos[1], p3[2] - camPos[2]];
+  const depth = d[0] * fwd[0] + d[1] * fwd[1] + d[2] * fwd[2];
+  const sx = (d[0] * right[0] + d[1] * right[1] + d[2] * right[2]) / depth;
+  const sy = (d[0] * up[0] + d[1] * up[1] + d[2] * up[2]) / depth;
+  return { x: sx, y: sy, depth };
+}
+
+let gesture = null;
+// ---------- raycast e gesto de rotação de camada ----------
+function transpose3(m) {
+  return [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+}
+const FACE_NAME_REVERSE = { x: 0, y: 1, z: 2 };
+
+function inPlane(v, axis) {
+  const d = v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2];
+  const p = [v[0] - axis[0] * d, v[1] - axis[1] * d, v[2] - axis[2] * d];
+  const l = Math.hypot(p[0], p[1], p[2]);
+  return l < 0.05 ? null : [p[0] / l, p[1] / l, p[2] / l];
+}
+
+// matriz renderizada de um cubie (inclui animação de giro)
+function getRenderedPose(index, now) {
+  const cubie = cubies[index];
+
+  // gesto de rotação manual (arraste) — renderiza a partir do snapshot do gesto
+  if (gesture && gesture.snapshot) {
+    const axisIdx = FACE_NAME[gesture.axis];
+    const snap = gesture.snapshot[index];
+    if (snap && snap.pos[axisIdx] === gesture.slab) {
+      const ang = currentGestureAngle(now);
+      const rm = rotMat(gesture.axis, ang / DEG);
+      return { pos: matVec(rm, snap.pos), rot: matMul(rm, snap.rot) };
+    }
+    return { pos: cubie.pos, rot: cubie.rot };
+  }
+
+  // animação ativa — renderiza a partir do snapshot do move (estado antes do move)
+  if (activeAnim) {
+    const spec = activeAnim.spec;
+    const axisIdx = FACE_NAME[spec.axis];
+    const snap = spec.snapshot[index];
+    if (snap && snap.pos[axisIdx] === spec.layer) {
+      const t = clamp((now - activeAnim.t0) / spec.dur, 0, 1);
+      const ang = spec.fromAngle + (spec.toAngle - spec.fromAngle) * easeInOutCubic(t);
+      const rm = rotMat(spec.axis, ang / DEG);
+      return { pos: matVec(rm, snap.pos), rot: matMul(rm, snap.rot) };
+    }
+    // cubie fora da camada animada — estado antes da primeira animação pendente
+    if (snap) return { pos: snap.pos, rot: snap.rot };
+    return { pos: cubie.pos, rot: cubie.rot };
+  }
+
+  // fila sem animação ativa (entre frames) — estado antes do próximo move
+  if (moveQueue.length > 0) {
+    const snap = moveQueue[0].snapshot[index];
+    if (snap) return { pos: snap.pos, rot: snap.rot };
+  }
+
+  return { pos: cubie.pos, rot: cubie.rot };
+}
+
+function cubieWorldPos(index, now) {
+  const pose = getRenderedPose(index, now);
+  return [pose.pos[0] * CELL, pose.pos[1] * CELL, pose.pos[2] * CELL];
+}
+
+function rayBoxLocal(origin, dir, half) {
+  let tMin = 0, tMax = Infinity, entryAxis = -1;
+  for (let a = 0; a < 3; a++) {
+    const o = origin[a], d = dir[a];
+    if (Math.abs(d) < 1e-9) {
+      if (o < -half || o > half) return null;
+    } else {
+      let t1 = (-half - o) / d, t2 = (half - o) / d;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      if (t1 > tMin) entryAxis = a;
+      tMin = Math.max(tMin, t1);
+      tMax = Math.min(tMax, t2);
+      if (tMin > tMax) return null;
+    }
+  }
+  const hit = [origin[0] + dir[0] * tMin, origin[1] + dir[1] * tMin, origin[2] + dir[2] * tMin];
+  return { entryAxis, hit };
+}
+
+function raycastScene(clientX, clientY) {
+  if (!glOk) return null;
+  const rect = canvas.getBoundingClientRect();
+  const ray = screenPointToRay(clientX, clientY, rect);
+  const now = performance.now();
+  let best = null;
+  for (let i = 0; i < cubies.length; i++) {
+    const pose = getRenderedPose(i, now);
+    const mp = [pose.pos[0] * CELL, pose.pos[1] * CELL, pose.pos[2] * CELL];
+    const rot = pose.rot;
+    const rotT = transpose3(rot);
+    const lo = [
+      rotT[0] * (ray.origin[0] - mp[0]) + rotT[1] * (ray.origin[1] - mp[1]) + rotT[2] * (ray.origin[2] - mp[2]),
+      rotT[3] * (ray.origin[0] - mp[0]) + rotT[4] * (ray.origin[1] - mp[1]) + rotT[5] * (ray.origin[2] - mp[2]),
+      rotT[6] * (ray.origin[0] - mp[0]) + rotT[7] * (ray.origin[1] - mp[1]) + rotT[8] * (ray.origin[2] - mp[2]),
+    ];
+    const ld = [
+      rotT[0] * ray.dir[0] + rotT[1] * ray.dir[1] + rotT[2] * ray.dir[2],
+      rotT[3] * ray.dir[0] + rotT[4] * ray.dir[1] + rotT[5] * ray.dir[2],
+      rotT[6] * ray.dir[0] + rotT[7] * ray.dir[1] + rotT[8] * ray.dir[2],
+    ];
+    const hitLocal = rayBoxLocal(lo, ld, HALF);
+    if (!hitLocal) continue;
+    const entryAxis = hitLocal.entryAxis;
+    const hitPoint = hitLocal.hit;
+    const faceSign = hitPoint[entryAxis] > 0 ? 1 : -1;
+    const localNormal = [0, 0, 0];
+    localNormal[entryAxis] = faceSign;
+    const entryW = matVec(rot, hitPoint);
+    const worldDist2 = Math.hypot(ray.origin[0] - (mp[0] + entryW[0]), ray.origin[1] - (mp[1] + entryW[1]), ray.origin[2] - (mp[2] + entryW[2]));
+    if (best && worldDist2 >= best.dist) continue;
+
+    // verificar se a face atingida tem um adesivo
+    const sticker = cubies[i].stickers.find(sk => {
+      const n = sk.n;
+      return n[0] === localNormal[0] && n[1] === localNormal[1] && n[2] === localNormal[2];
+    });
+    // verifica a 2D: ponto hit vs faixa do adesivo
+    let stickerHit = false;
+    if (sticker) {
+      const u = stickerBasisOf(sticker)[0];
+      const v = stickerBasisOf(sticker)[1];
+      // ponto do hit local (no plano da face, ex.: |coord| = HALF)
+      // coordenadas 2D relativas ao centro da face (face normal em local)
+      // face center local = 0,0,0 projected; rel = hit local projected on u/v
+      const relU = hitPoint[0] * u[0] + hitPoint[1] * u[1] + hitPoint[2] * u[2];
+      const relV = hitPoint[0] * v[0] + hitPoint[1] * v[1] + hitPoint[2] * v[2];
+      stickerHit = Math.abs(relU) <= 0.345 && Math.abs(relV) <= 0.345;
+    }
+    const worldNormal = roundV(matVec(rot, localNormal));
+    const worldAxisIdx = worldNormal[0] !== 0 ? 0 : worldNormal[1] !== 0 ? 1 : 2;
+    const axisName = worldAxisIdx === 0 ? 'x' : worldAxisIdx === 1 ? 'y' : 'z';
+    const slab = worldNormal[worldAxisIdx];
+    best = {
+      cubieIndex: i,
+      axis: axisName,
+      slab,
+      worldNormal,
+      hitWorld: [mp[0] + entryW[0], mp[1] + entryW[1], mp[2] + entryW[2]],
+      dist: worldDist2,
+      stickerHit,
+      hitPointLocal: hitPoint,
+    };
+  }
+  return best;
+}
+
+// base de eixos do adesivo (para eixo z face / y face etc.)
+function stickerBasisOf(sticker) {
+  const n = sticker.n;
+  if (n[0] !== 0) return [[0, 0, 1], [0, 1, 0]];
+  if (n[1] !== 0) return [[1, 0, 0], [0, 0, 1]];
+  return [[1, 0, 0], [0, 1, 0]];
+}
+
+// constrói o gesto de rotação de camada
+function makeGesture(hit, clientX, clientY) {
+  const { right, up } = computeCamera();
+  const axis = hit.axis;
+  const axisVec = axis === 'x' ? [1, 0, 0] : axis === 'y' ? [0, 1, 0] : [0, 0, 1];
+  // tangent: cross(axis, H) relativo ao centro
+  const h = hit.hitWorld;
+  let t = cross3(axisVec, [h[0], h[1], h[2]]);
+  if (Math.hypot(t[0], t[1], t[2]) < 0.25) {
+    // degenerado (adesivo no eixo) — fallback: projeção da direita da câmera no plano
+    const ref = inPlane(right, axisVec) || inPlane([0, 0, 1], axisVec) || [1, 0, 0];
+    t = cross3(axisVec, ref);
+  }
+  const s2d = [t[0] * right[0] + t[1] * right[1] + t[2] * right[2],
+               -(t[0] * up[0] + t[1] * up[1] + t[2] * up[2])];
+  const mag = Math.hypot(s2d[0], s2d[1]);
+  const screenTangent = mag > 0.05 ? [s2d[0] / mag, s2d[1] / mag] : [0, 1];
+  return {
+    cubieIndex: hit.cubieIndex,
+    axis,
+    slab: hit.slab,
+    angle: 0,
+    screenTangent,
+    screenTangentMag: Math.max(mag, 1e-3),
+    lastX: clientX,
+    lastY: clientY,
+    snapshot: snapshot(cubies),
+    snapping: null,
+    snappingT0: 0,
+    snappingFrom: 0,
+    snappingTo: 0,
+    snappingDur: 0,
+  };
+}
+
+function currentGestureAngle(now) {
+  if (!gesture) return 0;
+  if (gesture.snapping) {
+    const t = clamp((now - gesture.snappingT0) / gesture.snappingDur, 0, 1);
+    return lerp(gesture.snappingFrom, gesture.snappingTo, easeInOutCubic(t));
+  }
+  return gesture.angle;
+}
+
+function updateGesture(clientX, clientY) {
+  if (!gesture) return;
+  const g = gesture;
+  const dx = clientX - g.lastX, dy = clientY - g.lastY;
+  g.lastX = clientX; g.lastY = clientY;
+  const dot = dx * g.screenTangent[0] + dy * g.screenTangent[1];
+  // escala: pixel -> radiano (kappa aprox.)
+  g.angle = clamp(g.angle + dot * 0.0145, -2.4, 2.4);
+  if (g.snapping) g.snapping = null; // cancela snap-back se arrastar de novo
+}
+
+// encerra o gesto — commita ou desfaz
+function finishGesture(commit) {
+  if (!gesture) return;
+  const g = gesture; gesture = null;
+  if (commit && Math.abs(g.angle) >= Math.PI / 4) {
+    // enqueue da rotação de camada
+    const toAngle = (g.angle >= 0 ? 1 : -1) * (Math.PI / 2);
+    const fromAngle = g.angle;
+    const spec = {
+      axis: g.axis, layer: g.slab, angleDeg: toAngle / DEG, fromAngle: fromAngle,
+      dur: 200, fromUser: true, snapBack: false,
+    };
+    enqueueMove(spec);
+  } else if (Math.abs(g.angle) > 0.02) {
+    // snap de volta visualmente
+    startSnapBack(g);
+  } else {
+    processQueue();
+  }
+}
+
+// snap back visual (sem lógica) — renderização contínua
+function startSnapBack(g) {
+  gesture = {
+    cubieIndex: g.cubieIndex, axis: g.axis, slab: g.slab,
+    angle: g.angle, screenTangent: g.screenTangent, screenTangentMag: 1,
+    lastX: 0, lastY: 0, snapshot: g.snapshot,
+    snapping: true, snappingT0: performance.now(),
+    snappingFrom: g.angle, snappingTo: 0, snappingDur: 150,
+  };
+}
+
+// snap back visual terminou
+function updateSnapBack(now) {
+  if (!gesture || !gesture.snapping) return;
+  if (now - gesture.snappingT0 >= gesture.snappingDur) {
+    gesture = null;
+    processQueue();
+  }
+}
+
+// ---------- Animação / histórico / cronômetro / vitória ----------
+let activeAnim = null;     // { spec, t0 }
+let moveQueue = [];
+let history = [];           // [{ spec, pre, post }]
+let redoStack = [];
+let moveCount = 0;
+let scrambled = false;
+let timerRunning = false;
+let timerStart = 0, timerAccum = 0;
+let winShown = false;
+let bestTime = null;
+let winSpin = null;      // { t0, dur } // vitória visual
+const confetti = [];     // partículas de vitória
+
+try { bestTime = (() => { const v = localStorage.getItem('cubo3x3x3.best'); return v ? +v : null; })(); } catch (e) { bestTime = null; }
+
+function startTimerIfNeeded() {
+  if (timerRunning) return;
+  timerRunning = true;
+  timerStart = performance.now();
+}
+function stopTimer() {
+  if (!timerRunning) return;
+  timerRunning = false;
+  timerAccum += performance.now() - timerStart;
+}
+function resetTimer() {
+  timerRunning = false; timerAccum = 0; timerStart = 0;
+}
+function elapsedMs() {
+  return timerAccum + (timerRunning ? performance.now() - timerStart : 0);
+}
+
+function enqueueMove(spec) {
+  const pre = snapshot(cubies);
+  applyMoveByAxis(cubies, spec.axis, spec.layer, spec.angleDeg * DEG);
+  if (!isSolved(cubies)) { winShown = false; hideBanner(); }
+  if (!spec.skipHistory) {
+    history.push({ spec: { axis: spec.axis, layer: spec.layer, angleDeg: spec.angleDeg }, pre: pre, post: snapshot(cubies) });
+    redoStack = [];
+  }
+  if (spec.fromUser) {
+    moveCount += 1;
+    startTimerIfNeeded();
+  }
+  // cronômetro para quando o cubo é resolvido (lógica já aplicada)
+  if (isSolved(cubies)) stopTimer();
+  moveQueue.push(Object.assign({ fromAngle: 0, dur: 240, toAngle: spec.angleDeg * DEG }, spec, { snapshot: pre }));
+  processQueue();
+  updatePanel();
+}
+
+function processQueue() {
+  if (gesture) return;            // gesto em andamento — espera acabar
+  if (activeAnim) return;
+  if (moveQueue.length === 0) return;
+  const spec = moveQueue.shift();
+  activeAnim = { spec, t0: performance.now() };
+}
+
+function tickAnim(now) {
+  if (!activeAnim) return;
+  const t = (now - activeAnim.t0) / activeAnim.spec.dur;
+  if (t >= 1) {
+    activeAnim = null;
+    if (moveQueue.length > 0) processQueue();
+    else afterAllMovesDone();
+  }
+}
+
+function afterAllMovesDone() {
+  updatePanel();
+  checkWin();
+}
+
+function cancelAnims() {
+  activeAnim = null;
+  moveQueue = [];
+  if (gesture) gesture = null;
+  winSpin = null;
+}
+
+function undoMove() {
+  if (!history.length) return false;
+  cancelAnims();
+  const entry = history.pop();
+  redoStack.push(entry);
+  restore(cubies, entry.pre);
+  winShown = false;
+  hideBanner();
+  updatePanel();
+  return true;
+}
+function redoMove() {
+  if (!redoStack.length) return false;
+  cancelAnims();
+  const entry = redoStack.pop();
+  history.push(entry);
+  restore(cubies, entry.post);
+  winShown = false;
+  hideBanner();
+  updatePanel();
+  return true;
+}
+
+// movimentos de embaralhar
+function scramble(durationEach) {
+  cancelAnims();
+  history = []; redoStack = [];
+  moveCount = 0;
+  resetTimer();
+  winShown = false;
+  hideBanner();
+  winSpin = null;
+  const moves = [];
+  let prevFace = '';
+  for (let i = 0; i < 25; i++) {
+    const faces = ['U','D','L','R','F','B'].filter(f => f !== prevFace);
+    const face = faces[Math.floor(Math.random() * faces.length)];
+    const sign = Math.random() < 0.5 ? 1 : -1;
+    moves.push({ face, sign });
+    prevFace = face;
+  }
+  for (const m of moves) {
+    const [axis, s] = AXIS_SIGN[m.face];
+    const angle = -90 * s * m.sign;
+    enqueueMove({ axis, layer: s, angleDeg: angle, dur: durationEach || 115, fromUser: false, fromAngle: 0 });
+  }
+  scrambled = true;
+  updatePanel();
+}
+
+function solveFromHistory() {
+  if (isSolved(cubies)) return;
+  cancelAnims();
+  const moves = history.map(e => e.spec);
+  const preSolve = snapshot(cubies);
+  const preSolveSolved = isSolved(cubies);
+  history = [];
+  redoStack = [];
+  for (let i = moves.length - 1; i >= 0; i--) {
+    const m = moves[i];
+    if (!m) continue;
+    enqueueMove({ axis: m.axis, layer: m.layer, angleDeg: -m.angleDeg, dur: 165, fromUser: false, skipHistory: true, fromAngle: 0 });
+  }
+  const postSolve = snapshot(cubies);
+  history = [{ spec: null, pre: preSolve, post: postSolve }];
+  winShown = false; // a vitória é re-avaliada após a animação de resolução
+}
+
+function resetToSolved() {
+  cancelAnims();
+  cubies = buildCubies();
+  history = []; redoStack = [];
+  moveCount = 0;
+  resetTimer();
+  winShown = false;
+  hideBanner();
+  winSpin = null;
+  scrambled = false;
+  updatePanel();
+}
+
+function checkWin() {
+  if (winShown) return;
+  if (!isSolved(cubies)) return;
+  // só celebra se o usuário realmente fez movimentos desde o embaralhar
+  if (moveCount === 0 && !timerRunning) return;
+  stopTimer();
+  winShown = true;
+  const t = elapsedMs();
+  const prev = bestTime;
+  if (!prev || t < prev) {
+    bestTime = t;
+    try { localStorage.setItem('cubo3x3x3.best', String(t)); } catch (e) { /* ignore */ }
+  }
+  showBanner(t);
+  startWinSpin();
+  emitConfetti();
+  updatePanel();
+}
+
+function formatTime(ms) {
+  const t = ms / 1000;
+  const m = Math.floor(t / 60);
+  const s = Math.floor(t % 60);
+  const d = Math.floor((t * 10) % 10);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${d}`;
+}
+
+// ---------- Entrada (pointer / wheel / teclado) ----------
+const input = {
+  pointers: new Map(),
+  mode: 'idle',          // 'orbit' | 'gesture' | 'pinch'
+  orbit: null,
+  lastPinch: 0,
+};
+
+function attachInputHandlers(canvas) {
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+    const x = e.clientX, y = e.clientY;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    input.pointers.set(e.pointerId, { x, y });
+
+    if (input.pointers.size === 2) {
+      input.mode = 'pinch';
+      if (gesture) gesture = null;
+      const [p1, p2] = [...input.pointers.values()];
+      input.lastPinch = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      cam.yawVel = 0; cam.pitchVel = 0;
+      return;
+    }
+    if (input.pointers.size > 2) return;
+
+    if (gesture && gesture.snapping) gesture = null; // cancela snap-back residual
+
+    if (activeAnim || winSpin) {
+      input.mode = 'orbit';
+      input.orbit = { lastX: x, lastY: y, lastT: performance.now() };
+      cam.yawVel = 0; cam.pitchVel = 0;
+      return;
+    }
+    const hit = raycastScene(x, y);
+    if (hit && hit.stickerHit) {
+      input.mode = 'gesture';
+      gesture = makeGesture(hit, x, y);
+      cam.yawVel = 0; cam.pitchVel = 0;
+    } else {
+      input.mode = 'orbit';
+      input.orbit = { lastX: x, lastY: y, lastT: performance.now() };
+      cam.yawVel = 0; cam.pitchVel = 0;
+    }
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (!input.pointers.has(e.pointerId)) return;
+    input.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (input.mode === 'pinch') {
+      if (input.pointers.size >= 2) {
+        const [p1, p2] = [...input.pointers.values()];
+        const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+        if (input.lastPinch > 0 && d > 0) {
+          cam.targetDist = clamp(cam.targetDist * input.lastPinch / d, 4.2, 14.5);
+        }
+        input.lastPinch = d;
+      }
+      return;
+    }
+
+    if (input.mode === 'gesture' && gesture) {
+      updateGesture(e.clientX, e.clientY);
+      return;
+    }
+
+    if (input.mode === 'orbit' && input.orbit) {
+      const o = input.orbit;
+      const now = performance.now();
+      const dt = Math.max(1, now - o.lastT) / 1000;
+      const dx = e.clientX - o.lastX, dy = e.clientY - o.lastY;
+      cam.targetYaw -= dx * 0.0062;
+      cam.targetPitch = clamp(cam.targetPitch + dy * 0.0062, -1.35, 1.35);
+      cam.yawVel = cam.yawVel * 0.55 + (-dx * 0.0062 / dt) * 0.45;
+      cam.pitchVel = cam.pitchVel * 0.55 + (dy * 0.0062 / dt) * 0.45;
+      o.lastX = e.clientX; o.lastY = e.clientY; o.lastT = now;
+      return;
+    }
+  });
+
+  function endPointer(e) {
+    input.pointers.delete(e.pointerId);
+    if (input.mode === 'pinch') {
+      if (input.pointers.size === 1) {
+        const [id, p] = [...input.pointers.entries()][0];
+        input.mode = 'orbit';
+        input.orbit = { lastX: p.x, lastY: p.y, lastT: performance.now() };
+        cam.yawVel = 0; cam.pitchVel = 0;
+      } else {
+        input.mode = 'idle';
+        input.orbit = null;
+      }
+      return;
+    }
+    if (input.mode === 'gesture') {
+      input.mode = 'idle';
+      finishGesture(true);
+      return;
+    }
+    if (input.mode === 'orbit') {
+      input.mode = 'idle';
+      input.orbit = null;
+    }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const d = e.deltaY;
+    cam.targetDist = clamp(cam.targetDist * Math.exp(d * 0.0011), 4.2, 14.5);
+  }, { passive: false });
+
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  window.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'z') { e.preventDefault(); if (e.shiftKey) redoMove(); else undoMove(); }
+      if (k === 'y') { e.preventDefault(); redoMove(); }
+      return;
+    }
+    if (e.key === ' ') { e.preventDefault(); scramble(); return; }
+    const key = e.key.toUpperCase();
+    if (!'UDRFLB'.includes(key)) return;
+    e.preventDefault();
+    const mult = e.shiftKey ? -1 : 1;
+    const [axis, s] = AXIS_SIGN[key];
+    const angle = -90 * s * mult;
+    enqueueMove({ axis, layer: s, angleDeg: angle, dur: 240, fromUser: true, fromAngle: 0 });
+    markMoveButton(key, e.shiftKey);
+  });
+}
+
+function markMoveButton(face, inverted) {
+  const el = document.querySelector(`.face-btn[data-face="${face}"]`);
+  if (!el) return;
+  el.classList.add('clicked');
+  setTimeout(() => el.classList.remove('clicked'), 180);
+}
+
+// ---------- UI / cronômetro / efeitos ----------
+let movesEl, bestEl, statusEl, timerEl, bannerEl, reverseToggle;
+let bannerTimeout = null;
+
+function initUI() {
+  movesEl = document.getElementById('moves');
+  bestEl = document.getElementById('best');
+  statusEl = document.getElementById('status');
+  timerEl = document.getElementById('timer');
+  bannerEl = document.getElementById('banner');
+  reverseToggle = document.getElementById('reverseToggle');
+
+  document.querySelectorAll('.face-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const face = btn.dataset.face;
+      const mult = reverseToggle.classList.contains('on') ? -1 : 1;
+      const [axis, s] = AXIS_SIGN[face];
+      const angle = -90 * s * mult;
+      enqueueMove({ axis, layer: s, angleDeg: angle, dur: 240, fromUser: true, fromAngle: 0 });
+      markMoveButton(face, mult < 0);
+    });
+  });
+
+  reverseToggle.addEventListener('click', () => {
+    const on = reverseToggle.classList.toggle('on');
+    reverseToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+
+  document.getElementById('scrambleBtn').addEventListener('click', () => { scramble(); });
+  document.getElementById('solveBtn').addEventListener('click', () => { solveFromHistory(); });
+  document.getElementById('undoBtn').addEventListener('click', () => { undoMove(); });
+  document.getElementById('redoBtn').addEventListener('click', () => { redoMove(); });
+  document.getElementById('resetBtn').addEventListener('click', () => { resetToSolved(); });
+  document.getElementById('centerBtn').addEventListener('click', () => { centerCamera(); });
+
+  updatePanel();
+}
+
+function updatePanel() {
+  if (!movesEl) return;
+  const solved = isSolved(cubies);
+  movesEl.textContent = moveCount;
+  bestEl.textContent = bestTime != null ? formatTime(bestTime) : '--:--.-';
+  const animating = !!activeAnim || moveQueue.length > 0;
+  statusEl.textContent = solved ? 'Resolvido' : (animating ? 'Em movimento…' : 'Em aberto');
+  statusEl.className = 'v ' + (solved ? 'ok' : 'warn');
+}
+
+function updateTimerDisplay() {
+  if (!timerEl) return;
+  timerEl.textContent = formatTime(elapsedMs());
+}
+
+function showBanner(ms) {
+  bannerEl.innerHTML = `🎉 Resolvido!<small>${formatTime(ms)} &nbsp;·&nbsp; ${moveCount} mov.</small>`;
+  bannerEl.classList.add('show');
+  if (bannerTimeout) clearTimeout(bannerTimeout);
+  bannerTimeout = setTimeout(hideBanner, 6500);
+}
+function hideBanner() {
+  if (bannerEl) bannerEl.classList.remove('show');
+}
+
+function startWinSpin() {
+  winSpin = { t0: performance.now(), dur: 1700 };
+}
+function winSpinState(now) {
+  if (!winSpin) return { spin: 0, hop: 0 };
+  const t = clamp((now - winSpin.t0) / winSpin.dur, 0, 1);
+  if (t >= 1) { winSpin = null; return { spin: 0, hop: 0 }; }
+  return { spin: t * Math.PI * 2, hop: Math.sin(t * Math.PI) * 0.22 };
+}
+
+const CONFETTI_COLORS = ['#f5f5f4', '#fbbf24', '#22c55e', '#3b82f6', '#ef4444', '#f97316'];
+function hexToRgb(hex) {
+  const h = hex.replace('#', '');
+  return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255];
+}
+function emitConfetti() {
+  for (let i = 0; i < 52; i++) {
+    const hue = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+    const rgb = hexToRgb(hue);
+    confetti.push({
+      x: (Math.random() - 0.5) * 2.4,
+      y: 2.6 + Math.random() * 0.9,
+      z: (Math.random() - 0.5) * 2.4,
+      vx: (Math.random() - 0.5) * 1.7,
+      vy: 1.7 + Math.random() * 2.1,
+      vz: (Math.random() - 0.5) * 1.7,
+      rot: Math.random() * Math.PI * 2,
+      rotVel: (Math.random() - 0.5) * 9,
+      size: 0.09 + Math.random() * 0.11,
+      color: rgb,
+      life: 1.5 + Math.random() * 1.2,
+      t: 0,
+    });
+  }
+}
+function updateConfetti(dt) {
+  for (let i = confetti.length - 1; i >= 0; i--) {
+    const p = confetti[i];
+    p.t += dt;
+    if (p.t >= p.life) { confetti.splice(i, 1); continue; }
+    p.vy -= 4.4 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    p.rot += p.rotVel * dt;
+  }
+}
+
+// ---------- Inicialização e loop principal ----------
+let lastFrameTime = 0;
+
+function resizeCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = Math.max(1, Math.round(w * dpr));
+  canvas.height = Math.max(1, Math.round(h * dpr));
+}
+
+function frame(now) {
+  const dt = Math.min(0.05, lastFrameTime ? (now - lastFrameTime) / 1000 : 0.016);
+  lastFrameTime = now;
+  updateCamera(dt);
+  tickAnim(now);
+  updateSnapBack(now);
+  updateConfetti(dt);
+  updateTimerDisplay();
+
+  const aspect = canvas.width / canvas.height;
+  const { view, proj, camPos, right, up } = makeViewProj(aspect);
+  cachedView = view; cachedProj = proj; cachedCam = camPos;
+
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0.012, 0.016, 0.032, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  drawFloor(view, proj, camPos);
+  const spin = winSpinState(now);
+  for (let i = 0; i < cubies.length; i++) {
+    const pose = getRenderedPose(i, now);
+    const m = mat4FromRotPos(pose.rot, [pose.pos[0] * CELL, pose.pos[1] * CELL, pose.pos[2] * CELL], spin.spin, spin.hop);
+    drawCubie(i, m);
+  }
+  drawConfetti(right, up, view, proj);
+  requestAnimationFrame(frame);
+}
+
+function init() {
+  canvas = document.getElementById('gl');
+  const ok = initGL(canvas);
+  if (!ok) {
+    const msg = document.getElementById('webgl-msg');
+    if (msg) msg.hidden = false;
+    return;
+  }
+  initUI();
+  attachInputHandlers(canvas);
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+  updatePanel();
+  requestAnimationFrame(frame);
+}
+
+init();
+
+// API pública de teste
+window.cubo = {
+  reiniciar() { resetToSolved(); },
+  aplicar(str) {
+    if (typeof str !== 'string') throw new Error('aplicar(str) esperado');
+    cancelAnims();
+    const tokens = str.trim().split(/\s+/).filter(Boolean);
+    for (const tok of tokens) {
+      const mv = parseMoveToken(tok);
+      if (!mv) throw new Error('movimento inválido: ' + tok);
+      const [axis, s] = AXIS_SIGN[mv.face];
+      applyMoveByAxis(cubies, axis, s, (-90 * s * mv.mult) * DEG);
+    }
+    updatePanel();
+    checkWin();
+  },
+  resolvido() { return isSolved(cubies); },
+  estado() { return estado(cubies); },
+};
+
+
+</script>
+</body>
+</html>

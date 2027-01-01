@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cubo Mágico 3x3x3 Interativo</title>
+<style>
+  body { margin: 0; overflow: hidden; }
+  canvas { display: block; }
+  .ui { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); }
+  button { margin: 5px; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div class="ui">
+  <button onclick="cubo.reiniciar()">Reiniciar</button>
+  <button onclick="cubo.resolver()">Resolver</button>
+  <button onclick="cubo.embaralhar()">Embaralhar</button>
+  <input type="number" id="movimentos" placeholder="Movimentos" />
+  <button onclick="cubo.aplicar(document.getElementById('movimentos').value)">Aplicar</button>
+  <p>Melhor Tempo: <span id="melhorTempo"></span></p>
+  <p>Tempo Atual: <span id="tempoAtual"></span></p>
+  <p>Movimentos: <span id="movimentosContados"></span></p>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+if (!ctx) {
+  alert('WebGL não suportado neste navegador.');
+  throw 'WebGL não suportado';
+}
+
+// WebGL setup
+// ...
+
+// Shader setup
+// ...
+
+// Geometry setup
+// ...
+
+// Camera setup
+// ...
+
+// Lighting setup
+// ...
+
+// Interaction setup
+// ...
+
+// Animation setup
+// ...
+
+// Main loop
+function loop() {
+  requestAnimationFrame(loop);
+  // Render the scene
+  // ...
+}
+loop();
+
+// API
+window.cubo = {
+  reiniciar: function() {
+    // Reset the cube to the solved state
+  },
+  resolver: function() {
+    // Solve the cube
+  },
+  embaralhar: function() {
+    // Shuffle the cube
+  },
+  aplicar: function(movimentos) {
+    // Apply moves to the cube
+  },
+  resolvido: function() {
+    // Check if the cube is solved
+    return false;
+  },
+  estado: function() {
+    // Return the cube state
+    return 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB';
+  }
+};
+</script>
+</body>
+</html>

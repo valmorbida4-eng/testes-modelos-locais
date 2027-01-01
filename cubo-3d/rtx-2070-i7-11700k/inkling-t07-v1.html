@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cubo Mágico 3D</title>
+<style>
+  :root{
+    --bg:#0d0f14; --panel:rgba(20,24,34,.72); --panel-border:rgba(255,255,255,.09);
+    --text:#eef2f8; --muted:#9aa6b8; --accent:#4f8cff; --accent2:#7c5cff; --good:#35d07f;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  #app{position:fixed;inset:0;}
+  canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;}
+  canvas.dragging{cursor:grabbing;}
+  .top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;
+    gap:10px;padding:12px 16px;pointer-events:none;z-index:5;}
+  .brand{pointer-events:auto;display:flex;align-items:center;gap:10px;background:var(--panel);
+    border:1px solid var(--panel-border);border-radius:14px;padding:8px 14px;backdrop-filter:blur(10px);}
+  .brand .logo{width:22px;height:22px;border-radius:5px;background:conic-gradient(#fff 0 25%,#ffdf3d 0 50%,#ff4d4d 0 75%,#3d7bff 0);
+    box-shadow:0 0 0 1px rgba(255,255,255,.25) inset;}
+  .brand h1{font-size:15px;margin:0;letter-spacing:.3px;font-weight:700;}
+  .stats{pointer-events:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}
+  .stat{background:var(--panel);border:1px solid var(--panel-border);border-radius:12px;padding:7px 12px;
+    backdrop-filter:blur(10px);text-align:center;min-width:78px;}
+  .stat .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;}
+  .stat .v{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:1px;}
+  .bottom{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:14px 12px calc(14px + env(safe-area-inset-bottom));
+    pointer-events:none;z-index:5;}
+  .controls{pointer-events:auto;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:980px;}
+  button{pointer-events:auto;border:1px solid var(--panel-border);background:var(--panel);color:var(--text);
+    border-radius:12px;padding:10px 14px;font-size:13px;font-weight:600;cursor:pointer;backdrop-filter:blur(10px);
+    transition:transform .08s ease, background .15s ease, border-color .15s ease;}
+  button:hover{background:rgba(40,48,66,.85);border-color:rgba(255,255,255,.18);}
+  button:active{transform:scale(.96);}
+  button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff;}
+  button.good{background:linear-gradient(135deg,#1fae6b,#35d07f);border-color:transparent;color:#fff;}
+  .hint{position:absolute;bottom:calc(84px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    color:var(--muted);font-size:11px;letter-spacing:.2px;pointer-events:none;z-index:4;text-align:center;max-width:92vw;}
+  #overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;
+    background:radial-gradient(ellipse at center,rgba(0,0,0,.35),rgba(0,0,0,.7));opacity:0;pointer-events:none;transition:opacity .3s ease;}
+  #overlay.show{opacity:1;}
+  .card{background:var(--panel);border:1px solid var(--panel-border);border-radius:22px;padding:28px 34px;text-align:center;
+    backdrop-filter:blur(14px);box-shadow:0 30px 80px rgba(0,0,0,.5);}
+  .card h2{margin:0 0 8px;font-size:30px;letter-spacing:.5px;}
+  .card p{margin:4px 0;color:var(--muted);font-size:14px;}
+  .card .time{font-size:42px;font-weight:800;color:var(--good);font-variant-numeric:tabular-nums;margin:10px 0 2px;}
+  #fallback{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:var(--bg);z-index:50;padding:24px;}
+  #fallback .inner{max-width:520px;background:var(--panel);border:1px solid var(--panel-border);border-radius:18px;padding:28px;text-align:center;}
+  #fallback h2{margin:0 0 10px;font-size:22px;}
+  #fallback p{color:var(--muted);line-height:1.5;margin:0;}
+  @media (max-width:640px){
+    .brand h1{font-size:13px;}
+    .stat{min-width:64px;padding:6px 9px;}
+    .stat .v{font-size:15px;}
+    button{padding:9px 11px;font-size:12px;}
+    .hint{display:none;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div class="top">
+    <div class="brand"><div class="logo"></div><h1>Cubo Mágico 3D</h1></div>
+    <div class="stats">
+      <div class="stat"><div class="k">Tempo</div><div class="v" id="timer">0.0s</div></div>
+      <div class="stat"><div class="k">Movimentos</div><div class="v" id="moves">0</div></div>
+      <div class="stat"><div class="k">Melhor</div><div class="v" id="best">—</div></div>
+    </div>
+  </div>
+  <div class="hint">Arraste o fundo para girar • roda/pinça para zoom • arraste um adesivo para girar a camada • teclas U D L R F B (Shift = inverso)</div>
+  <div class="bottom">
+    <div class="controls">
+      <button id="btnShuffle" class="primary">Embaralhar</button>
+      <button id="btnUndo">Desfazer</button>
+      <button id="btnRedo">Refazer</button>
+      <button id="btnSolve" class="good">Resolver</button>
+      <button id="btnReset">Reiniciar</button>
+      <button id="btnCenter">Centralizar</button>
+    </div>
+  </div>
+  <div id="overlay"><div class="card"><h2>🎉 Resolvido!</h2><div class="time" id="winTime">0.0s</div><p id="winMoves">0 movimentos</p></div></div>
+  <div id="fallback"><div class="inner"><h2>WebGL indisponível</h2><p>Este navegador não conseguiu criar um contexto WebGL. Abra a página em um navegador moderno com aceleração de hardware ativada.</p></div></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============ Configuração / Constantes ============ */
+var SIZE = 0.92, BEVEL = 0.10, STICKER_W = 0.30, STICKER_R = 0.09;
+var SOLVED_STR = "UUUUUUUUU"+"RRRRRRRRR"+"FFFFFFFFF"+"DDDDDDDDD"+"LLLLLLLLL"+"BBBBBBBBB";
+var FACE_ORDER = ["U","R","F","D","L","B"];
+var FACE_NORMAL = { U:[0,1,0], D:[0,-1,0], F:[0,0,1], B:[0,0,-1], R:[1,0,0], L:[-1,0,0] };
+var FACE_AXIS = { U:1, D:1, F:2, B:2, R:0, L:0 };
+var FACE_LAYER = { U:1, D:-1, F:1, B:-1, R:1, L:-1 };
+var FACE_COLOR = {
+  U:[0.95,0.95,0.95], D:[0.98,0.86,0.20], F:[0.12,0.62,0.30],
+  B:[0.14,0.32,0.86], R:[0.86,0.16,0.16], L:[0.96,0.55,0.10]
+};
+var FACE_LETTER_RGB = FACE_COLOR;
+
+/* ============ WebGL setup ============ */
+var canvas = document.getElementById("gl");
+var gl = null;
+try{ gl = canvas.getContext("webgl", {antialias:true, alpha:false, depth:true, powerPreference:"high-performance"}) || canvas.getContext("experimental-webgl"); }catch(e){ gl = null; }
+if(!gl){
+  document.getElementById("fallback").style.display = "flex";
+  return;
+}
+gl.enable(gl.DEPTH_TEST);
+gl.depthFunc(gl.LEQUAL);
+gl.clearColor(0.055,0.063,0.082,1.0);
+gl.viewport(0,0,canvas.width,canvas.height);
+
+function compileShader(type, src){
+  var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)){
+    var info = gl.getShaderInfoLog(s); gl.deleteShader(s);
+    throw new Error("Shader error: "+info);
+  }
+  return s;
+}
+function createProgram(vsSrc, fsSrc){
+  var vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+  var fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+  var p = gl.createProgram(); gl.attachShader(p,vs); gl.attachShader(p,fs); gl.linkProgram(p);
+  if(!gl.getProgramParameter(p, gl.LINK_STATUS)){
+    throw new Error("Link error: "+gl.getProgramInfoLog(p));
+  }
+  return p;
+}
+
+var VERT =
+"attribute vec3 aPos; attribute vec3 aNormal; attribute vec3 aColor;"+
+"uniform mat4 uModel; uniform mat4 uView; uniform mat4 uProj;"+
+"varying vec3 vNormal; varying vec3 vColor; varying vec3 vWorldPos;"+
+"void main(){"+
+"  vec4 world = uModel * vec4(aPos,1.0);"+
+"  vWorldPos = world.xyz;"+
+"  vNormal = mat3(uModel) * aNormal;"+
+"  vColor = aColor;"+
+"  gl_Position = uProj * uView * world;"+
+"}";
+
+var FRAG =
+"precision mediump float;"+
+"varying vec3 vNormal; varying vec3 vColor; varying vec3 vWorldPos;"+
+"uniform vec3 uLightDir; uniform vec3 uCamPos; uniform float uAmbient; uniform float uSpecPower; uniform float uSpecStrength;"+
+"void main(){"+
+"  vec3 N = normalize(vNormal);"+
+"  vec3 L = normalize(uLightDir);"+
+"  vec3 V = normalize(uCamPos - vWorldPos);"+
+"  vec3 R = reflect(-L, N);"+
+"  float diff = max(dot(N,L),0.0);"+
+"  float spec = pow(max(dot(R,V),0.0), uSpecPower);"+
+"  vec3 col = vColor * (uAmbient + 0.62*diff) + vec3(1.0)*spec*uSpecStrength;"+
+"  gl_FragColor = vec4(col,1.0);"+
+"}";
+
+var SHAD_VERT =
+"attribute vec3 aPos;"+
+"uniform mat4 uModel; uniform mat4 uView; uniform mat4 uProj;"+
+"varying vec2 vLocal;"+
+"void main(){ vLocal = aPos.xz; gl_Position = uProj*uView*uModel*vec4(aPos,1.0); }";
+var SHAD_FRAG =
+"precision mediump float; varying vec2 vLocal;"+
+"void main(){ float d = length(vLocal)/1.75; float a = max(0.0,1.0-d); a = a*a*0.55; gl_FragColor = vec4(0.0,0.0,0.0,a); }";
+
+var matProg = createProgram(VERT, FRAG);
+var shadowProg = createProgram(SHAD_VERT, SHAD_FRAG);
+
+function getUniform(p,name){ return gl.getUniformLocation(p,name); }
+var matU = { model:getUniform(matProg,"uModel"), view:getUniform(matProg,"uView"), proj:getUniform(matProg,"uProj"),
+  light:getUniform(matProg,"uLightDir"), cam:getUniform(matProg,"uCamPos"), amb:getUniform(matProg,"uAmbient"),
+  sp:getUniform(matProg,"uSpecPower"), ss:getUniform(matProg,"uSpecStrength") };
+var shadowU = { model:getUniform(shadowProg,"uModel"), view:getUniform(shadowProg,"uView"), proj:getUniform(shadowProg,"uProj") };
+
+var attrModel = null, attrView = null, attrProj = null;
+
+/* ============ Geometrias ============ */
+function buildBeveledCube(size, bevel){
+  var verts=[], normals=[], indices=[];
+  var h = size/2 - bevel;
+  var axes=[0,1,2];
+  function setVec(v, axis, sign, val){ var a=[0,0,0]; a[axis]=sign*val; return a; }
+  function addVertex(p, n){ verts.push(p[0],p[1],p[2]); normals.push(n[0],n[1],n[2]); return verts.length/3 - 1; }
+  function addQuad(a,b,c,d,n){ var i=verts.length/3; verts.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],d[0],d[1],d[2]);
+    for(var k=0;k<4;k++) normals.push(n[0],n[1],n[2]);
+    indices.push(i,i+1,i+2, i,i+2,i+3); }
+  function addTri(a,b,c,n){ var i=verts.length/3; verts.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);
+    for(var k=0;k<3;k++) normals.push(n[0],n[1],n[2]);
+    indices.push(i,i+1,i+2); }
+  function face(axis, sign){
+    var n = [0,0,0]; n[axis]=sign;
+    var p = (axis+1)%3, q = (axis+2)%3;
+    var off = size/2;
+    // central
+    var c1=[0,0,0],c2=[0,0,0],c3=[0,0,0],c4=[0,0,0];
+    function setP(v, pp, qq){ v=[0,0,0]; v[axis]=sign*off; v[p]=pp; v[q]=qq; return v; }
+    var v1=setP(c1,-h,-h), v2=setP(c2,h,-h), v3=setP(c3,h,h), v4=setP(c4,-h,h);
+    addQuad(v1,v2,v3,v4,n);
+    // edges
+    var edges=[
+      {axis2:p, s:1}, {axis2:p, s:-1}, {axis2:q, s:1}, {axis2:q, s:-1}
+    ];
+    for(var i=0;i<4;i++){
+      var e=edges[i], a2=e.axis2, s=e.s;
+      var edgeDir=[0,0,0]; edgeDir[a2]=s;
+      var stripN=[0,0,0]; stripN[axis]=sign; stripN[a2]=s;
+      var len = 2*h;
+      var outerOff = off - bevel;
+      // strip quad: inner (off, s*h, other range) -> outer (outerOff, s*off, other range)
+      var other = (a2===p)?q:p;
+      var inner = [0,0,0]; inner[axis]=sign*off; inner[a2]=s*h;
+      var outer = [0,0,0]; outer[axis]=sign*outerOff; outer[a2]=s*off;
+      var pA=[0,0,0]; pA[axis]=sign*off; pA[a2]=s*h; pA[other]=-h;
+      var pB=[0,0,0]; pB[axis]=sign*off; pB[a2]=s*h; pB[other]=h;
+      var pC=[0,0,0]; pC[axis]=sign*outerOff; pC[a2]=s*off; pC[other]=h;
+      var pD=[0,0,0]; pD[axis]=sign*outerOff; pD[a2]=s*off; pD[other]=-h;
+      var norm = [0,0,0]; norm[axis]=sign; norm[a2]=s; norm=normalize(norm);
+      addQuad(pA,pB,pC,pD,norm);
+    }
+    // corners
+    var corners=[[1,1],[1,-1],[-1,1],[-1,-1]];
+    for(var j=0;j<4;j++){
+      var sp=corners[j][0], sq=corners[j][1];
+      var outerOff = off - bevel;
+      var vA=[0,0,0]; vA[axis]=sign*outerOff; vA[p]=sp*off; vA[q]=sq*h;
+      var vB=[0,0,0]; vB[axis]=sign*outerOff; vB[p]=sp*h; vB[q]=sq*off;
+      var vC=[0,0,0]; vC[axis]=sign*outerOff; vC[p]=sp*off; vC[q]=sq*off;
+      var norm=[0,0,0]; norm[axis]=sign; norm[p]=sp; norm[q]=sq; norm=normalize(norm);
+      addTri(vA,vB,vC,norm);
+    }
+  }
+  for(var a=0;a<3;a++){ face(a,1); face(a,-1); }
+  return {verts:verts, normals:normals, indices:indices};
+}
+
+function buildSticker(){
+  var w=STICKER_W, r=STICKER_R;
+  var pts=[]; // perimeter points
+  function arc(cx,cy,a0,a1,steps){
+    for(var i=0;i<=steps;i++){
+      var ang=a0+(a1-a0)*i/steps;
+      pts.push([cx+r*Math.cos(ang), cy+r*Math.sin(ang)]);
+    }
+  }
+  pts.push([-(w-r), w]); pts.push([w-r, w]);
+  arc(w-r, w-r, 0, Math.PI/2, 5);
+  pts.push([w, w-r]); pts.push([w, -(w-r)]);
+  arc(w-r, -(w-r), -Math.PI/2, 0, 5);
+  pts.push([w-r, -w]); pts.push([-(w-r), -w]);
+  arc(-(w-r), -(w-r), Math.PI, Math.PI*1.5, 5);
+  pts.push([-w, -(w-r)]); pts.push([-w, w-r]);
+  arc(-(w-r), w-r, Math.PI/2, Math.PI, 5);
+  // remove duplicate joints
+  var cleaned=[];
+  for(var i=0;i<pts.length;i++){
+    var p=pts[i];
+    var last=cleaned[cleaned.length-1];
+    if(!last || Math.abs(last[0]-p[0])>1e-6 || Math.abs(last[1]-p[1])>1e-6) cleaned.push(p);
+  }
+  var verts=[0,0,0], normals=[0,0,1];
+  var indices=[];
+  for(var j=0;j<cleaned.length;j++){
+    verts.push(cleaned[j][0], cleaned[j][1], 0);
+    normals.push(0,0,1);
+  }
+  for(var k=0;k<cleaned.length;k++){
+    indices.push(0, 1+k, 1+((k+1)%cleaned.length));
+  }
+  return {verts:verts, normals:normals, indices:indices};
+}
+
+var bodyGeo = buildBeveledCube(SIZE, BEVEL);
+var stickerGeo = buildSticker();
+var shadowGeo = (function(){
+  var v=[-1.75,0,-1.75, 1.75,0,-1.75, 1.75,0,1.75, -1.75,0,1.75];
+  var idx=[0,1,2, 0,2,3];
+  return {verts:v, normals:[], indices:idx};
+})();
+
+function createBuffer(geo){
+  var v=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, v);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(geo.verts), gl.STATIC_DRAW);
+  var n=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, n);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(geo.normals.length?geo.normals:[0,1,0]), gl.STATIC_DRAW);
+  var idx=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(geo.indices), gl.STATIC_DRAW);
+  return {v:v,n:n,idx:idx,count:geo.indices.length};
+}
+var bodyBuf = createBuffer(bodyGeo);
+var stickerBuf = createBuffer(stickerGeo);
+var shadowBuf = createBuffer(shadowGeo);
+
+/* ============ Estado do cubo ============ */
+function identity3(){ return [[1,0,0],[0,1,0],[0,0,1]]; }
+function matMul(A,B){
+  var C=[[0,0,0],[0,0,0],[0,0,0]];
+  for(var i=0;i<3;i++)for(var j=0;j<3;j++){var s=0;for(var k=0;k<3;k++)s+=A[i][k]*B[k][j];C[i][j]=s;}
+  return C;
+}
+function vec3(m,v){ return [m[0][0]*v[0]+m[0][1]*v[1]+m[0][2]*v[2],
+                              m[1][0]*v[0]+m[1][1]*v[1]+m[1][2]*v[2],
+                              m[2][0]*v[0]+m[2][1]*v[1]+m[2][2]*v[2]]; }
+function rotMatrix(axis, angle){
+  var c=Math.cos(angle), s=Math.sin(angle);
+  if(axis===0) return [[1,0,0],[0,c,-s],[0,s,c]];
+  if(axis===1) return [[c,0,s],[0,1,0],[-s,0,c]];
+  return [[c,-s,0],[s,c,0],[0,0,1]];
+}
+function normalize(v){ var l=Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2])||1; return [v[0]/l,v[1]/l,v[2]/l]; }
+function snapRot(m){
+  for(var i=0;i<3;i++)for(var j=0;j<3;j++){ var v=m[i][j]; m[i][j]=Math.round(v); }
+  return m;
+}
+
+function makeCubies(){
+  var cubies=[];
+  for(var x=-1;x<=1;x++)for(var y=-1;y<=1;y++)for(var z=-1;z<=1;z++){
+    if(x===0&&y===0&&z===0) continue;
+    var stickers=[];
+    if(x===1) stickers.push({localNormal:[1,0,0], letter:"R"});
+    if(x===-1) stickers.push({localNormal:[-1,0,0], letter:"L"});
+    if(y===1) stickers.push({localNormal:[0,1,0], letter:"U"});
+    if(y===-1) stickers.push({localNormal:[0,-1,0], letter:"D"});
+    if(z===1) stickers.push({localNormal:[0,0,1], letter:"F"});
+    if(z===-1) stickers.push({localNormal:[0,0,-1], letter:"B"});
+    cubies.push({pos:[x,y,z], rot:identity3(), stickers:stickers});
+  }
+  return cubies;
+}
+
+var cubies = makeCubies();
+var history = [], redo = [];
+var moves = 0;
+var timerRunning = false, timerStart = 0, elapsed = 0;
+var bestTime = null;
+try{ var b = localStorage.getItem("cubo_melhor_tempo"); if(b) bestTime = parseFloat(b); }catch(e){}
+var victoryActive = false, victoryStart = 0;
+
+function faceNormal(face){ return FACE_NORMAL[face]; }
+function cellWorld(face,row,col){
+  if(face==="U") return [col-1, 1, row-1];
+  if(face==="R") return [1, 1-row, 1-col];
+  if(face==="F") return [col-1, 1-row, 1];
+  if(face==="D") return [1-col, -1, row-1];
+  if(face==="L") return [-1, 1-row, col-1];
+  return [1-col, 1-row, -1]; // B
+}
+function worldNormal(cubie, sticker){
+  return vec3(cubie.rot, sticker.localNormal);
+}
+function findCubieAt(pos){
+  for(var i=0;i<cubies.length;i++){
+    var p=cubies[i].pos;
+    if(p[0]===pos[0]&&p[1]===pos[1]&&p[2]===pos[2]) return cubies[i];
+  }
+  return null;
+}
+function stateLetters(){
+  var arr=[];
+  for(var i=0;i<FACE_ORDER.length;i++){
+    var face=FACE_ORDER[i], n=FACE_NORMAL[face];
+    for(var row=0;row<3;row++)for(var col=0;col<3;col++){
+      var p=cellWorld(face,row,col);
+      var c=findCubieAt(p);
+      var letter="?";
+      if(c){
+        for(var j=0;j<c.stickers.length;j++){
+          var wn=worldNormal(c,c.stickers[j]);
+          if(Math.round(wn[0])===n[0]&&Math.round(wn[1])===n[1]&&Math.round(wn[2])===n[2]){
+            letter=c.stickers[j].letter; break;
+          }
+        }
+      }
+      arr.push(letter);
+    }
+  }
+  return arr.join("");
+}
+function isSolved(){ return stateLetters()===SOLVED_STR; }
+
+function applyMove(face, angle, record){
+  var axis=FACE_AXIS[face], layer=FACE_LAYER[face];
+  var R=rotMatrix(axis, angle);
+  var center=[0,0,0]; center[axis]=layer;
+  for(var i=0;i<cubies.length;i++){
+    var c=cubies[i];
+    if(c.pos[axis]!==layer) continue;
+    var rel=[c.pos[0]-center[0], c.pos[1]-center[1], c.pos[2]-center[2]];
+    var rel2=vec3(R, rel);
+    var np=[center[0]+rel2[0], center[1]+rel2[1], center[2]+rel2[2]];
+    c.pos=[Math.round(np[0]), Math.round(np[1]), Math.round(np[2])];
+    c.rot=snapRot(matMul(R, c.rot));
+  }
+  if(record){ history.push({face:face, angle:angle}); redo.length=0; moves++; }
+}
+
+/* ============ Fila de animação ============ */
+var queue=[]; // {face, angle, pre:[{pos,rot}], post:[{pos,rot}], start, duration}
+var currentAnim=null;
+var DRAG = null; // {face, axis, layer, pre, theta, target, center}
+
+function currentVisualTransforms(){
+  // returns map cubie->{pos,rot} visual
+  var vis=[];
+  for(var i=0;i<cubies.length;i++){
+    vis.push({pos:cubies[i].pos.slice(), rot:cubies[i].rot.map(function(r){return r.slice();})});
+  }
+  if(DRAG){
+    var axis=DRAG.axis, layer=DRAG.layer, center=[0,0,0]; center[axis]=layer;
+    for(var i=0;i<cubies.length;i++){
+      var c=cubies[i];
+      if(c.pos[axis]!==layer) continue;
+      var pre=DRAG.pre[i];
+      var R=rotMatrix(axis, DRAG.theta);
+      var rel=[pre.pos[0]-center[0], pre.pos[1]-center[1], pre.pos[2]-center[2]];
+      var rel2=vec3(R, rel);
+      vis[i].pos=[Math.round(center[0]+rel2[0]), Math.round(center[1]+rel2[1]), Math.round(center[2]+rel2[2])];
+      vis[i].rot=snapRot(matMul(R, pre.rot));
+    }
+  }
+  if(currentAnim){
+    var t=(performance.now()-currentAnim.start)/currentAnim.duration;
+    if(t>=1) t=1;
+    var e=easeInOut(t);
+    for(var i=0;i<cubies.length;i++){
+      if(currentAnim.pre[i]===null) continue;
+      var p=currentAnim.pre[i], q=currentAnim.post[i];
+      vis[i].pos=[p.pos[0]+(q.pos[0]-p.pos[0])*e, p.pos[1]+(q.pos[1]-p.pos[1])*e, p.pos[2]+(q.pos[2]-p.pos[2])*e];
+      vis[i].pos=[Math.round(vis[i].pos[0]), Math.round(vis[i].pos[1]), Math.round(vis[i].pos[2])];
+      vis[i].rot=lerpRot(p.rot, q.rot, e);
+    }
+  }
+  return vis;
+}
+function lerpRot(a,b,t){
+  // interpolate rotation via slerp-ish on matrices (fine for 90deg)
+  // Use quaternion-free approach: lerp entries then normalize columns
+  var m=[[0,0,0],[0,0,0],[0,0,0]];
+  for(var i=0;i<3;i++)for(var j=0;j<3;j++) m[i][j]=a[i][j]+(b[i][j]-a[i][j])*t;
+  // orthonormalize columns
+  for(var j=0;j<3;j++){
+    var col=[m[0][j],m[1][j],m[2][j]];
+    var n=normalize(col);
+    m[0][j]=n[0]; m[1][j]=n[1]; m[2][j]=n[2];
+  }
+  return m;
+}
+function easeInOut(t){ return t<0.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2; }
+
+function enqueueMove(face, angle, record){
+  var axis=FACE_AXIS[face], layer=FACE_LAYER[face];
+  // pre = current visual transforms for layer cubies
+  var pre=[];
+  var vis=currentVisualTransforms();
+  for(var i=0;i<cubies.length;i++){
+    if(cubies[i].pos[axis]===layer){
+      pre.push({pos:vis[i].pos.slice(), rot:vis[i].rot.map(function(r){return r.slice();})});
+    } else {
+      pre.push(null);
+    }
+  }
+  // apply logical move
+  applyMove(face, angle, record);
+  var post=[];
+  for(var i=0;i<cubies.length;i++){
+    if(cubies[i].pos[axis]===layer){
+      post.push({pos:cubies[i].pos.slice(), rot:cubies[i].rot.map(function(r){return r.slice();})});
+    } else {
+      post.push(null);
+    }
+  }
+  queue.push({face:face, angle:angle, pre:pre, post:post, start:performance.now(), duration:250});
+  pumpQueue();
+}
+function pumpQueue(){
+  if(currentAnim || !queue.length) return;
+  currentAnim = queue.shift();
+  currentAnim.start = performance.now();
+}
+function pumpQueueOnComplete(){
+  var done = currentAnim;
+  currentAnim = null;
+  if(isSolved() && timerRunning){
+    timerRunning = false;
+    elapsed = (performance.now()-timerStart)/1000;
+    if(bestTime===null || elapsed < bestTime){
+      bestTime = elapsed;
+      try{ localStorage.setItem("cubo_melhor_tempo", String(bestTime)); }catch(e){}
+    }
+    victoryActive = true; victoryStart = performance.now();
+    showVictory();
+  }
+  pumpQueue();
+}
+function updateAnimation(){
+  if(!currentAnim) return;
+  var t=(performance.now()-currentAnim.start)/currentAnim.duration;
+  if(t>=1){ pumpQueueOnComplete(); }
+}
+
+/* ============ Câmera ============ */
+var cam = { theta:0.55, phi:1.05, radius:5.6, radiusTarget:5.6, thetaVel:0, phiVel:0 };
+var CAM_INIT = { theta:0.55, phi:1.05, radius:5.6 };
+function camPos(){
+  var sp = Math.sin(cam.phi), cp = Math.cos(cam.phi);
+  return [cam.radius*sp*Math.sin(cam.theta), cam.radius*cp, cam.radius*sp*Math.cos(cam.theta)];
+}
+function buildMatrices(){
+  var pos = camPos();
+  var target = [0,0,0];
+  var forward = normalize([target[0]-pos[0], target[1]-pos[1], target[2]-pos[2]]);
+  var up0 = [0,1,0];
+  var right = normalize([forward[1]*up0[2]-forward[2]*up0[1], forward[2]*up0[0]-forward[0]*up0[2], forward[0]*up0[1]-forward[1]*up0[0]]);
+  var up = [right[1]*forward[2]-right[2]*forward[1], right[2]*forward[0]-right[0]*forward[2], right[0]*forward[1]-right[1]*forward[0]];
+  // view matrix (row-major 4x4)
+  var view = [
+    [right[0], right[1], right[2], -(right[0]*pos[0]+right[1]*pos[1]+right[2]*pos[2])],
+    [up[0], up[1], up[2], -(up[0]*pos[0]+up[1]*pos[1]+up[2]*pos[2])],
+    [-forward[0], -forward[1], -forward[2], (forward[0]*pos[0]+forward[1]*pos[1]+forward[2]*pos[2])],
+    [0,0,0,1]
+  ];
+  var aspect = canvas.clientWidth/canvas.clientHeight || 1;
+  var fov = 45*Math.PI/180;
+  var f = 1/Math.tan(fov/2);
+  var proj = [
+    [f/aspect,0,0,0],
+    [0,f,0,0],
+    [0,0,-(1+ (1/50))/(1-(1/50)) * 0 - 0,0], // placeholder replaced below
+    [0,0,0,1]
+  ];
+  // proper perspective
+  var near=0.1, far=60;
+  proj = [
+    [f/aspect,0,0,0],
+    [0,f,0,0],
+    [0,0,(far+near)/(near-far), 2*far*near/(near-far)],
+    [0,0,-1,0]
+  ];
+  return {view:view, proj:proj, forward:forward, right:right, up:up, pos:pos};
+}
+function mat4ToFloat(m){
+  var out=new Float32Array(16);
+  for(var i=0;i<4;i++)for(var j=0;j<4;j++) out[i*4+j]=m[i][j];
+  return out;
+}
+
+/* ============ Desenho ============ */
+function drawMesh(buf, model, prog, u, color, specPower, specStrength, ambient){
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(u.model, false, mat4ToFloat(model));
+  gl.uniformMatrix4fv(u.view, false, mat4ToFloat(currentView));
+  gl.uniformMatrix4fv(u.proj, false, mat4ToFloat(currentProj));
+  gl.uniform3f(u.light, 0.55, 1.0, 0.45);
+  gl.uniform3f(u.cam, currentCamPos[0], currentCamPos[1], currentCamPos[2]);
+  gl.uniform1f(u.amb, ambient);
+  gl.uniform1f(u.sp, specPower);
+  gl.uniform1f(u.ss, specStrength);
+  var aPos = gl.getAttribLocation(prog,"aPos");
+  var aNormal = gl.getAttribLocation(prog,"aNormal");
+  var aColor = gl.getAttribLocation(prog,"aColor");
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.v); gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.n); gl.enableVertexAttribArray(aNormal); gl.vertexAttribPointer(aNormal,3,gl.FLOAT,false,0,0);
+  var colArr = new Float32Array(buf.verts.length/3*3);
+  for(var i=0;i<buf.verts.length/3;i++){ colArr[i*3]=color[0]; colArr[i*3+1]=color[1]; colArr[i*3+2]=color[2]; }
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.c || null); // no color buffer per-mesh; use vertexAttrib
+  // simpler: set color via attribute from a temp buffer
+  gl.bindBuffer(gl.ARRAY_BUFFER, colorBuf);
+  gl.enableVertexAttribArray(aColor);
+  gl.vertexAttribPointer(aColor,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf.idx);
+  gl.drawElements(gl.TRIANGLES, buf.count, gl.UNSIGNED_SHORT, 0);
+}
+
+// color buffer reused per mesh
+var colorBuf = gl.createBuffer();
+
+function setColor(color){
+  gl.bindBuffer(gl.ARRAY_BUFFER, colorBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(color.length*1), gl.DYNAMIC_DRAW);
+  // We'll set per-vertex by expanding below
+}
+
+function drawMeshColor(buf, model, color, specPower, specStrength, ambient){
+  gl.useProgram(matProg);
+  gl.uniformMatrix4fv(matU.model, false, mat4ToFloat(model));
+  gl.uniformMatrix4fv(matU.view, false, mat4ToFloat(currentView));
+  gl.uniformMatrix4fv(matU.proj, false, mat4ToFloat(currentProj));
+  gl.uniform3f(matU.light, 0.55, 1.0, 0.45);
+  gl.uniform3f(matU.cam, currentCamPos[0], currentCamPos[1], currentCamPos[2]);
+  gl.uniform1f(matU.amb, ambient);
+  gl.uniform1f(matU.sp, specPower);
+  gl.uniform1f(matU.ss, specStrength);
+  var aPos=gl.getAttribLocation(matProg,"aPos");
+  var aNormal=gl.getAttribLocation(matProg,"aNormal");
+  var aColor=gl.getAttribLocation(matProg,"aColor");
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.v); gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.n); gl.enableVertexAttribArray(aNormal); gl.vertexAttribPointer(aNormal,3,gl.FLOAT,false,0,0);
+  var nVerts = buf.verts.length/3;
+  var colArr = new Float32Array(nVerts*3);
+  for(var i=0;i<nVerts;i++){ colArr[i*3]=color[0]; colArr[i*3+1]=color[1]; colArr[i*3+2]=color[2]; }
+  gl.bindBuffer(gl.ARRAY_BUFFER, colorBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, colArr, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aColor); gl.vertexAttribPointer(aColor,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf.idx);
+  gl.drawElements(gl.TRIANGLES, buf.count, gl.UNSIGNED_SHORT, 0);
+}
+
+function drawShadow(){
+  gl.useProgram(shadowProg);
+  gl.uniformMatrix4fv(shadowU.model, false, mat4ToFloat([[1,0,0,0],[0,1,0,-1.55],[0,0,1,0],[0,0,0,1]]));
+  gl.uniformMatrix4fv(shadowU.view, false, mat4ToFloat(currentView));
+  gl.uniformMatrix4fv(shadowU.proj, false, mat4ToFloat(currentProj));
+  var aPos = gl.getAttribLocation(shadowProg,"aPos");
+  gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf.v); gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, shadowBuf.idx);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.drawElements(gl.TRIANGLES, shadowBuf.count, gl.UNSIGNED_SHORT, 0);
+  gl.disable(gl.BLEND);
+}
+
+var currentView=null, currentProj=null, currentCamPos=[0,0,0];
+
+function worldMatrix(pos, rot){
+  // columns = rotated axes + translation
+  var m=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,1]];
+  for(var j=0;j<3;j++){
+    m[0][j]=rot[0][j]; m[1][j]=rot[1][j]; m[2][j]=rot[2][j];
+  }
+  m[0][3]=pos[0]; m[1][3]=pos[1]; m[2][3]=pos[2];
+  return m;
+}
+
+function render(){
+  var matrices = buildMatrices();
+  currentView = matrices.view; currentProj = matrices.proj; currentCamPos = matrices.pos;
+  var vis = currentVisualTransforms();
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  drawShadow();
+  // victory spin
+  var globalRot = identity3();
+  if(victoryActive){
+    var t=(performance.now()-victoryStart)/2500;
+    if(t>=1){ victoryActive=false; hideVictory(); }
+    else {
+      var ang = t*Math.PI*2;
+      globalRot = rotMatrix(1, ang);
+    }
+  }
+  for(var i=0;i<cubies.length;i++){
+    var c=cubies[i], vp=vis[i];
+    var pos=vp.pos.slice(), rot=vp.rot;
+    if(victoryActive){
+      pos = vec3(globalRot, pos);
+      rot = matMul(globalRot, rot);
+    }
+    var m = worldMatrix(pos, rot);
+    drawMeshColor(bodyBuf, m, [0.055,0.058,0.068], 10, 0.22, 0.38);
+    // stickers
+    for(var j=0;j<c.stickers.length;j++){
+      var s=c.stickers[j];
+      var wn = vec3(rot, s.localNormal);
+      wn = snapVec(wn);
+      var color = FACE_COLOR[s.letter];
+      var center = [pos[0]+wn[0]*(SIZE/2+0.022), pos[1]+wn[1]*(SIZE/2+0.022), pos[2]+wn[2]*(SIZE/2+0.022)];
+      var u,v;
+      if(Math.abs(wn[0])>0.5){ u=[0,1,0]; v=[0,0,1]; }
+      else if(Math.abs(wn[1])>0.5){ u=[1,0,0]; v=[0,0,1]; }
+      else { u=[1,0,0]; v=[0,1,0]; }
+      var sm=[[u[0],v[0],wn[0],center[0]],[u[1],v[1],wn[1],center[1]],[u[2],v[2],wn[2],center[2]],[0,0,0,1]];
+      drawMeshColor(stickerBuf, sm, color, 56, 0.55, 0.42);
+    }
+  }
+}
+function snapVec(v){ return [Math.round(v[0]), Math.round(v[1]), Math.round(v[2])]; }
+
+/* ============ Raycasting ============ */
+function raycastSticker(ndcX, ndcY){
+  var matrices = buildMatrices();
+  var f = matrices.forward, r = matrices.right, u = matrices.up;
+  var dir = normalize([r[0]*ndcX + u[0]*ndcY + f[0], r[1]*ndcX + u[1]*ndcY + f[1], r[2]*ndcX + u[2]*ndcY + f[2]]);
+  var origin = matrices.pos;
+  var vis = currentVisualTransforms();
+  var best = null;
+  for(var i=0;i<cubies.length;i++){
+    var c=cubies[i], vp=vis[i];
+    for(var j=0;j<c.stickers.length;j++){
+      var s=c.stickers[j];
+      var wn = vec3(vp.rot, s.localNormal);
+      wn = snapVec(wn);
+      var center = [vp.pos[0]+wn[0]*(SIZE/2+0.022), vp.pos[1]+wn[1]*(SIZE/2+0.022), vp.pos[2]+wn[2]*(SIZE/2+0.022)];
+      var denom = dir[0]*wn[0]+dir[1]*wn[1]+dir[2]*wn[2];
+      if(denom===0) continue;
+      var t = ((center[0]-origin[0])*wn[0]+(center[1]-origin[1])*wn[1]+(center[2]-origin[2])*wn[2])/denom;
+      if(t<=0) continue;
+      var p = [origin[0]+dir[0]*t, origin[1]+dir[1]*t, origin[2]+dir[2]*t];
+      var u,v;
+      if(Math.abs(wn[0])>0.5){ u=[0,1,0]; v=[0,0,1]; }
+      else if(Math.abs(wn[1])>0.5){ u=[1,0,0]; v=[0,0,1]; }
+      else { u=[1,0,0]; v=[0,1,0]; }
+      var a = (p[0]-center[0])*u[0]+(p[1]-center[1])*u[1]+(p[2]-center[2])*u[2];
+      var b = (p[0]-center[0])*v[0]+(p[1]-center[1])*v[1]+(p[2]-center[2])*v[2];
+      var w = STICKER_W, r = STICKER_R;
+      var inside = false;
+      if(Math.abs(a)<=w && Math.abs(b)<=w){
+        if(Math.abs(a)<=w-r || Math.abs(b)<=w-r) inside=true;
+        else { var ca=(w-r)*Math.sign(a), cb=(w-r)*Math.sign(b); var dx=a-ca, dy=b-cb; if(dx*dx+dy*dy<=r*r) inside=true; }
+      }
+      if(inside && (best===null || t<best.t)){
+        best = {t:t, face: faceFromNormal(wn), normal:wn, center:center, u:u, v:v, point:p, cubie:i, sticker:j};
+      }
+    }
+  }
+  return best;
+}
+function faceFromNormal(n){
+  if(n[1]===1) return "U"; if(n[1]===-1) return "D";
+  if(n[0]===1) return "R"; if(n[0]===-1) return "L";
+  if(n[2]===1) return "F"; if(n[2]===-1) return "B";
+  return null;
+}
+
+/* ============ Interação ============ */
+var pointers = new Map();
+var cameraDrag = null;
+var pinch = null;
+var dragStart = null;
+
+function ndc(e){
+  var rect = canvas.getBoundingClientRect();
+  var x = ((e.clientX-rect.left)/rect.width)*2-1;
+  var y = -(((e.clientY-rect.top)/rect.height)*2-1);
+  return [x,y];
+}
+
+canvas.addEventListener("pointerdown", function(e){
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(pointers.size===2){
+    var pts=Array.from(pointers.values());
+    var d=Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+    pinch={startDist:d, startRadius:cam.radiusTarget};
+    cameraDrag=null; DRAG=null;
+    return;
+  }
+  var n=ndc(e);
+  var hit=raycastSticker(n[0], n[1]);
+  if(hit && !currentAnim && queue.length===0){
+    startStickerDrag(hit, e);
+  } else {
+    cameraDrag={id:e.pointerId, lastX:e.clientX, lastY:e.clientY, velX:0, velY:0};
+    cam.thetaVel=0; cam.phiVel=0;
+  }
+});
+canvas.addEventListener("pointermove", function(e){
+  if(!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(pinch && pointers.size===2){
+    var pts=Array.from(pointers.values());
+    var d=Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+    cam.radiusTarget = clamp(pinch.startRadius * (pinch.startDist/d), 3.0, 11.0);
+    return;
+  }
+  if(DRAG && e.pointerId===DRAG.id){
+    var dx = e.clientX - DRAG.startX, dy = e.clientY - DRAG.startY;
+    // screen-space tangent velocity at hit point
+    var matrices = buildMatrices();
+    var n = DRAG.normal;
+    var center = DRAG.center;
+    var omega = [-n[0], -n[1], -n[2]];
+    var rel = [DRAG.point[0]-center[0], DRAG.point[1]-center[1], DRAG.point[2]-center[2]];
+    var v = [omega[1]*rel[2]-omega[2]*rel[1], omega[2]*rel[0]-omega[0]*rel[2], omega[0]*rel[1]-omega[1]*rel[0]];
+    var vs = [v[0]*matrices.right[0]+v[1]*matrices.right[1]+v[2]*matrices.right[2],
+              v[0]*matrices.up[0]+v[1]*matrices.up[1]+v[2]*matrices.up[2]];
+    var vl = Math.hypot(vs[0],vs[1])||1; vs[0]/=vl; vs[1]/=vl;
+    var d = [dx, -dy]; // y up
+    DRAG.theta = d[0]*vs[0] + d[1]*vs[1];
+    DRAG.theta *= 0.0085;
+    return;
+  }
+  if(cameraDrag && e.pointerId===cameraDrag.id){
+    var dx = e.clientX - cameraDrag.lastX, dy = e.clientY - cameraDrag.lastY;
+    cam.theta -= dx*0.0052;
+    cam.phi = clamp(cam.phi - dy*0.0052, 0.18, Math.PI-0.18);
+    cameraDrag.velX = -dx*0.0052;
+    cameraDrag.velY = -dy*0.0052;
+    cameraDrag.lastX = e.clientX; cameraDrag.lastY = e.clientY;
+  }
+});
+canvas.addEventListener("pointerup", function(e){
+  pointers.delete(e.pointerId);
+  if(pinch && pointers.size<2) pinch=null;
+  if(DRAG && e.pointerId===DRAG.id){
+    releaseStickerDrag();
+  }
+  if(cameraDrag && e.pointerId===cameraDrag.id){
+    cam.thetaVel = cameraDrag.velX;
+    cam.phiVel = cameraDrag.velY;
+    cameraDrag=null;
+  }
+});
+canvas.addEventListener("pointercancel", function(e){
+  pointers.delete(e.pointerId);
+  if(pinch) pinch=null;
+  if(DRAG && e.pointerId===DRAG.id) releaseStickerDrag();
+  if(cameraDrag && e.pointerId===cameraDrag.id) cameraDrag=null;
+});
+canvas.addEventListener("wheel", function(e){
+  e.preventDefault();
+  cam.radiusTarget = clamp(cam.radiusTarget * (1 + e.deltaY*0.0011), 3.0, 11.0);
+}, {passive:false});
+
+function startStickerDrag(hit, e){
+  var axis = FACE_AXIS[hit.face], layer = FACE_LAYER[hit.face];
+  var center=[0,0,0]; center[axis]=layer;
+  var pre=[];
+  for(var i=0;i<cubies.length;i++){
+    if(cubies[i].pos[axis]===layer){
+      pre.push({pos:cubies[i].pos.slice(), rot:cubies[i].rot.map(function(r){return r.slice();})});
+    } else {
+      pre.push(null);
+    }
+  }
+  DRAG = { id:e.pointerId, face:hit.face, axis:axis, layer:layer, center:center,
+    normal:hit.normal, point:hit.point, startX:e.clientX, startY:e.clientY,
+    theta:0, pre:pre, cubieIndices:[] };
+  for(var i=0;i<cubies.length;i++) if(cubies[i].pos[axis]===layer) DRAG.cubieIndices.push(i);
+}
+function releaseStickerDrag(){
+  if(!DRAG) return;
+  var theta = DRAG.theta;
+  var target = clamp(Math.round(theta/(Math.PI/2)), -1, 1) * (Math.PI/2);
+  if(Math.abs(theta) < 0.35) target = 0;
+  var drag = DRAG;
+  DRAG = null;
+  if(target===0){
+    // animate back to 0
+    var pre = drag.pre;
+    var post = pre.map(function(p){ return p===null?null:{pos:p.pos.slice(), rot:p.rot.map(function(r){return r.slice();})}; });
+    queue.push({face:drag.face, angle:0, pre:pre, post:post, start:performance.now(), duration:180, dragBack:true, startTheta:theta});
+    pumpQueue();
+    return;
+  }
+  // apply logical move immediately
+  var face=drag.face;
+  var axis=drag.axis, layer=drag.layer;
+  // capture current visual as pre (rotated by theta)
+  var pre=[];
+  for(var i=0;i<cubies.length;i++){
+    if(cubies[i].pos[axis]===layer){
+      var p=drag.pre[i];
+      var R=rotMatrix(axis, theta);
+      var center=drag.center;
+      var rel=[p.pos[0]-center[0], p.pos[1]-center[1], p.pos[2]-center[2]];
+      var rel2=vec3(R, rel);
+      var pos=[Math.round(center[0]+rel2[0]), Math.round(center[1]+rel2[1]), Math.round(center[2]+rel2[2])];
+      var rot=snapRot(matMul(R, p.rot));
+      pre.push({pos:pos, rot:rot});
+    } else pre.push(null);
+  }
+  applyMove(face, target, true);
+  var post=[];
+  for(var i=0;i<cubies.length;i++){
+    if(cubies[i].pos[axis]===layer){
+      post.push({pos:cubies[i].pos.slice(), rot:cubies[i].rot.map(function(r){return r.slice();})});
+    } else post.push(null);
+  }
+  queue.push({face:face, angle:target, pre:pre, post:post, start:performance.now(), duration:250});
+  pumpQueue();
+}
+
+/* ============ UI ============ */
+var timerEl=document.getElementById("timer");
+var movesEl=document.getElementById("moves");
+var bestEl=document.getElementById("best");
+var overlay=document.getElementById("overlay");
+var winTime=document.getElementById("winTime");
+var winMoves=document.getElementById("winMoves");
+
+function fmtTime(s){ return s.toFixed(1)+"s"; }
+function updateStats(){
+  movesEl.textContent = String(moves);
+  bestEl.textContent = bestTime===null ? "—" : fmtTime(bestTime);
+}
+function startTimer(){
+  if(timerRunning) return;
+  timerRunning = true; timerStart = performance.now();
+}
+function stopTimer(){
+  if(!timerRunning) return;
+  timerRunning = false; elapsed = (performance.now()-timerStart)/1000;
+}
+function showVictory(){
+  winTime.textContent = fmtTime(elapsed);
+  winMoves.textContent = moves + " movimentos";
+  overlay.classList.add("show");
+}
+function hideVictory(){ overlay.classList.remove("show"); }
+
+function resetCamera(){ cam.theta=CAM_INIT.theta; cam.phi=CAM_INIT.phi; cam.radius=CAM_INIT.radius; cam.radiusTarget=CAM_INIT.radius; cam.thetaVel=0; cam.phiVel=0; }
+
+function doReiniciar(){
+  queue.length=0; currentAnim=null; DRAG=null;
+  cubies = makeCubies();
+  history.length=0; redo.length=0; moves=0;
+  timerRunning=false; elapsed=0; victoryActive=false; hideVictory();
+  updateStats();
+}
+function doShuffle(){
+  queue.length=0; currentAnim=null; DRAG=null;
+  cubies = makeCubies();
+  history.length=0; redo.length=0; moves=0;
+  timerRunning=false; elapsed=0; victoryActive=false; hideVictory();
+  var faces=["U","D","L","R","F","B"];
+  var prev=null;
+  var list=[];
+  for(var i=0;i<25;i++){
+    var f;
+    do { f = faces[Math.floor(Math.random()*faces.length)]; } while(f===prev);
+    prev=f;
+    var r=Math.random();
+    var angle = r<0.5 ? -Math.PI/2 : (r<0.8 ? Math.PI/2 : Math.PI);
+    list.push({face:f, angle:angle});
+  }
+  for(var i=0;i<list.length;i++){
+    if(i===0) startTimer();
+    enqueueMove(list[i].face, list[i].angle, true);
+  }
+  updateStats();
+}
+function doUndo(){
+  if(!history.length) return;
+  var m=history.pop();
+  redo.push(m);
+  enqueueMove(m.face, -m.angle, false);
+  updateStats();
+}
+function doRedo(){
+  if(!redo.length) return;
+  var m=redo.pop();
+  history.push(m);
+  enqueueMove(m.face, m.angle, false);
+  updateStats();
+}
+function doSolve(){
+  if(!history.length) return;
+  var list=[];
+  for(var i=history.length-1;i>=0;i--){
+    list.push({face:history[i].face, angle:-history[i].angle});
+  }
+  for(var i=0;i<list.length;i++) enqueueMove(list[i].face, list[i].angle, false);
+  history.length=0; redo.length=0;
+  moves = 0;
+  updateStats();
+}
+function doCenter(){ resetCamera(); }
+
+document.getElementById("btnShuffle").addEventListener("click", doShuffle);
+document.getElementById("btnUndo").addEventListener("click", doUndo);
+document.getElementById("btnRedo").addEventListener("click", doRedo);
+document.getElementById("btnSolve").addEventListener("click", doSolve);
+document.getElementById("btnReset").addEventListener("click", doReiniciar);
+document.getElementById("btnCenter").addEventListener("click", doCenter);
+
+window.addEventListener("keydown", function(e){
+  var k = e.key;
+  if(k==="Shift") return;
+  var face = k.toUpperCase();
+  if(face==="SHIFT") return;
+  if(!FACE_NORMAL[face]) return;
+  e.preventDefault();
+  var angle = e.shiftKey ? Math.PI/2 : -Math.PI/2;
+  startTimerIfNeeded();
+  enqueueMove(face, angle, true);
+  updateStats();
+});
+function startTimerIfNeeded(){
+  // timer starts on first move after shuffle; but also allow free moves
+  if(!timerRunning && !isSolved() && moves===0){ /* no auto-start outside shuffle */ }
+}
+
+/* ============ API obrigatória ============ */
+window.cubo = {
+  reiniciar: function(){ doReiniciar(); },
+  aplicar: function(str){
+    queue.length=0; currentAnim=null; DRAG=null;
+    cubies = makeCubies();
+    // apply from solved state
+    var tokens = String(str).trim().split(/\s+/).filter(Boolean);
+    for(var i=0;i<tokens.length;i++){
+      var tok=tokens[i];
+      var f=tok[0].toUpperCase();
+      var suffix=tok.slice(1);
+      var angle = -Math.PI/2;
+      if(suffix==="'") angle = Math.PI/2;
+      else if(suffix==="2") angle = Math.PI;
+      if(FACE_NORMAL[f]) applyMove(f, angle, false);
+    }
+    history.length=0; redo.length=0; moves = tokens.length;
+    timerRunning=false; victoryActive=false; hideVictory();
+    updateStats();
+  },
+  resolvido: function(){ return isSolved(); },
+  estado: function(){ return stateLetters(); }
+};
+
+/* ============ Loop ============ */
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function resize(){
+  var dpr = window.devicePixelRatio || 1;
+  var w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = Math.floor(w*dpr); canvas.height = Math.floor(h*dpr);
+  gl.viewport(0,0,canvas.width,canvas.height);
+}
+window.addEventListener("resize", resize);
+
+function frame(){
+  requestAnimationFrame(frame);
+  // camera inertia
+  if(!cameraDrag){
+    cam.theta += cam.thetaVel;
+    cam.phi = clamp(cam.phi + cam.phiVel, 0.18, Math.PI-0.18);
+    cam.thetaVel *= 0.93; cam.phiVel *= 0.93;
+  }
+  cam.radius += (cam.radiusTarget - cam.radius)*0.18;
+  updateAnimation();
+  // timer display
+  if(timerRunning){
+    elapsed = (performance.now()-timerStart)/1000;
+    timerEl.textContent = fmtTime(elapsed);
+  } else {
+    timerEl.textContent = fmtTime(elapsed);
+  }
+  render();
+}
+
+updateStats();
+resize();
+frame();
+
+})();
+</script>
+</body>
+</html>

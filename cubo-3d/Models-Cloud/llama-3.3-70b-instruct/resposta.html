@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cubo Mágico 3D</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
+        }
+        #cubo {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #interface {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 10px;
+            background-color: #fff;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #interface button {
+            margin: 0 10px;
+        }
+        #cronometro {
+            font-size: 24px;
+            font-weight: bold;
+        }
+        #contador {
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+    <div id="interface">
+        <button id="embaralhar">Embaralhar</button>
+        <button id="desfazer">Desfazer</button>
+        <button id="refazer">Refazer</button>
+        <button id="reiniciar">Reiniciar</button>
+        <button id="centralizar">Centralizar</button>
+        <button id="resolver">Resolver</button>
+        <span id="cronometro">00:00:00</span>
+        <span id="contador">0 movimentos</span>
+    </div>
+    <div id="cubo">
+        <canvas id="canvas" width="640" height="480"></canvas>
+    </div>
+
+    <script>
+        // Variáveis
+        let canvas = document.getElementById('canvas');
+        let ctx = canvas.getContext('webgl');
+        let camera = {
+            x: 0,
+            y: 0,
+            z: 5,
+            rx: 0,
+            ry: 0
+        };
+        let cubo = {
+            peças: [],
+            estado: [],
+            histórico: []
+        };
+        let luz = {
+            x: 0,
+            y: 0,
+            z: 5
+        };
+        let contador = 0;
+        let cronometro = 0;
+        let resolvido = true;
+        let animacao = false;
+
+        // Funções
+        function criarCubo() {
+            for (let i = 0; i < 26; i++) {
+                let peça = {
+                    x: 0,
+                    y: 0,
+                    z: 0,
+                    rx: 0,
+                    ry: 0,
+                    rz: 0,
+                    cor: ''
+                };
+                cubo.peças.push(peça);
+            }
+            cubo.estado = [
+                'U', 'U', 'U', 'U', 'U', 'U', 'U', 'U', 'U',
+                'R', 'R', 'R', 'R', 'R', 'R', 'R', 'R', 'R',
+                'F', 'F', 'F', 'F', 'F', 'F', 'F', 'F', 'F',
+                'D', 'D', 'D', 'D', 'D', 'D', 'D', 'D', 'D',
+                'L', 'L', 'L', 'L', 'L', 'L', 'L', 'L', 'L',
+                'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B'
+            ];
+        }
+
+        function desenharCubo() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < cubo.peças.length; i++) {
+                desenharPeça(cubo.peças[i]);
+            }
+            desenharSombra();
+        }
+
+        function desenharPeça(peça) {
+            let x = peça.x;
+            let y = peça.y;
+            let z = peça.z;
+            let rx = peça.rx;
+            let ry = peça.ry;
+            let rz = peça.rz;
+            let cor = peça.cor;
+
+            // Desenhar face
+            ctx.save();
+            ctx.translate(x, y, z);
+            ctx.rotateX(rx);
+            ctx.rotateY(ry);
+            ctx.rotateZ(rz);
+            ctx.fillStyle = cor;
+            ctx.fillRect(-0.5, -0.5, 1, 1);
+            ctx.restore();
+        }
+
+        function desenharSombra() {
+            // Desenhar sombra
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.fillRect(0, canvas.height - 10, canvas.width, 10);
+        }
+
+        function girarPeça(peça, direção) {
+            let x = peça.x;
+            let y = peça.y;
+            let z = peça.z;
+            let rx = peça.rx;
+            let ry = peça.ry;
+            let rz = peça.rz;
+
+            if (direção === 'U') {
+                peça.rx += 0.1;
+            } else if (direção === 'D') {
+                peça.rx -= 0.1;
+            } else if (direção === 'L') {
+                peça.ry -= 0.1;
+            } else if (direção === 'R') {
+                peça.ry += 0.1;
+            } else if (direção === 'F') {
+                peça.rz += 0.1;
+            } else if (direção === 'B') {
+                peça.rz -= 0.1;
+            }
+        }
+
+        function aplicarMovimento(movimento) {
+            let peça = cubo.peças[movimento];
+            girarPeça(peça, movimento);
+            cubo.histórico.push(movimento);
+        }
+
+        function resolver() {
+            for (let i = 0; i < cubo.peças.length; i++) {
+                let peça = cubo.peças[i];
+                peça.x = 0;
+                peça.y = 0;
+                peça.z = 0;
+                peça.rx = 0;
+                peça.ry = 0;
+                peça.rz = 0;
+            }
+            cubo.histórico = [];
+        }
+
+        function animar() {
+            if (animacao) {
+                for (let i = 0; i < cubo.peças.length; i++) {
+                    let peça = cubo.peças[i];
+                    if (peça.rx > 0) {
+                        peça.rx -= 0.01;
+                    } else if (peça.rx < 0) {
+                        peça.rx += 0.01;
+                    }
+                    if (peça.ry > 0) {
+                        peça.ry -= 0.01;
+                    } else if (peça.ry < 0) {
+                        peça.ry += 0.01;
+                    }
+                    if (peça.rz > 0) {
+                        peça.rz -= 0.01;
+                    } else if (peça.rz < 0) {
+                        peça.rz += 0.01;
+                    }
+                }
+                desenharCubo();
+                requestAnimationFrame(animar);
+            }
+        }
+
+        function iniciar() {
+            criarCubo();
+            desenharCubo();
+
+            // Eventos
+            document.getElementById('embaralhar').addEventListener('click', function() {
+                for (let i = 0; i < 25; i++) {
+                    let movimento = Math.floor(Math.random() * 6);
+                    aplicarMovimento(movimento);
+                }
+                desenharCubo();
+            });
+
+            document.getElementById('desfazer').addEventListener('click', function() {
+                if (cubo.histórico.length > 0) {
+                    let movimento = cubo.histórico.pop();
+                    aplicarMovimento(movimento);
+                    desenharCubo();
+                }
+            });
+
+            document.getElementById('refazer').addEventListener('click', function() {
+                if (cubo.histórico.length > 0) {
+                    let movimento = cubo.histórico.pop();
+                    aplicarMovimento(movimento);
+                    desenharCubo();
+                }
+            });
+
+            document.getElementById('reiniciar').addEventListener('click', function() {
+                resolver();
+                desenharCubo();
+            });
+
+            document.getElementById('centralizar').addEventListener('click', function() {
+                camera.x = 0;
+                camera.y = 0;
+                camera.z = 5;
+                desenharCubo();
+            });
+
+            document.getElementById('resolver').addEventListener('click', function() {
+                resolver();
+                desenharCubo();
+            });
+
+            canvas.addEventListener('mousemove', function(event) {
+                let x = event.clientX - canvas.offsetLeft;
+                let y = event.clientY - canvas.offsetTop;
+                let ray = {
+                    x: x / canvas.width * 2 - 1,
+                    y: -y / canvas.height * 2 + 1,
+                    z: 1
+                };
+                let peça = raycasting(ray);
+                if (peça) {
+                    girarPeça(peça, 'U');
+                    desenharCubo();
+                }
+            });
+
+            canvas.addEventListener('touchmove', function(event) {
+                let x = event.touches[0].clientX - canvas.offsetLeft;
+                let y = event.touches[0].clientY - canvas.offsetTop;
+                let ray = {
+                    x: x / canvas.width * 2 - 1,
+                    y: -y / canvas.height * 2 + 1,
+                    z: 1
+                };
+                let peça = raycasting(ray);
+                if (peça) {
+                    girarPeça(peça, 'U');
+                    desenharCubo();
+                }
+            });
+
+            // Animação
+            animacao = true;
+            animar();
+        }
+
+        iniciar();
+    </script>
+</body>
+</html>

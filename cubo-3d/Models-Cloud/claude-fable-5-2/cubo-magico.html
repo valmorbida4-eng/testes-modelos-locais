@@ -1,0 +1,2213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<title>Cubo Mágico 3D</title>
+<style>
+:root {
+  --fundo: #0b0e14;
+  --painel: rgba(21, 26, 37, .74);
+  --borda: rgba(255, 255, 255, .10);
+  --texto: #e9edf5;
+  --mudo: #94a1b8;
+  --acento: #5eead4;
+  --acento2: #818cf8;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+#tela {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+#tela.arrastando { cursor: grabbing; }
+
+.topo {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));
+  pointer-events: none;
+}
+.marca { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.marca svg { flex: none; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .45)); }
+.marca h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: .2px; }
+.dica { margin: 3px 0 0; font-size: 12px; color: var(--mudo); line-height: 1.35; max-width: 62ch; }
+.placar { display: flex; gap: 8px; flex: none; }
+.chip {
+  display: flex;
+  flex-direction: column;
+  min-width: 86px;
+  padding: 7px 13px 8px;
+  background: var(--painel);
+  border: 1px solid var(--borda);
+  border-radius: 13px;
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  transition: border-color .25s, box-shadow .25s;
+}
+.chip .rotulo { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .09em; color: var(--mudo); }
+.chip .valor { margin-top: 1px; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip.rodando { border-color: rgba(94, 234, 212, .55); box-shadow: 0 0 0 3px rgba(94, 234, 212, .10); }
+.chip.rodando .valor { color: var(--acento); }
+.chip.armado { animation: pulsar 1.4s ease-in-out infinite; }
+.chip.recorde { border-color: rgba(250, 204, 21, .7); box-shadow: 0 0 0 3px rgba(250, 204, 21, .14); }
+.chip.recorde .valor { color: #fde047; }
+@keyframes pulsar { 50% { border-color: rgba(129, 140, 248, .75); box-shadow: 0 0 0 3px rgba(129, 140, 248, .14); } }
+
+.aviso {
+  position: fixed;
+  left: 50%;
+  top: calc(84px + env(safe-area-inset-top));
+  z-index: 3;
+  max-width: calc(100vw - 24px);
+  padding: 9px 16px;
+  border-radius: 18px;
+  background: rgba(13, 17, 26, .88);
+  border: 1px solid var(--borda);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .4);
+  font-size: 13.5px;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition: opacity .25s, transform .25s;
+}
+.aviso.visivel { opacity: 1; transform: translate(-50%, 0); }
+.aviso.vitoria {
+  padding: 11px 20px;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #06121a;
+  background: linear-gradient(135deg, #5eead4, #a5b4fc);
+  border-color: transparent;
+}
+
+.painel {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  gap: 14px;
+  padding: 12px;
+  max-width: calc(100vw - 16px);
+  background: var(--painel);
+  border: 1px solid var(--borda);
+  border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .45);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+.giros { display: grid; grid-template-columns: repeat(6, 46px); gap: 6px; }
+.acoes { display: grid; grid-template-columns: repeat(3, minmax(116px, 1fr)); gap: 6px; }
+.btn {
+  height: 40px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--borda);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .065);
+  color: var(--texto);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background .15s, border-color .15s, transform .08s, opacity .15s;
+}
+.btn svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn:hover { background: rgba(255, 255, 255, .13); border-color: rgba(255, 255, 255, .2); }
+.btn:active, .btn.ativo { transform: translateY(1px) scale(.96); background: rgba(255, 255, 255, .2); }
+.btn:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.btn:disabled { opacity: .36; cursor: default; pointer-events: none; }
+.btn.giro { padding: 0; font-size: 15.5px; font-weight: 700; box-shadow: inset 0 -3px 0 var(--c, transparent); }
+.btn.primario { color: #06121a; border-color: transparent; background: linear-gradient(135deg, #5eead4, #818cf8); }
+.btn.primario:hover { filter: brightness(1.1); }
+
+.erro {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 40%, #1a2133, #0b0e14 70%);
+}
+.erro[hidden] { display: none; }
+.erro-cartao {
+  max-width: 460px;
+  padding: 26px 28px;
+  text-align: center;
+  background: var(--painel);
+  border: 1px solid var(--borda);
+  border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .45);
+}
+.erro-cartao h2 { margin: 0 0 10px; font-size: 20px; }
+.erro-cartao p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; }
+.erro-cartao .mudo { color: var(--mudo); font-size: 13px; margin: 0; }
+
+@media (max-width: 760px) {
+  .dica { display: none; }
+  .topo { padding-left: calc(10px + env(safe-area-inset-left)); padding-right: calc(10px + env(safe-area-inset-right)); align-items: center; }
+  .painel {
+    left: calc(8px + env(safe-area-inset-left));
+    right: calc(8px + env(safe-area-inset-right));
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    transform: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    max-width: none;
+  }
+  .giros { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .acoes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .btn { padding: 0 6px; font-size: 13px; }
+  .aviso { top: calc(74px + env(safe-area-inset-top)); border-radius: 16px; }
+}
+@media (max-width: 480px) {
+  .marca { display: none; }
+  .placar { flex: 1; }
+  .chip { flex: 1; min-width: 0; padding: 6px 10px 7px; }
+  .chip .valor { font-size: 16px; }
+  .btn svg { width: 14px; height: 14px; }
+  .btn { gap: 5px; font-size: 12.5px; }
+}
+@media (max-height: 520px) and (min-width: 560px) {
+  .dica { display: none; }
+  .chip { padding: 4px 11px 5px; }
+  .chip .valor { font-size: 15px; }
+  .painel {
+    left: auto;
+    right: calc(8px + env(safe-area-inset-right));
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-42%);
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    width: 300px;
+    max-width: 48vw;
+  }
+  .giros { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .acoes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .btn { height: 34px; padding: 0 6px; font-size: 12.5px; }
+  .acoes .btn svg { display: none; }
+  .aviso { top: calc(60px + env(safe-area-inset-top)); }
+}
+</style>
+</head>
+<body>
+
+<canvas id="tela" aria-label="Cubo mágico 3D interativo"></canvas>
+
+<div id="semWebgl" class="erro" role="alert" hidden>
+  <div class="erro-cartao">
+    <h2>WebGL indisponível</h2>
+    <p id="semWebglTexto">Este cubo mágico é desenhado em 3D com WebGL, mas o seu navegador ou a sua placa de vídeo não conseguiu iniciá-lo.</p>
+    <p class="mudo">Atualize o navegador, ative a aceleração de hardware nas configurações ou abra este arquivo em outro dispositivo.</p>
+  </div>
+</div>
+
+<noscript>
+  <div class="erro"><div class="erro-cartao"><h2>JavaScript desativado</h2><p>Ative o JavaScript no navegador para usar o cubo mágico.</p></div></div>
+</noscript>
+
+<header class="topo">
+  <div class="marca">
+    <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true">
+      <path d="M19 3 34 11 19 19 4 11Z" fill="#f7f8fa" stroke="#0b0e14" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M4 11 19 19 19 36 4 28Z" fill="#11a44f" stroke="#0b0e14" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M34 11 19 19 19 36 34 28Z" fill="#d3202f" stroke="#0b0e14" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M9 5.7 24 13.7M14 3.9 29 11.9M9 13.7V30.7M14 16.3V33.3M24 16.3V33.3M29 13.7V30.7M4 16.7 19 24.7 34 16.7M4 22.3 19 30.3 34 22.3M24 5.7 9 13.7M29 8.3 14 16.3" fill="none" stroke="#0b0e14" stroke-width="1.2"/>
+    </svg>
+    <div>
+      <h1>Cubo Mágico</h1>
+      <p class="dica">Arraste um adesivo para girar a camada · arraste o fundo para girar a câmera · role para aproximar · teclas U D L R F B (Shift inverte)</p>
+    </div>
+  </div>
+  <div class="placar">
+    <div class="chip" id="chipTempo"><span class="rotulo">Tempo</span><span class="valor" id="tempo">00:00.00</span></div>
+    <div class="chip"><span class="rotulo">Movimentos</span><span class="valor" id="movimentos">0</span></div>
+    <div class="chip" id="chipMelhor"><span class="rotulo">Melhor</span><span class="valor" id="melhor">--:--.--</span></div>
+  </div>
+</header>
+
+<div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+
+<section class="painel" id="painel" aria-label="Controles do cubo">
+  <div class="giros" role="group" aria-label="Giros das faces">
+    <button class="btn giro" type="button" data-mov="U" style="--c:#f7f8fa" title="Cima, sentido horário (tecla U)">U</button>
+    <button class="btn giro" type="button" data-mov="D" style="--c:#ffd60a" title="Baixo, sentido horário (tecla D)">D</button>
+    <button class="btn giro" type="button" data-mov="L" style="--c:#ff7a14" title="Esquerda, sentido horário (tecla L)">L</button>
+    <button class="btn giro" type="button" data-mov="R" style="--c:#d3202f" title="Direita, sentido horário (tecla R)">R</button>
+    <button class="btn giro" type="button" data-mov="F" style="--c:#11a44f" title="Frente, sentido horário (tecla F)">F</button>
+    <button class="btn giro" type="button" data-mov="B" style="--c:#1557d0" title="Trás, sentido horário (tecla B)">B</button>
+    <button class="btn giro" type="button" data-mov="U'" style="--c:#f7f8fa" title="Cima, sentido anti-horário (Shift + U)">U'</button>
+    <button class="btn giro" type="button" data-mov="D'" style="--c:#ffd60a" title="Baixo, sentido anti-horário (Shift + D)">D'</button>
+    <button class="btn giro" type="button" data-mov="L'" style="--c:#ff7a14" title="Esquerda, sentido anti-horário (Shift + L)">L'</button>
+    <button class="btn giro" type="button" data-mov="R'" style="--c:#d3202f" title="Direita, sentido anti-horário (Shift + R)">R'</button>
+    <button class="btn giro" type="button" data-mov="F'" style="--c:#11a44f" title="Frente, sentido anti-horário (Shift + F)">F'</button>
+    <button class="btn giro" type="button" data-mov="B'" style="--c:#1557d0" title="Trás, sentido anti-horário (Shift + B)">B'</button>
+  </div>
+  <div class="acoes" role="group" aria-label="Ações">
+    <button class="btn primario" type="button" id="btnEmbaralhar" title="Aplica 25 movimentos aleatórios">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.2c2 0 3.3 1 4.3 2.8l2.6 4.4c1 1.8 2.3 2.8 4.3 2.8H21M18 14l3 3-3 3M3 17h3.2c1.3 0 2.3-.4 3.1-1.2M21 7h-3.6c-1.3 0-2.3.4-3.1 1.2M18 4l3 3-3 3"/></svg>Embaralhar
+    </button>
+    <button class="btn" type="button" id="btnResolver" title="Resolve o cubo com animação">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8L16 9.6"/></svg>Resolver
+    </button>
+    <button class="btn" type="button" id="btnReiniciar" title="Volta ao cubo resolvido imediatamente">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.7-6"/><path d="M4 4v5h5"/></svg>Reiniciar
+    </button>
+    <button class="btn" type="button" id="btnDesfazer" title="Desfazer (Ctrl + Z)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-4 4 4 4"/><path d="M4 10h10a5 5 0 0 1 0 10h-3"/></svg>Desfazer
+    </button>
+    <button class="btn" type="button" id="btnRefazer" title="Refazer (Ctrl + Y)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6l4 4-4 4"/><path d="M20 10H10a5 5 0 0 0 0 10h3"/></svg>Refazer
+    </button>
+    <button class="btn" type="button" id="btnCentralizar" title="Volta a câmera à posição inicial">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Centralizar
+    </button>
+  </div>
+</section>
+
+<script>
+(function () {
+'use strict';
+
+/* ======================================================================
+   Utilidades e álgebra
+   ====================================================================== */
+const PI = Math.PI;
+const MEIA = Math.PI / 2;
+
+function limitar(v, a, b) { return v < a ? a : (v > b ? b : v); }
+function curvaSuave(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+function curvaSaida(t) { return 1 - Math.pow(1 - t, 3); }
+function degrau(a, b, x) { const t = limitar((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+function agora() { return performance.now(); }
+
+function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function soma(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function esc(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function cruz(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+function norm(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+
+/* Matrizes 4x4 em ordem de colunas (padrão do WebGL). */
+const M4 = {
+  identidade() {
+    const m = new Float32Array(16);
+    m[0] = m[5] = m[10] = m[15] = 1;
+    return m;
+  },
+  mult(a, b) {
+    const o = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+      for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b0 + a[4 + r] * b1 + a[8 + r] * b2 + a[12 + r] * b3;
+    }
+    return o;
+  },
+  perspectiva(fovY, aspecto, perto, longe) {
+    const f = 1 / Math.tan(fovY / 2);
+    const m = new Float32Array(16);
+    m[0] = f / aspecto;
+    m[5] = f;
+    m[10] = (longe + perto) / (perto - longe);
+    m[11] = -1;
+    m[14] = 2 * longe * perto / (perto - longe);
+    return m;
+  },
+  orto(e, d, b, t, perto, longe) {
+    const m = new Float32Array(16);
+    m[0] = 2 / (d - e);
+    m[5] = 2 / (t - b);
+    m[10] = -2 / (longe - perto);
+    m[12] = -(d + e) / (d - e);
+    m[13] = -(t + b) / (t - b);
+    m[14] = -(longe + perto) / (longe - perto);
+    m[15] = 1;
+    return m;
+  },
+  olhar(olho, alvo, cima) {
+    const z = norm(sub(olho, alvo));
+    const x = norm(cruz(cima, z));
+    const y = cruz(z, x);
+    const m = new Float32Array(16);
+    m[0] = x[0]; m[1] = y[0]; m[2] = z[0];
+    m[4] = x[1]; m[5] = y[1]; m[6] = z[1];
+    m[8] = x[2]; m[9] = y[2]; m[10] = z[2];
+    m[12] = -dot(x, olho); m[13] = -dot(y, olho); m[14] = -dot(z, olho);
+    m[15] = 1;
+    return m;
+  },
+  rotacao(eixo, ang) {
+    const x = eixo[0], y = eixo[1], z = eixo[2];
+    const c = Math.cos(ang), s = Math.sin(ang), t = 1 - c;
+    const m = new Float32Array(16);
+    m[0] = t * x * x + c;     m[1] = t * x * y + s * z; m[2] = t * x * z - s * y;
+    m[4] = t * x * y - s * z; m[5] = t * y * y + c;     m[6] = t * y * z + s * x;
+    m[8] = t * x * z + s * y; m[9] = t * y * z - s * x; m[10] = t * z * z + c;
+    m[15] = 1;
+    return m;
+  },
+  translacao(x, y, z) {
+    const m = M4.identidade();
+    m[12] = x; m[13] = y; m[14] = z;
+    return m;
+  },
+  escala(s) {
+    const m = M4.identidade();
+    m[0] = m[5] = m[10] = s;
+    return m;
+  },
+  inverter(a) {
+    const a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
+    const a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
+    const a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
+    const a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
+    const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10;
+    const b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11;
+    const b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12;
+    const b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30;
+    const b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31;
+    const b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+    let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+    const o = new Float32Array(16);
+    if (!det) { o[0] = o[5] = o[10] = o[15] = 1; return o; }
+    det = 1 / det;
+    o[0] = (a11 * b11 - a12 * b10 + a13 * b09) * det;
+    o[1] = (a02 * b10 - a01 * b11 - a03 * b09) * det;
+    o[2] = (a31 * b05 - a32 * b04 + a33 * b03) * det;
+    o[3] = (a22 * b04 - a21 * b05 - a23 * b03) * det;
+    o[4] = (a12 * b08 - a10 * b11 - a13 * b07) * det;
+    o[5] = (a00 * b11 - a02 * b08 + a03 * b07) * det;
+    o[6] = (a32 * b02 - a30 * b05 - a33 * b01) * det;
+    o[7] = (a20 * b05 - a22 * b02 + a23 * b01) * det;
+    o[8] = (a10 * b10 - a11 * b08 + a13 * b06) * det;
+    o[9] = (a01 * b08 - a00 * b10 - a03 * b06) * det;
+    o[10] = (a30 * b04 - a31 * b02 + a33 * b00) * det;
+    o[11] = (a21 * b02 - a20 * b04 - a23 * b00) * det;
+    o[12] = (a11 * b07 - a10 * b09 - a12 * b06) * det;
+    o[13] = (a00 * b09 - a01 * b07 + a02 * b06) * det;
+    o[14] = (a31 * b01 - a30 * b03 - a32 * b00) * det;
+    o[15] = (a20 * b03 - a21 * b01 + a22 * b00) * det;
+    return o;
+  },
+  ponto(m, x, y, z, w) {
+    return [
+      m[0] * x + m[4] * y + m[8] * z + m[12] * w,
+      m[1] * x + m[5] * y + m[9] * z + m[13] * w,
+      m[2] * x + m[6] * y + m[10] * z + m[14] * w,
+      m[3] * x + m[7] * y + m[11] * z + m[15] * w
+    ];
+  }
+};
+
+/* ======================================================================
+   Estado lógico do cubo (fonte da verdade)
+   Eixos: x aponta para a direita (R), y para cima (U), z para a frente (F).
+   Cada peça guarda a posição (inteiros de -1 a 1) e a orientação
+   (matriz de rotação 3x3 só com inteiros), portanto não há erro acumulado.
+   ====================================================================== */
+const LETRAS = 'URFDLB';
+const ID3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+function m3mult(a, b) {
+  const o = new Array(9);
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      o[r * 3 + c] = Math.round(a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]);
+    }
+  }
+  return o;
+}
+function m3vec(a, v) {
+  return [
+    Math.round(a[0] * v[0] + a[1] * v[1] + a[2] * v[2]),
+    Math.round(a[3] * v[0] + a[4] * v[1] + a[5] * v[2]),
+    Math.round(a[6] * v[0] + a[7] * v[1] + a[8] * v[2])
+  ];
+}
+
+/* ROT[eixo][n]: n quartos de volta no sentido anti-horário, olhando do lado positivo do eixo. */
+const ROT = [
+  [1, 0, 0, 0, 0, -1, 0, 1, 0],
+  [0, 0, 1, 0, 1, 0, -1, 0, 0],
+  [0, -1, 0, 1, 0, 0, 0, 0, 1]
+].map(function (base) {
+  const lista = [ID3.slice()];
+  for (let i = 1; i < 4; i++) lista.push(m3mult(base, lista[i - 1]));
+  return lista;
+});
+
+/* Um movimento é { a: eixo, m: máscara de camadas (bit 0 = -1, bit 1 = 0, bit 2 = +1), q: quartos de volta }.
+   Sentido horário olhando a face de frente equivale a girar -90 graus em torno da normal da face. */
+const NOTACAO = {
+  U: { a: 1, m: 4, q: -1 }, D: { a: 1, m: 1, q: 1 },
+  R: { a: 0, m: 4, q: -1 }, L: { a: 0, m: 1, q: 1 },
+  F: { a: 2, m: 4, q: -1 }, B: { a: 2, m: 1, q: 1 },
+  M: { a: 0, m: 2, q: 1 }, E: { a: 1, m: 2, q: 1 }, S: { a: 2, m: 2, q: -1 },
+  x: { a: 0, m: 7, q: -1 }, y: { a: 1, m: 7, q: -1 }, z: { a: 2, m: 7, q: -1 },
+  u: { a: 1, m: 6, q: -1 }, d: { a: 1, m: 3, q: 1 },
+  r: { a: 0, m: 6, q: -1 }, l: { a: 0, m: 3, q: 1 },
+  f: { a: 2, m: 6, q: -1 }, b: { a: 2, m: 3, q: 1 }
+};
+
+function criarPecas() {
+  const lista = [];
+  for (let x = -1; x <= 1; x++) {
+    for (let y = -1; y <= 1; y++) {
+      for (let z = -1; z <= 1; z++) {
+        if (x || y || z) lista.push({ casa: [x, y, z], p: [x, y, z], o: ID3.slice() });
+      }
+    }
+  }
+  return lista;
+}
+
+function girarPecas(lista, mov) {
+  const q = ((mov.q % 4) + 4) % 4;
+  if (!q) return;
+  const R = ROT[mov.a][q];
+  for (let i = 0; i < lista.length; i++) {
+    const c = lista[i];
+    if ((mov.m >> (c.p[mov.a] + 1)) & 1) {
+      c.p = m3vec(R, c.p);
+      c.o = m3mult(R, c.o);
+    }
+  }
+}
+
+function faceDaNormal(n) {
+  if (n[1] === 1) return 0;
+  if (n[0] === 1) return 1;
+  if (n[2] === 1) return 2;
+  if (n[1] === -1) return 3;
+  if (n[0] === -1) return 4;
+  return 5;
+}
+
+/* Posição do adesivo dentro da face, no padrão Kociemba (esquerda para a direita, de cima para baixo). */
+function indiceNaFace(f, p) {
+  const x = p[0], y = p[1], z = p[2];
+  switch (f) {
+    case 0: return (z + 1) * 3 + (x + 1);
+    case 1: return (1 - y) * 3 + (1 - z);
+    case 2: return (1 - y) * 3 + (x + 1);
+    case 3: return (1 - z) * 3 + (x + 1);
+    case 4: return (1 - y) * 3 + (z + 1);
+    default: return (1 - y) * 3 + (1 - x);
+  }
+}
+
+function estadoDe(lista) {
+  const s = new Array(54);
+  for (let i = 0; i < lista.length; i++) {
+    const c = lista[i];
+    for (let k = 0; k < 3; k++) {
+      if (!c.casa[k]) continue;
+      const n0 = [0, 0, 0];
+      n0[k] = c.casa[k];
+      const f = faceDaNormal(m3vec(c.o, n0));
+      s[f * 9 + indiceNaFace(f, c.p)] = LETRAS[faceDaNormal(n0)];
+    }
+  }
+  return s.join('');
+}
+
+function resolvidoDe(lista) {
+  const s = estadoDe(lista);
+  for (let f = 0; f < 6; f++) {
+    for (let i = 1; i < 9; i++) if (s[f * 9 + i] !== s[f * 9]) return false;
+  }
+  return true;
+}
+
+function interpretar(texto) {
+  const movs = [];
+  const limpo = String(texto == null ? '' : texto).trim();
+  if (!limpo) return movs;
+  const partes = limpo.split(/[\s,;]+/);
+  for (let i = 0; i < partes.length; i++) {
+    const tok = partes[i].replace(/[\u2019\u2018\u02BC\u2032\u00B4`]/g, "'");
+    const m = /^([URFDLBMESxyzurfdlb])(w?)(2'|'2|2|3|'|)$/.exec(tok);
+    if (!m || (m[2] && !/[URFDLB]/.test(m[1]))) throw new Error('Movimento inválido: "' + partes[i] + '"');
+    const base = NOTACAO[m[2] ? m[1].toLowerCase() : m[1]];
+    const suf = m[3];
+    const vezes = suf === '' ? 1 : (suf === "'" || suf === '3') ? -1 : (suf === '2' ? 2 : -2);
+    movs.push({ a: base.a, m: base.m, q: base.q * vezes });
+  }
+  return movs;
+}
+
+function inverso(mov) { return { a: mov.a, m: mov.m, q: -mov.q }; }
+
+const pecas = criarPecas();
+let trilha = [];              // tudo o que foi feito desde o último estado resolvido (já simplificado)
+const pilhaDesfazer = [];
+const pilhaRefazer = [];
+const fila = [];              // giros pedidos que ainda não começaram a animar
+let anim = null;              // giro em animação
+let contador = 0;
+let baguncado = false;
+let assistido = false;
+const crono = { estado: 'parado', inicio: 0, decorrido: 0 };
+
+function anotarTrilha(mov) {
+  const u = trilha[trilha.length - 1];
+  if (u && u.a === mov.a && u.m === mov.m) {
+    const q = (((u.q + mov.q) % 4) + 4) % 4;
+    if (q === 0) trilha.pop(); else u.q = q === 3 ? -1 : q;
+  } else {
+    const q = ((mov.q % 4) + 4) % 4;
+    if (q) trilha.push({ a: mov.a, m: mov.m, q: q === 3 ? -1 : q });
+  }
+}
+
+function pecasComPendentes() {
+  if (!anim && !fila.length) return pecas;
+  const copia = pecas.map(function (c) { return { casa: c.casa, p: c.p.slice(), o: c.o.slice() }; });
+  if (anim && anim.item) girarPecas(copia, anim.item.mov);
+  for (let i = 0; i < fila.length; i++) girarPecas(copia, fila[i].mov);
+  return copia;
+}
+
+/* ======================================================================
+   Interface (DOM)
+   ====================================================================== */
+function $(id) { return document.getElementById(id); }
+const tela = $('tela');
+const elTempo = $('tempo');
+const elMovimentos = $('movimentos');
+const elMelhor = $('melhor');
+const elAviso = $('aviso');
+const elPainel = $('painel');
+const elTopo = document.querySelector('.topo');
+const chipTempo = $('chipTempo');
+const chipMelhor = $('chipMelhor');
+const btnDesfazer = $('btnDesfazer');
+const btnRefazer = $('btnRefazer');
+const btnResolver = $('btnResolver');
+
+const CHAVE_MELHOR = 'cuboMagico3D.melhorTempoMs';
+let melhor = null;
+try {
+  const bruto = window.localStorage.getItem(CHAVE_MELHOR);
+  const valor = bruto == null ? NaN : parseFloat(bruto);
+  if (isFinite(valor) && valor > 0) melhor = valor;
+} catch (e) { melhor = null; }
+
+function salvarMelhor(ms) {
+  melhor = ms;
+  try { window.localStorage.setItem(CHAVE_MELHOR, String(Math.round(ms))); } catch (e) { /* armazenamento indisponível */ }
+}
+
+function doisDigitos(n) { return (n < 10 ? '0' : '') + n; }
+function formatarTempo(ms) {
+  const c = Math.max(0, Math.floor(ms / 10));
+  return doisDigitos(Math.floor(c / 6000)) + ':' + doisDigitos(Math.floor(c / 100) % 60) + '.' + doisDigitos(c % 100);
+}
+
+function tempoAtual(t) { return crono.estado === 'rodando' ? t - crono.inicio : crono.decorrido; }
+
+let textoTempo = '';
+function atualizarCronometro(t) {
+  const s = formatarTempo(tempoAtual(t));
+  if (s !== textoTempo) { textoTempo = s; elTempo.textContent = s; }
+}
+
+function atualizarUI() {
+  elMovimentos.textContent = String(contador);
+  elMelhor.textContent = melhor == null ? '--:--.--' : formatarTempo(melhor);
+  btnDesfazer.disabled = pilhaDesfazer.length === 0;
+  btnRefazer.disabled = pilhaRefazer.length === 0;
+  btnResolver.disabled = resolvidoDe(pecasComPendentes());
+  chipTempo.classList.toggle('rodando', crono.estado === 'rodando');
+  chipTempo.classList.toggle('armado', crono.estado === 'armado');
+  atualizarCronometro(agora());
+}
+
+let temporizadorAviso = 0;
+function avisar(texto, classe, ms) {
+  elAviso.textContent = texto;
+  elAviso.className = 'aviso visivel' + (classe ? ' ' + classe : '');
+  clearTimeout(temporizadorAviso);
+  temporizadorAviso = setTimeout(function () { elAviso.classList.remove('visivel'); }, ms || 3400);
+}
+
+/* ======================================================================
+   Cronômetro, fila de giros e regras do jogo
+   ====================================================================== */
+function iniciarCrono(t0) {
+  crono.estado = 'rodando';
+  crono.inicio = t0 == null ? agora() : t0;
+  crono.decorrido = 0;
+}
+
+function aoResolver(origem) {
+  trilha = [];
+  const estavaBaguncado = baguncado;
+  baguncado = false;
+  for (let i = fila.length - 1; i >= 0; i--) if (fila[i].origem === 'resolver') fila.splice(i, 1);
+  if (crono.estado === 'rodando') {
+    crono.decorrido = agora() - crono.inicio;
+    crono.estado = 'parado';
+    if (assistido) {
+      avisar('Cubo resolvido com ajuda. O tempo não foi registrado.', 'vitoria', 5200);
+    } else {
+      const recorde = melhor == null || crono.decorrido < melhor;
+      if (recorde) {
+        salvarMelhor(crono.decorrido);
+        chipMelhor.classList.add('recorde');
+        setTimeout(function () { chipMelhor.classList.remove('recorde'); }, 6000);
+      }
+      avisar('Resolvido em ' + formatarTempo(crono.decorrido) + ' com ' + contador +
+        (contador === 1 ? ' movimento!' : ' movimentos!') + (recorde ? ' Novo recorde!' : ''), 'vitoria', 6500);
+    }
+    iniciarVitoria();
+  } else {
+    if (crono.estado === 'armado') crono.estado = 'parado';
+    if (estavaBaguncado && origem !== 'api' && origem !== 'desfazer') {
+      avisar('Cubo resolvido!', 'vitoria', 4200);
+      iniciarVitoria();
+    }
+  }
+  assistido = false;
+}
+
+/* Confirma um giro no estado lógico. A partir daqui o desenho já usa as novas posições exatas. */
+function confirmar(mov, origem) {
+  girarPecas(pecas, mov);
+  anotarTrilha(mov);
+  sujo = true;
+  sombraSuja = true;
+  if (resolvidoDe(pecas)) aoResolver(origem);
+  else if (trilha.length >= 6) baguncado = true;
+}
+
+function efetivar(item) {
+  confirmar(item.mov, item.origem);
+  if (item.ultimo && item.origem === 'embaralhar') {
+    avisar('Embaralhado! O cronômetro começa no seu primeiro giro.', '', 4200);
+  }
+  atualizarUI();
+}
+
+function aoComecar(item) {
+  if (crono.estado === 'armado' && (item.origem === 'usuario' || item.origem === 'refazer' || item.origem === 'desfazer')) {
+    iniciarCrono();
+  }
+}
+
+function proximo() {
+  if (anim || (gesto && gesto.tipo === 'camada')) return;
+  const item = fila.shift();
+  if (!item) return;
+  if (vitoria) vitoria = null;
+  aoComecar(item);
+  let dur = item.dur;
+  if (item.origem === 'usuario' && fila.length >= 2) dur = Math.max(110, dur - 35 * fila.length);
+  if (Math.abs(item.mov.q) === 2) dur *= 1.45;
+  anim = { a: item.mov.a, m: item.mov.m, de: 0, para: item.mov.q * MEIA, t0: agora(), dur: dur, curva: curvaSuave, item: item };
+  sujo = true;
+  sombraSuja = true;
+}
+
+/* Termina na hora tudo o que estava animando ou esperando na fila. */
+function concluirPendentes() {
+  if (gesto && gesto.tipo === 'camada') { gesto = null; giroArraste = null; tela.classList.remove('arrastando'); }
+  if (anim) {
+    const item = anim.item;
+    anim = null;
+    if (item) efetivar(item);
+  }
+  while (fila.length) {
+    const item = fila.shift();
+    aoComecar(item);
+    efetivar(item);
+  }
+  sujo = true;
+  sombraSuja = true;
+}
+
+function registrarUsuario(mov) {
+  contador++;
+  pilhaDesfazer.push({ a: mov.a, m: mov.m, q: mov.q });
+  pilhaRefazer.length = 0;
+}
+
+function giroUsuario(mov) {
+  registrarUsuario(mov);
+  fila.push({ mov: mov, origem: 'usuario', dur: 250 });
+  proximo();
+  atualizarUI();
+}
+
+function desfazer() {
+  if (!pilhaDesfazer.length) return;
+  const mov = pilhaDesfazer.pop();
+  pilhaRefazer.push(mov);
+  contador = Math.max(0, contador - 1);
+  fila.push({ mov: inverso(mov), origem: 'desfazer', dur: 210 });
+  proximo();
+  atualizarUI();
+}
+
+function refazer() {
+  if (!pilhaRefazer.length) return;
+  const mov = pilhaRefazer.pop();
+  pilhaDesfazer.push(mov);
+  contador++;
+  fila.push({ mov: { a: mov.a, m: mov.m, q: mov.q }, origem: 'refazer', dur: 210 });
+  proximo();
+  atualizarUI();
+}
+
+function gerarEmbaralhamento(n) {
+  const faces = 'URFDLB';
+  const eixo = { U: 1, D: 1, R: 0, L: 0, F: 2, B: 2 };
+  const sufixos = ['', "'", '2'];
+  const seq = [];
+  let ultima = '', penultima = '';
+  while (seq.length < n) {
+    const f = faces[Math.floor(Math.random() * 6)];
+    if (f === ultima) continue;                                        // nunca repete a mesma face em sequência
+    if (f === penultima && eixo[f] === eixo[ultima]) continue;         // evita também R L R, que equivale a repetir
+    seq.push(f + sufixos[Math.floor(Math.random() * 3)]);
+    penultima = ultima;
+    ultima = f;
+  }
+  return seq;
+}
+
+let ultimoEmbaralhamento = '';
+function embaralhar() {
+  concluirPendentes();
+  vitoria = null;
+  const seq = gerarEmbaralhamento(25);
+  ultimoEmbaralhamento = seq.join(' ');
+  pilhaDesfazer.length = 0;
+  pilhaRefazer.length = 0;
+  contador = 0;
+  assistido = false;
+  crono.estado = 'armado';
+  crono.decorrido = 0;
+  const movs = interpretar(ultimoEmbaralhamento);
+  for (let i = 0; i < movs.length; i++) {
+    fila.push({ mov: movs[i], origem: 'embaralhar', dur: 115, ultimo: i === movs.length - 1 });
+  }
+  avisar('Embaralhando…', '', 4000);
+  proximo();
+  atualizarUI();
+  return ultimoEmbaralhamento;
+}
+
+function resolver() {
+  concluirPendentes();
+  if (resolvidoDe(pecas)) {
+    avisar('O cubo já está resolvido.');
+    atualizarUI();
+    return;
+  }
+  vitoria = null;
+  pilhaDesfazer.length = 0;
+  pilhaRefazer.length = 0;
+  if (crono.estado === 'armado') crono.estado = 'parado';
+  if (crono.estado === 'rodando') assistido = true;
+  const n = trilha.length;
+  const dur = limitar(5200 / n, 75, 250);
+  for (let i = n - 1; i >= 0; i--) {
+    fila.push({ mov: inverso(trilha[i]), origem: 'resolver', dur: dur, ultimo: i === 0 });
+  }
+  avisar('Resolvendo…', '', 2600);
+  proximo();
+  atualizarUI();
+}
+
+function reiniciar() {
+  fila.length = 0;
+  anim = null;
+  if (gesto && gesto.tipo !== 'camera' && gesto.tipo !== 'pinca') gesto = null;
+  giroArraste = null;
+  vitoria = null;
+  confetes = [];
+  for (let i = 0; i < pecas.length; i++) {
+    pecas[i].p = pecas[i].casa.slice();
+    pecas[i].o = ID3.slice();
+  }
+  trilha = [];
+  pilhaDesfazer.length = 0;
+  pilhaRefazer.length = 0;
+  contador = 0;
+  baguncado = false;
+  assistido = false;
+  crono.estado = 'parado';
+  crono.decorrido = 0;
+  sujo = true;
+  sombraSuja = true;
+  atualizarUI();
+}
+
+function aplicarImediato(texto) {
+  const movs = interpretar(texto);
+  concluirPendentes();
+  vitoria = null;
+  for (let i = 0; i < movs.length; i++) {
+    if (crono.estado === 'armado') iniciarCrono();
+    registrarUsuario(movs[i]);
+    confirmar(movs[i], 'api');
+  }
+  sujo = true;
+  sombraSuja = true;
+  atualizarUI();
+  return estadoDe(pecas);
+}
+
+/* ======================================================================
+   Geometria: 26 peças chanfradas com adesivos em relevo
+   Vértice = posição (3) + normal (3) + cor linear (3) + material (1)
+   ====================================================================== */
+const MEIO = 0.5;          // metade do lado de uma peça
+const RAIO_CHANFRO = 0.062;
+const SEG_CHANFRO = 3;
+const AD_MEIO = 0.405;     // metade do lado do adesivo
+const AD_CANTO = 0.09;     // raio do canto arredondado
+const AD_ALTURA = 0.016;   // relevo acima do plástico
+const AD_ABA = 0.024;      // largura da borda inclinada
+const AD_AFUNDA = 0.004;
+const AD_SEG = 6;
+
+function hexLinear(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (c) { return Math.pow(c / 255, 2.2); });
+}
+const CORES_HEX = ['#f7f8fa', '#dc2430', '#14ac54', '#ffd60a', '#ff7f14', '#1a5fd8']; // U R F D L B
+const CORES = CORES_HEX.map(hexLinear);
+const PLASTICO = [0.012, 0.013, 0.016];
+
+let normaisParaFora = true;
+let totalTriangulos = 0;
+
+function construirGeometria(casa) {
+  const V = [];
+  const I = [];
+  let n = 0;
+
+  function vert(p, nr, cor, mat) {
+    V.push(p[0], p[1], p[2], nr[0], nr[1], nr[2], cor[0], cor[1], cor[2], mat);
+    return n++;
+  }
+  function pos(i) { return [V[i * 10], V[i * 10 + 1], V[i * 10 + 2]]; }
+  function nor(i) { return [V[i * 10 + 3], V[i * 10 + 4], V[i * 10 + 5]]; }
+
+  /* Garante a ordem anti-horária vista de fora (a normal geométrica acompanha as normais dos vértices)
+     e confere se a face aponta para longe do centro de referência. */
+  function tri(a, b, c, ref) {
+    const pa = pos(a), pb = pos(b), pc = pos(c);
+    let g = cruz(sub(pb, pa), sub(pc, pa));
+    if (Math.hypot(g[0], g[1], g[2]) < 1e-12) return;
+    if (dot(g, soma(soma(nor(a), nor(b)), nor(c))) < 0) {
+      const t = b; b = c; c = t;
+      g = esc(g, -1);
+    }
+    const centro = [(pa[0] + pb[0] + pc[0]) / 3 - ref[0], (pa[1] + pb[1] + pc[1]) / 3 - ref[1], (pa[2] + pb[2] + pc[2]) / 3 - ref[2]];
+    if (dot(g, centro) <= 0) normaisParaFora = false;
+    I.push(a, b, c);
+  }
+
+  /* Corpo: caixa com bordas e cantos chanfrados em arco. */
+  const dentro = MEIO - RAIO_CHANFRO;
+  const linha = [];
+  for (let i = 0; i <= SEG_CHANFRO; i++) linha.push(-dentro - RAIO_CHANFRO * Math.tan((1 - i / SEG_CHANFRO) * PI / 4));
+  for (let i = 0; i <= SEG_CHANFRO; i++) linha.push(dentro + RAIO_CHANFRO * Math.tan((i / SEG_CHANFRO) * PI / 4));
+  const L = linha.length;
+  const origem = [0, 0, 0];
+  for (let a = 0; a < 3; a++) {
+    const u = (a + 1) % 3, v = (a + 2) % 3;
+    for (let s = -1; s <= 1; s += 2) {
+      const base = n;
+      for (let j = 0; j < L; j++) {
+        for (let i = 0; i < L; i++) {
+          const p = [0, 0, 0];
+          p[a] = s * MEIO; p[u] = linha[i]; p[v] = linha[j];
+          const c = [limitar(p[0], -dentro, dentro), limitar(p[1], -dentro, dentro), limitar(p[2], -dentro, dentro)];
+          const nr = norm(sub(p, c));
+          vert(soma(c, esc(nr, RAIO_CHANFRO)), nr, PLASTICO, 0);
+        }
+      }
+      for (let j = 0; j < L - 1; j++) {
+        for (let i = 0; i < L - 1; i++) {
+          const a0 = base + j * L + i, a1 = a0 + 1, a2 = a0 + L, a3 = a2 + 1;
+          tri(a0, a1, a3, origem);
+          tri(a0, a3, a2, origem);
+        }
+      }
+    }
+  }
+
+  /* Adesivos: só nas faces que ficam para fora na posição de origem da peça. */
+  for (let a = 0; a < 3; a++) {
+    const s = casa[a];
+    if (!s) continue;
+    const u = (a + 1) % 3, v = (a + 2) % 3;
+    const n0 = [0, 0, 0];
+    n0[a] = s;
+    const cor = CORES[faceDaNormal(n0)];
+    const P3 = function (x, y, z) { const p = [0, 0, 0]; p[a] = s * z; p[u] = x; p[v] = y; return p; };
+    const ref = P3(0, 0, MEIO - AD_AFUNDA);
+    const centro = vert(P3(0, 0, MEIO + AD_ALTURA), n0, cor, 1);
+    const topo = [], abaCima = [], abaBaixo = [];
+    const queda = AD_ALTURA + AD_AFUNDA;
+    for (let q = 0; q < 4; q++) {
+      const cx = (q === 0 || q === 3 ? 1 : -1) * (AD_MEIO - AD_CANTO);
+      const cy = (q < 2 ? 1 : -1) * (AD_MEIO - AD_CANTO);
+      for (let k = 0; k <= AD_SEG; k++) {
+        const ang = (q + k / AD_SEG) * MEIA;
+        const co = Math.cos(ang), si = Math.sin(ang);
+        const pCima = P3(cx + (AD_CANTO - AD_ABA) * co, cy + (AD_CANTO - AD_ABA) * si, MEIO + AD_ALTURA);
+        const pBaixo = P3(cx + AD_CANTO * co, cy + AD_CANTO * si, MEIO - AD_AFUNDA);
+        const nAba = norm(P3(co * queda, si * queda, AD_ABA));
+        topo.push(vert(pCima, n0, cor, 1));
+        abaCima.push(vert(pCima, nAba, cor, 1));
+        abaBaixo.push(vert(pBaixo, nAba, cor, 1));
+      }
+    }
+    const M = topo.length;
+    for (let k = 0; k < M; k++) {
+      const k1 = (k + 1) % M;
+      tri(centro, topo[k], topo[k1], ref);
+      tri(abaCima[k], abaBaixo[k], abaBaixo[k1], ref);
+      tri(abaCima[k], abaBaixo[k1], abaCima[k1], ref);
+    }
+  }
+
+  totalTriangulos += I.length / 3;
+  return { vertices: new Float32Array(V), indices: new Uint16Array(I) };
+}
+
+const geometrias = pecas.map(function (c) { return construirGeometria(c.casa); });
+geometrias.push(construirGeometria([0, 0, 0]));   // núcleo preto: fecha qualquer fresta entre as peças
+const INDICE_NUCLEO = geometrias.length - 1;
+
+/* ======================================================================
+   WebGL: programas, buffers e passes de desenho
+   ====================================================================== */
+const PRECISAO = [
+  '#ifdef GL_FRAGMENT_PRECISION_HIGH',
+  'precision highp float;',
+  '#else',
+  'precision mediump float;',
+  '#endif',
+  ''
+].join('\n');
+
+const FONTES = {
+  cuboVS: [
+    'attribute vec3 aPos;',
+    'attribute vec3 aNor;',
+    'attribute vec3 aCor;',
+    'attribute float aMat;',
+    'uniform mat4 uVP;',
+    'uniform mat4 uModelo;',
+    'varying vec3 vPos;',
+    'varying vec3 vNor;',
+    'varying vec3 vCor;',
+    'varying float vMat;',
+    'void main() {',
+    '  vec4 mundo = uModelo * vec4(aPos, 1.0);',
+    '  vPos = mundo.xyz;',
+    '  vNor = (uModelo * vec4(aNor, 0.0)).xyz;',
+    '  vCor = aCor;',
+    '  vMat = aMat;',
+    '  gl_Position = uVP * mundo;',
+    '}'
+  ].join('\n'),
+  cuboFS: PRECISAO + [
+    'uniform vec3 uOlho;',
+    'uniform vec3 uLuz;',
+    'varying vec3 vPos;',
+    'varying vec3 vNor;',
+    'varying vec3 vCor;',
+    'varying float vMat;',
+    'void main() {',
+    '  vec3 N = normalize(vNor);',
+    '  vec3 V = normalize(uOlho - vPos);',
+    '  float adesivo = step(0.5, vMat);',
+    // luz ambiente hemisférica (céu claro em cima, chão escuro embaixo)
+    '  vec3 ambiente = mix(vec3(0.29, 0.30, 0.34), vec3(0.37, 0.39, 0.43), N.y * 0.5 + 0.5);',
+    // luz principal fixa no mundo + luz de preenchimento junto da câmera
+    '  float nl = max(dot(N, uLuz), 0.0);',
+    '  float nv = max(dot(N, V), 0.0);',
+    '  vec3 difusa = ambiente + vec3(1.0, 0.97, 0.92) * (0.54 * nl) + vec3(0.90, 0.94, 1.0) * (0.36 * nv);',
+    // brilho especular (Blinn-Phong) das duas luzes
+    '  vec3 H = normalize(uLuz + V);',
+    '  float nh = max(dot(N, H), 0.0);',
+    '  float especular = pow(nh, mix(34.0, 72.0, adesivo)) * mix(0.30, 0.50, adesivo) * step(0.0, dot(N, uLuz));',
+    '  especular += pow(nv, mix(40.0, 110.0, adesivo)) * mix(0.05, 0.10, adesivo);',
+    '  float fresnel = pow(1.0 - nv, 4.0) * mix(0.10, 0.05, adesivo);',
+    '  vec3 cor = vCor * difusa + vec3(especular + fresnel);',
+    '  gl_FragColor = vec4(pow(clamp(cor, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);',
+    '}'
+  ].join('\n'),
+  telaVS: [
+    'attribute vec2 aPos;',
+    'varying vec2 vNdc;',
+    'void main() {',
+    '  vNdc = aPos;',
+    '  gl_Position = vec4(aPos, 0.0, 1.0);',
+    '}'
+  ].join('\n'),
+  fundoFS: PRECISAO + [
+    'uniform vec2 uCentro;',
+    'uniform float uAspecto;',
+    'varying vec2 vNdc;',
+    'void main() {',
+    '  vec2 d = (vNdc - uCentro) * vec2(uAspecto, 1.0);',
+    '  float r = length(d);',
+    '  vec3 cor = mix(vec3(0.105, 0.130, 0.190), vec3(0.030, 0.036, 0.055), smoothstep(0.0, 1.55, r));',
+    '  float ruido = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);',
+    '  gl_FragColor = vec4(cor + (ruido - 0.5) / 255.0, 1.0);',
+    '}'
+  ].join('\n'),
+  pisoVS: [
+    'attribute vec2 aPos;',
+    'uniform mat4 uVP;',
+    'uniform mat4 uLuzVP;',
+    'uniform float uY;',
+    'varying vec2 vXZ;',
+    'varying vec2 vSombra;',
+    'void main() {',
+    '  vec4 mundo = vec4(aPos.x * 12.0, uY, aPos.y * 12.0, 1.0);',
+    '  vXZ = mundo.xz;',
+    '  vec4 l = uLuzVP * mundo;',
+    '  vSombra = l.xy * 0.5 + 0.5;',
+    '  gl_Position = uVP * mundo;',
+    '}'
+  ].join('\n'),
+  pisoFS: PRECISAO + [
+    'uniform sampler2D uSombra;',
+    'uniform float uOpacidade;',
+    'varying vec2 vXZ;',
+    'varying vec2 vSombra;',
+    'void main() {',
+    '  float r = length(vXZ);',
+    '  float alfa = (1.0 - smoothstep(2.5, 10.5, r)) * uOpacidade;',
+    '  vec2 dentro = step(vec2(0.004), vSombra) * step(vSombra, vec2(0.996));',
+    '  float sombra = texture2D(uSombra, vSombra).r * dentro.x * dentro.y;',
+    '  vec3 base = mix(vec3(0.200, 0.232, 0.310), vec3(0.085, 0.100, 0.145), smoothstep(0.0, 9.0, r));',
+    '  float ruido = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);',
+    '  gl_FragColor = vec4(base * (1.0 - 0.82 * sombra) + (ruido - 0.5) / 255.0, alfa);',
+    '}'
+  ].join('\n'),
+  sombraVS: [
+    'attribute vec3 aPos;',
+    'uniform mat4 uLuzVP;',
+    'uniform mat4 uModelo;',
+    'void main() {',
+    '  gl_Position = uLuzVP * (uModelo * vec4(aPos, 1.0));',
+    '}'
+  ].join('\n'),
+  sombraFS: 'precision mediump float;\nvoid main() {\n  gl_FragColor = vec4(1.0);\n}',
+  borrarVS: [
+    'attribute vec2 aPos;',
+    'varying vec2 vUv;',
+    'void main() {',
+    '  vUv = aPos * 0.5 + 0.5;',
+    '  gl_Position = vec4(aPos, 0.0, 1.0);',
+    '}'
+  ].join('\n'),
+  borrarFS: PRECISAO + [
+    'uniform sampler2D uTex;',
+    'uniform vec2 uPasso;',
+    'varying vec2 vUv;',
+    'void main() {',
+    '  float s = texture2D(uTex, vUv).r * 0.2270270270;',
+    '  s += (texture2D(uTex, vUv + uPasso * 1.3846153846).r + texture2D(uTex, vUv - uPasso * 1.3846153846).r) * 0.3162162162;',
+    '  s += (texture2D(uTex, vUv + uPasso * 3.2307692308).r + texture2D(uTex, vUv - uPasso * 3.2307692308).r) * 0.0702702703;',
+    '  gl_FragColor = vec4(s, s, s, 1.0);',
+    '}'
+  ].join('\n'),
+  copiarFS: 'precision mediump float;\nuniform sampler2D uTex;\nvarying vec2 vUv;\nvoid main() {\n  gl_FragColor = vec4(texture2D(uTex, vUv).rgb, 1.0);\n}',
+  confeteVS: [
+    'attribute vec3 aPos;',
+    'attribute vec3 aCor;',
+    'uniform mat4 uVP;',
+    'varying vec3 vCor;',
+    'void main() {',
+    '  vCor = aCor;',
+    '  gl_Position = uVP * vec4(aPos, 1.0);',
+    '}'
+  ].join('\n'),
+  confeteFS: 'precision mediump float;\nvarying vec3 vCor;\nvoid main() {\n  gl_FragColor = vec4(vCor, 1.0);\n}'
+};
+
+const FOV = 32 * PI / 180;
+const RAIO_ENQUADRE = 3.15;
+const ALVO = [0, -0.28, 0];
+const PISO_Y = -2.5;
+const LUZ = norm([-0.27, 0.9, 0.36]);
+const TAM_SOMBRA = 384;
+const ALCANCE_SOMBRA = 5.6;
+const LUZ_VP = M4.mult(
+  M4.orto(-ALCANCE_SOMBRA, ALCANCE_SOMBRA, -ALCANCE_SOMBRA, ALCANCE_SOMBRA, 1, 60),
+  M4.olhar(esc(LUZ, 25), [0, 0, 0], [0, 0, -1])
+);
+const YAW0 = 0.62, PITCH0 = 0.47;
+const ZOOM_MIN = 0.58, ZOOM_MAX = 2.3;
+const LIMITE_PITCH = 1.52;
+
+let gl = null;
+let webgl2 = false;
+let msaa = null;
+let contextoPerdido = false;
+let antialias = false;
+let escalaExtra = 1;
+let erroWebgl = '';
+let shadersOk = false;
+let prog = {};
+let malhas = [];
+let bufTela = null, bufPiso = null, bufConfete = null;
+let alvoA = null, alvoB = null;
+let larg = 1, alt = 1;
+const livre = { cx: 0.5, cy: 0.5, w: 1, h: 1 };
+const cam = { yaw: YAW0 - 0.85, pitch: PITCH0 + 0.3, zoom: 1.35, zoomAlvo: 1.35, vYaw: 0, vPitch: 0 };
+let camAnim = null;
+let olho = [0, 0, 10];
+let VP = M4.identidade();
+let invVP = M4.identidade();
+const modelos = new Array(geometrias.length);
+let sujo = true;
+let sombraSuja = true;
+let gesto = null;
+let giroArraste = null;
+let vitoria = null;
+let confetes = [];
+let dadosConfete = new Float32Array(0);
+
+function compilar(tipo, fonte, nome) {
+  const s = gl.createShader(tipo);
+  gl.shaderSource(s, fonte);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(s);
+    gl.deleteShader(s);
+    throw new Error('Falha ao compilar o shader ' + nome + ': ' + log);
+  }
+  return s;
+}
+
+function criarPrograma(nomeVS, nomeFS) {
+  const p = gl.createProgram();
+  const vs = compilar(gl.VERTEX_SHADER, FONTES[nomeVS], nomeVS);
+  const fs = compilar(gl.FRAGMENT_SHADER, FONTES[nomeFS], nomeFS);
+  gl.attachShader(p, vs);
+  gl.attachShader(p, fs);
+  gl.bindAttribLocation(p, 0, 'aPos');
+  gl.bindAttribLocation(p, 1, 'aNor');
+  gl.bindAttribLocation(p, 2, 'aCor');
+  gl.bindAttribLocation(p, 3, 'aMat');
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error('Falha ao ligar o programa ' + nomeVS + '/' + nomeFS + ': ' + gl.getProgramInfoLog(p));
+  }
+  const u = {};
+  const total = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < total; i++) {
+    const info = gl.getActiveUniform(p, i);
+    u[info.name] = gl.getUniformLocation(p, info.name);
+  }
+  return { p: p, u: u };
+}
+
+function criarAlvo(tam) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, tam, tam, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+    throw new Error('Não foi possível criar a textura de sombra.');
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { fb: fb, tex: tex };
+}
+
+/* No WebGL 2 a suavização (MSAA 4x) é feita em um alvo próprio, resolvido para uma textura e copiado para a tela. */
+function prepararMSAA(w, h) {
+  if (!webgl2 || (msaa && msaa.w === w && msaa.h === h)) return;
+  if (msaa === false) return;
+  if (msaa) {
+    gl.deleteFramebuffer(msaa.fb);
+    gl.deleteFramebuffer(msaa.fbTex);
+    gl.deleteRenderbuffer(msaa.cor);
+    gl.deleteRenderbuffer(msaa.prof);
+    gl.deleteTexture(msaa.tex);
+  }
+  const amostras = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+  const novo = { w: w, h: h };
+  novo.cor = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, novo.cor);
+  gl.renderbufferStorageMultisample(gl.RENDERBUFFER, amostras, gl.RGBA8, w, h);
+  novo.prof = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, novo.prof);
+  gl.renderbufferStorageMultisample(gl.RENDERBUFFER, amostras, gl.DEPTH_COMPONENT24, w, h);
+  novo.fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, novo.fb);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, novo.cor);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, novo.prof);
+  const okMsaa = amostras >= 2 && gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  novo.tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, novo.tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  novo.fbTex = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, novo.fbTex);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, novo.tex, 0);
+  const okTex = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  if (okMsaa && okTex) {
+    msaa = novo;
+    antialias = true;
+  } else {
+    msaa = false;          // sem MSAA: desenha direto na tela, em tamanho maior
+    antialias = false;
+    escalaExtra = 1.5;
+  }
+}
+
+function iniciarGL() {
+  const opcoes2 = { antialias: false, alpha: false, depth: true, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' };
+  const opcoes1 = { antialias: true, alpha: false, depth: true, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' };
+  msaa = null;
+  gl = tela.getContext('webgl2', opcoes2);
+  webgl2 = !!gl;
+  if (!gl) gl = tela.getContext('webgl', opcoes1) || tela.getContext('experimental-webgl', opcoes1);
+  if (!gl) throw new Error('O navegador não forneceu um contexto WebGL.');
+  if (webgl2) {
+    antialias = true;
+    escalaExtra = 1;
+  } else {
+    const atributos = gl.getContextAttributes();
+    antialias = !!(atributos && atributos.antialias);
+    escalaExtra = antialias ? 1 : 1.5;   // sem MSAA, desenha maior e deixa o navegador reduzir
+  }
+
+  shadersOk = false;
+  prog = {
+    cubo: criarPrograma('cuboVS', 'cuboFS'),
+    fundo: criarPrograma('telaVS', 'fundoFS'),
+    piso: criarPrograma('pisoVS', 'pisoFS'),
+    sombra: criarPrograma('sombraVS', 'sombraFS'),
+    borrar: criarPrograma('borrarVS', 'borrarFS'),
+    copiar: criarPrograma('borrarVS', 'copiarFS'),
+    confete: criarPrograma('confeteVS', 'confeteFS')
+  };
+  shadersOk = true;
+
+  malhas = geometrias.map(function (g) {
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, g.vertices, gl.STATIC_DRAW);
+    const ibo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.indices, gl.STATIC_DRAW);
+    return { vbo: vbo, ibo: ibo, n: g.indices.length };
+  });
+
+  bufTela = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufTela);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  bufPiso = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufPiso);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  bufConfete = gl.createBuffer();
+
+  alvoA = criarAlvo(TAM_SOMBRA);
+  alvoB = criarAlvo(TAM_SOMBRA);
+
+  gl.enableVertexAttribArray(0);
+  gl.depthFunc(gl.LEQUAL);
+  gl.frontFace(gl.CCW);
+  gl.cullFace(gl.BACK);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.clearColor(0.03, 0.036, 0.055, 1);
+  sujo = true;
+  sombraSuja = true;
+}
+
+function mostrarErroWebgl(mensagem) {
+  erroWebgl = mensagem || 'WebGL indisponível.';
+  gl = null;
+  tela.style.display = 'none';
+  $('semWebgl').hidden = false;
+  if (mensagem && /shader|programa|textura/i.test(mensagem)) {
+    $('semWebglTexto').textContent = 'O WebGL foi encontrado, mas não conseguiu preparar o desenho 3D neste dispositivo. Detalhe: ' + mensagem;
+  }
+}
+
+function medirLayout() {
+  larg = Math.max(1, tela.clientWidth || window.innerWidth || 1);
+  alt = Math.max(1, tela.clientHeight || window.innerHeight || 1);
+  let x0 = 0, y0 = 0, x1 = larg, y1 = alt;
+  const rt = elTopo.getBoundingClientRect();
+  if (rt.height > 0) y0 = Math.min(alt * 0.4, rt.bottom);
+  const rp = elPainel.getBoundingClientRect();
+  if (rp.width > 0 && rp.height > 0) {
+    if (rp.left > larg * 0.4 && rp.width < larg * 0.6) x1 = Math.max(larg * 0.4, rp.left);   // painel na lateral
+    else y1 = Math.max(alt * 0.45, rp.top);                                                   // painel embaixo
+  }
+  livre.cx = (x0 + x1) / 2;
+  livre.cy = (y0 + y1) / 2;
+  livre.w = Math.max(40, x1 - x0);
+  livre.h = Math.max(40, y1 - y0);
+  sujo = true;
+}
+
+function ajustarTamanho() {
+  const cw = tela.clientWidth, ch = tela.clientHeight;
+  if (!cw || !ch) return;
+  let escala = Math.min(window.devicePixelRatio || 1, 3) * escalaExtra;
+  const limite = 9e6;
+  if (cw * ch * escala * escala > limite) escala = Math.sqrt(limite / (cw * ch));
+  const w = Math.max(1, Math.round(cw * escala)), h = Math.max(1, Math.round(ch * escala));
+  if (tela.width !== w || tela.height !== h || cw !== larg || ch !== alt) {
+    tela.width = w;
+    tela.height = h;
+    medirLayout();
+  }
+}
+
+function calcularCamera() {
+  const aspecto = larg / alt;
+  const f = 1 / Math.tan(FOV / 2);
+  const menor = Math.min(livre.w, livre.h);
+  const dist = RAIO_ENQUADRE * f * alt / menor * cam.zoom;
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  olho = [ALVO[0] + dist * cp * Math.sin(cam.yaw), ALVO[1] + dist * sp, ALVO[2] + dist * cp * Math.cos(cam.yaw)];
+  const visao = M4.olhar(olho, ALVO, [0, 1, 0]);
+  const proj = M4.perspectiva(FOV, aspecto, Math.max(0.2, dist - 9), dist + 18);
+  // desloca o centro da projeção para o meio da área livre da interface
+  proj[8] = -((livre.cx / larg) * 2 - 1);
+  proj[9] = -(1 - (livre.cy / alt) * 2);
+  VP = M4.mult(proj, visao);
+  invVP = M4.inverter(VP);
+}
+
+function projetar(p) {
+  const c = M4.ponto(VP, p[0], p[1], p[2], 1);
+  const w = c[3] || 1e-6;
+  return [(c[0] / w + 1) * 0.5 * larg, (1 - c[1] / w) * 0.5 * alt];
+}
+
+function modeloDaPeca(c, espalhar) {
+  const m = new Float32Array(16);
+  const o = c.o;
+  m[0] = o[0]; m[1] = o[3]; m[2] = o[6];
+  m[4] = o[1]; m[5] = o[4]; m[6] = o[7];
+  m[8] = o[2]; m[9] = o[5]; m[10] = o[8];
+  m[12] = c.p[0] * espalhar; m[13] = c.p[1] * espalhar; m[14] = c.p[2] * espalhar;
+  m[15] = 1;
+  return m;
+}
+
+function giroVisivel(t) {
+  if (giroArraste) return giroArraste;
+  if (anim) {
+    const u = limitar((t - anim.t0) / anim.dur, 0, 1);
+    return { a: anim.a, m: anim.m, ang: anim.de + (anim.para - anim.de) * anim.curva(u) };
+  }
+  return null;
+}
+
+function calcularModelos(t) {
+  const giro = giroVisivel(t);
+  let rot = null;
+  if (giro) {
+    const e = [0, 0, 0];
+    e[giro.a] = 1;
+    rot = M4.rotacao(e, giro.ang);
+  }
+  let global = null, espalhar = 1;
+  if (vitoria) {
+    const u = limitar((t - vitoria.t0) / vitoria.dur, 0, 1);
+    const onda = Math.sin(PI * u);
+    espalhar = 1 + 0.3 * onda * onda;
+    global = M4.mult(M4.translacao(0, 0.95 * onda, 0), M4.rotacao(norm([0.22, 1, 0.12]), curvaSuave(u) * 4 * PI));
+  }
+  for (let i = 0; i < pecas.length; i++) {
+    const c = pecas[i];
+    let m = modeloDaPeca(c, espalhar);
+    if (rot && ((giro.m >> (c.p[giro.a] + 1)) & 1)) m = M4.mult(rot, m);
+    if (global) m = M4.mult(global, m);
+    modelos[i] = m;
+  }
+  let nucleo = M4.escala(1.3);
+  if (global) nucleo = M4.mult(global, nucleo);
+  modelos[INDICE_NUCLEO] = nucleo;
+}
+
+function ligarMalha(malha) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, malha.vbo);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 12);
+  gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 40, 24);
+  gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 40, 36);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, malha.ibo);
+}
+
+function desenharMalhas(uModelo) {
+  for (let i = 0; i < malhas.length; i++) {
+    gl.uniformMatrix4fv(uModelo, false, modelos[i]);
+    ligarMalha(malhas[i]);
+    gl.drawElements(gl.TRIANGLES, malhas[i].n, gl.UNSIGNED_SHORT, 0);
+  }
+}
+
+function ligarTelaCheia() {
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufTela);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+}
+
+/* Sombra: silhueta do cubo vista da luz, desfocada em vários passes, projetada no piso. */
+function passeSombra() {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, alvoA.fb);
+  gl.viewport(0, 0, TAM_SOMBRA, TAM_SOMBRA);
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+  gl.disable(gl.BLEND);
+  gl.clearColor(0, 0, 0, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.useProgram(prog.sombra.p);
+  gl.uniformMatrix4fv(prog.sombra.u.uLuzVP, false, LUZ_VP);
+  gl.enableVertexAttribArray(1);
+  gl.enableVertexAttribArray(2);
+  gl.enableVertexAttribArray(3);
+  desenharMalhas(prog.sombra.u.uModelo);
+  gl.disableVertexAttribArray(1);
+  gl.disableVertexAttribArray(2);
+  gl.disableVertexAttribArray(3);
+
+  gl.useProgram(prog.borrar.p);
+  gl.uniform1i(prog.borrar.u.uTex, 0);
+  gl.activeTexture(gl.TEXTURE0);
+  ligarTelaCheia();
+  const escalas = [1, 2.4, 4.2];
+  for (let i = 0; i < escalas.length; i++) {
+    const passo = escalas[i] / TAM_SOMBRA;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, alvoB.fb);
+    gl.bindTexture(gl.TEXTURE_2D, alvoA.tex);
+    gl.uniform2f(prog.borrar.u.uPasso, passo, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, alvoA.fb);
+    gl.bindTexture(gl.TEXTURE_2D, alvoB.tex);
+    gl.uniform2f(prog.borrar.u.uPasso, 0, passo);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+
+function desenhar(t) {
+  calcularCamera();
+  calcularModelos(t);
+  if (sombraSuja) {
+    passeSombra();
+    sombraSuja = false;
+  }
+
+  const lw = gl.drawingBufferWidth, lh = gl.drawingBufferHeight;
+  prepararMSAA(lw, lh);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, msaa ? msaa.fb : null);
+  gl.viewport(0, 0, lw, lh);
+  gl.clearColor(0.03, 0.036, 0.055, 1);
+  gl.depthMask(true);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  // fundo
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+  gl.depthMask(false);
+  gl.useProgram(prog.fundo.p);
+  gl.uniform2f(prog.fundo.u.uCentro, (livre.cx / larg) * 2 - 1, 1 - (livre.cy / alt) * 2);
+  gl.uniform1f(prog.fundo.u.uAspecto, larg / alt);
+  ligarTelaCheia();
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  // piso com a sombra (só quando a câmera está acima dele)
+  const altura = olho[1] - PISO_Y;
+  if (altura > 0.05) {
+    gl.enable(gl.BLEND);
+    gl.useProgram(prog.piso.p);
+    gl.uniformMatrix4fv(prog.piso.u.uVP, false, VP);
+    gl.uniformMatrix4fv(prog.piso.u.uLuzVP, false, LUZ_VP);
+    gl.uniform1f(prog.piso.u.uY, PISO_Y);
+    gl.uniform1f(prog.piso.u.uOpacidade, degrau(0.05, 2.2, altura));
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, alvoA.tex);
+    gl.uniform1i(prog.piso.u.uSombra, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufPiso);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND);
+  }
+
+  // peças
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthMask(true);
+  gl.enable(gl.CULL_FACE);
+  gl.useProgram(prog.cubo.p);
+  gl.uniformMatrix4fv(prog.cubo.u.uVP, false, VP);
+  gl.uniform3f(prog.cubo.u.uOlho, olho[0], olho[1], olho[2]);
+  gl.uniform3f(prog.cubo.u.uLuz, LUZ[0], LUZ[1], LUZ[2]);
+  gl.enableVertexAttribArray(1);
+  gl.enableVertexAttribArray(2);
+  gl.enableVertexAttribArray(3);
+  desenharMalhas(prog.cubo.u.uModelo);
+  gl.disableVertexAttribArray(1);
+  gl.disableVertexAttribArray(3);
+
+  // confetes da vitória
+  if (confetes.length) {
+    const n = montarConfetes();
+    gl.disable(gl.CULL_FACE);
+    gl.useProgram(prog.confete.p);
+    gl.uniformMatrix4fv(prog.confete.u.uVP, false, VP);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufConfete);
+    gl.bufferData(gl.ARRAY_BUFFER, dadosConfete.subarray(0, n * 6), gl.DYNAMIC_DRAW);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 24, 12);
+    gl.drawArrays(gl.TRIANGLES, 0, n);
+  }
+  gl.disableVertexAttribArray(2);
+
+  // resolve o MSAA e copia o quadro pronto para a tela
+  if (msaa) {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, msaa.fb);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, msaa.fbTex);
+    gl.blitFramebuffer(0, 0, lw, lh, 0, 0, lw, lh, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.useProgram(prog.copiar.p);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, msaa.tex);
+    gl.uniform1i(prog.copiar.u.uTex, 0);
+    ligarTelaCheia();
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+}
+
+/* ======================================================================
+   Animação de vitória: o cubo salta, gira e as peças se afastam; confetes em 3D
+   ====================================================================== */
+const CORES_CONFETE = [[0.97, 0.97, 0.98], [0.86, 0.16, 0.2], [0.1, 0.7, 0.36], [1, 0.84, 0.1], [1, 0.5, 0.1], [0.14, 0.4, 0.9], [0.37, 0.92, 0.83], [0.62, 0.58, 0.98]];
+
+function iniciarVitoria() {
+  vitoria = { t0: agora(), dur: 2700 };
+  confetes = [];
+  for (let i = 0; i < 190; i++) {
+    const az = Math.random() * 2 * PI;
+    const y = Math.random() * 1.25 - 0.25;
+    const r = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y)));
+    const dir = norm([Math.cos(az) * r, y, Math.sin(az) * r]);
+    const vel = 3.5 + Math.random() * 6.5;
+    const e1 = norm([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]);
+    let e2 = cruz(e1, [0.3, 1, 0.2]);
+    if (Math.hypot(e2[0], e2[1], e2[2]) < 1e-3) e2 = cruz(e1, [1, 0, 0]);
+    e2 = norm(e2);
+    confetes.push({
+      p: [dir[0] * 1.1, 0.4 + dir[1] * 1.1, dir[2] * 1.1],
+      v: [dir[0] * vel, dir[1] * vel + 4.5, dir[2] * vel],
+      e1: e1, e2: e2, e3: cruz(e1, e2),
+      fase: Math.random() * 2 * PI,
+      giro: (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 10),
+      cor: CORES_CONFETE[i % CORES_CONFETE.length],
+      tam: 0.07 + Math.random() * 0.07,
+      idade: 0,
+      vida: 2.2 + Math.random() * 1.3
+    });
+  }
+  if (dadosConfete.length < confetes.length * 36) dadosConfete = new Float32Array(confetes.length * 36);
+  sujo = true;
+  sombraSuja = true;
+}
+
+function atualizarConfetes(dt) {
+  const arrasto = Math.exp(-1.5 * dt);
+  for (let i = confetes.length - 1; i >= 0; i--) {
+    const c = confetes[i];
+    c.idade += dt;
+    if (c.idade >= c.vida) { confetes.splice(i, 1); continue; }
+    c.v[0] *= arrasto; c.v[2] *= arrasto;
+    c.v[1] = c.v[1] * arrasto - 7.5 * dt;
+    c.p[0] += c.v[0] * dt; c.p[1] += c.v[1] * dt; c.p[2] += c.v[2] * dt;
+    c.fase += c.giro * dt;
+  }
+}
+
+function montarConfetes() {
+  let k = 0;
+  const d = dadosConfete;
+  for (let i = 0; i < confetes.length; i++) {
+    const c = confetes[i];
+    const s = c.tam * Math.min(1, (c.vida - c.idade) / 0.45) * Math.min(1, c.idade / 0.08 + 0.2);
+    const co = Math.cos(c.fase), si = Math.sin(c.fase);
+    const A = [(c.e1[0] * co + c.e3[0] * si) * s, (c.e1[1] * co + c.e3[1] * si) * s, (c.e1[2] * co + c.e3[2] * si) * s];
+    const B = [c.e2[0] * s * 0.62, c.e2[1] * s * 0.62, c.e2[2] * s * 0.62];
+    const nrm = [c.e3[0] * co - c.e1[0] * si, c.e3[1] * co - c.e1[1] * si, c.e3[2] * co - c.e1[2] * si];
+    const luz = 0.58 + 0.42 * Math.abs(dot(nrm, LUZ));
+    const r = c.cor[0] * luz, g = c.cor[1] * luz, b = c.cor[2] * luz;
+    const cantos = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
+    for (let j = 0; j < 6; j++) {
+      const sa = cantos[j][0], sb = cantos[j][1];
+      d[k++] = c.p[0] + A[0] * sa + B[0] * sb;
+      d[k++] = c.p[1] + A[1] * sa + B[1] * sb;
+      d[k++] = c.p[2] + A[2] * sa + B[2] * sb;
+      d[k++] = r; d[k++] = g; d[k++] = b;
+    }
+  }
+  return k / 6;
+}
+
+/* ======================================================================
+   Raycasting e gestos (câmera, pinça e giro de camada por arraste)
+   ====================================================================== */
+function raioDaTela(px, py) {
+  const nx = (px / larg) * 2 - 1, ny = 1 - (py / alt) * 2;
+  const a = M4.ponto(invVP, nx, ny, -1, 1);
+  const b = M4.ponto(invVP, nx, ny, 1, 1);
+  const o = [a[0] / a[3], a[1] / a[3], a[2] / a[3]];
+  const f = [b[0] / b[3], b[1] / b[3], b[2] / b[3]];
+  return { o: o, d: norm(sub(f, o)) };
+}
+
+/* Interseção de um raio com uma caixa alinhada aos eixos; devolve a distância e a face de entrada. */
+function raioCaixa(r, centro, meio) {
+  let t0 = -Infinity, t1 = Infinity, eixo = -1, sinal = 0;
+  for (let i = 0; i < 3; i++) {
+    const min = centro[i] - meio, max = centro[i] + meio;
+    if (Math.abs(r.d[i]) < 1e-9) {
+      if (r.o[i] < min || r.o[i] > max) return null;
+      continue;
+    }
+    let ta = (min - r.o[i]) / r.d[i], tb = (max - r.o[i]) / r.d[i], s = -1;
+    if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; s = 1; }
+    if (ta > t0) { t0 = ta; eixo = i; sinal = s; }
+    if (tb < t1) t1 = tb;
+    if (t0 > t1) return null;
+  }
+  if (eixo < 0 || t0 <= 0) return null;
+  return { t: t0, eixo: eixo, sinal: sinal };
+}
+
+/* Descobre a peça e o adesivo (face) sob o ponteiro lançando um raio 3D contra as 26 peças. */
+function apanhar(px, py) {
+  const r = raioDaTela(px, py);
+  let melhorToque = null;
+  for (let i = 0; i < pecas.length; i++) {
+    const h = raioCaixa(r, pecas[i].p, MEIO);
+    if (h && (!melhorToque || h.t < melhorToque.t)) {
+      h.peca = pecas[i];
+      melhorToque = h;
+    }
+  }
+  if (!melhorToque) return null;
+  melhorToque.ponto = soma(r.o, esc(r.d, melhorToque.t));
+  return melhorToque;
+}
+
+function raioTocaCubo(px, py) {
+  return !!raioCaixa(raioDaTela(px, py), [0, 0, 0], 1.62);
+}
+
+const ponteiros = new Map();
+
+function posicaoLocal(x, y) {
+  const r = tela.getBoundingClientRect();
+  return [x - r.left, y - r.top];
+}
+
+function travarCamada(g, dx, dy) {
+  const h = g.alvo;
+  const na = h.eixo;
+  const p0 = projetar(h.ponto);
+  const candidatos = [(na + 1) % 3, (na + 2) % 3].map(function (t) {
+    const q = h.ponto.slice();
+    q[t] += 0.5;
+    const p1 = projetar(q);
+    const sx = (p1[0] - p0[0]) * 2, sy = (p1[1] - p0[1]) * 2;
+    return { t: t, sx: sx, sy: sy, len: Math.hypot(sx, sy) };
+  });
+  const maior = Math.max(candidatos[0].len, candidatos[1].len, 1e-3);
+  let escolhido = null, nota = -1;
+  for (let i = 0; i < 2; i++) {
+    const c = candidatos[i];
+    if (c.len < maior * 0.12) continue;
+    const valor = Math.abs(dx * c.sx + dy * c.sy) / c.len;
+    if (valor > nota) { nota = valor; escolhido = c; }
+  }
+  const t = escolhido.t;
+  const c = 3 - na - t;                                   // eixo de rotação: o outro eixo tangente à face
+  const sigma = ((t - c) * (c - na) * (na - t)) / 2;      // sinal da permutação (t, c, na)
+  const len = Math.max(escolhido.len, maior * 0.4);
+  g.tipo = 'camada';
+  g.a = c;
+  g.m = 1 << (h.peca.p[c] + 1);
+  g.ux = escolhido.sx / escolhido.len;
+  g.uy = escolhido.sy / escolhido.len;
+  g.escala = 1 / (len * sigma * h.ponto[na]);             // radianos por pixel ao longo do arraste
+  g.ang = 0;
+  g.vel = 0;
+  g.tMov = agora();
+  g.tInicio = g.tMov;
+}
+
+function soltarCamada(g, comImpulso) {
+  const k = g.ang / MEIA;
+  let q = k < 0 ? Math.ceil(k) : Math.floor(k);
+  const resto = k - q;
+  if (Math.abs(resto) > 0.3) q += resto > 0 ? 1 : -1;
+  else if (comImpulso && Math.abs(g.vel) > 0.0016 && g.vel * resto > 0 && Math.abs(resto) > 0.06 && agora() - g.tMov < 90) q += resto > 0 ? 1 : -1;
+  q = limitar(q, -2, 2);
+  const para = q * MEIA;
+  const distancia = Math.abs(para - g.ang);
+  let item = null;
+  if (q !== 0) {
+    const mov = { a: g.a, m: g.m, q: q };
+    if (crono.estado === 'armado') iniciarCrono(g.tInicio);
+    registrarUsuario(mov);
+    item = { mov: mov, origem: 'usuario', dur: 0 };
+  }
+  anim = { a: g.a, m: g.m, de: g.ang, para: para, t0: agora(), dur: limitar(80 + 200 * distancia / MEIA, 80, 260), curva: curvaSaida, item: item };
+  giroArraste = null;
+  sujo = true;
+  sombraSuja = true;
+  atualizarUI();
+}
+
+function iniciarPinca() {
+  if (gesto && gesto.tipo === 'camada') soltarCamada(gesto, false);
+  const pts = Array.from(ponteiros.values());
+  gesto = {
+    tipo: 'pinca',
+    d0: Math.max(12, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
+    z0: cam.zoomAlvo,
+    mx: (pts[0].x + pts[1].x) / 2,
+    my: (pts[0].y + pts[1].y) / 2
+  };
+}
+
+function girarCamera(dx, dy) {
+  const k = 0.0085;
+  cam.yaw -= dx * k;
+  cam.pitch = limitar(cam.pitch + dy * k, -LIMITE_PITCH, LIMITE_PITCH);
+  sujo = true;
+  return k;
+}
+
+function aoBaixar(id, x, y, botao, toque) {
+  ponteiros.set(id, { x: x, y: y });
+  camAnim = null;
+  cam.vYaw = 0;
+  cam.vPitch = 0;
+  if (ponteiros.size === 2) { iniciarPinca(); return; }
+  if (ponteiros.size > 2) return;
+  let alvo = null;
+  if (botao === 0 && gl) {
+    calcularCamera();
+    if ((anim || fila.length) && !vitoria && raioTocaCubo(x, y)) concluirPendentes();
+    if (!anim && !fila.length && !vitoria) alvo = apanhar(x, y);
+  }
+  if (alvo) gesto = { tipo: 'pendente', id: id, x0: x, y0: y, alvo: alvo, limiar: toque ? 9 : 5 };
+  else gesto = { tipo: 'camera', id: id, t: agora() };
+  tela.classList.add('arrastando');
+}
+
+function aoMover(id, x, y) {
+  const p = ponteiros.get(id);
+  if (!p) return;
+  const dxPasso = x - p.x, dyPasso = y - p.y;
+  p.x = x;
+  p.y = y;
+  if (!gesto) return;
+  const t = agora();
+
+  if (gesto.tipo === 'pinca') {
+    if (ponteiros.size < 2) return;
+    const pts = Array.from(ponteiros.values());
+    const d = Math.max(12, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+    cam.zoomAlvo = limitar(gesto.z0 * gesto.d0 / d, ZOOM_MIN, ZOOM_MAX);
+    const mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2;
+    girarCamera(mx - gesto.mx, my - gesto.my);
+    gesto.mx = mx;
+    gesto.my = my;
+    return;
+  }
+  if (gesto.id !== id) return;
+
+  if (gesto.tipo === 'pendente') {
+    const dx = x - gesto.x0, dy = y - gesto.y0;
+    if (dx * dx + dy * dy < gesto.limiar * gesto.limiar) return;
+    if (anim || fila.length) {
+      concluirPendentes();
+      calcularCamera();
+      gesto = { tipo: 'pendente', id: id, x0: x - dx, y0: y - dy, alvo: vitoria ? null : apanhar(x - dx, y - dy), limiar: 0 };
+    }
+    if (!gesto.alvo || vitoria) {
+      gesto = { tipo: 'camera', id: id, t: t };
+      return;
+    }
+    calcularCamera();
+    travarCamada(gesto, dx, dy);
+  }
+
+  if (gesto.tipo === 'camada') {
+    const dx = x - gesto.x0, dy = y - gesto.y0;
+    const novo = limitar((dx * gesto.ux + dy * gesto.uy) * gesto.escala, -PI, PI);
+    const dtm = Math.max(1, t - gesto.tMov);
+    gesto.vel = gesto.vel * 0.5 + ((novo - gesto.ang) / dtm) * 0.5;
+    gesto.tMov = t;
+    gesto.ang = novo;
+    giroArraste = { a: gesto.a, m: gesto.m, ang: novo };
+    sujo = true;
+    sombraSuja = true;
+  } else if (gesto.tipo === 'camera') {
+    const k = girarCamera(dxPasso, dyPasso);
+    const dtm = Math.max(1, t - gesto.t);
+    gesto.t = t;
+    cam.vYaw = cam.vYaw * 0.55 + (-dxPasso * k / dtm) * 0.45;
+    cam.vPitch = cam.vPitch * 0.55 + (dyPasso * k / dtm) * 0.45;
+  }
+}
+
+function aoSoltar(id, cancelado) {
+  if (!ponteiros.has(id)) return;
+  ponteiros.delete(id);
+  if (!gesto) return;
+  if (gesto.tipo === 'pinca') {
+    if (ponteiros.size >= 2) { iniciarPinca(); return; }
+    if (ponteiros.size === 1) {
+      gesto = { tipo: 'camera', id: ponteiros.keys().next().value, t: agora() - 1000 };
+      cam.vYaw = 0;
+      cam.vPitch = 0;
+    } else {
+      gesto = null;
+      tela.classList.remove('arrastando');
+    }
+    return;
+  }
+  if (gesto.id !== id) return;
+  const g = gesto;
+  gesto = null;
+  tela.classList.remove('arrastando');
+  if (g.tipo === 'camada') {
+    soltarCamada(g, !cancelado);
+  } else if (g.tipo === 'camera') {
+    if (agora() - g.t > 70) { cam.vYaw = 0; cam.vPitch = 0; }
+    const maxV = 0.012;
+    cam.vYaw = limitar(cam.vYaw, -maxV, maxV);
+    cam.vPitch = limitar(cam.vPitch, -maxV, maxV);
+  }
+}
+
+let tUltimoPonteiro = -1e9;
+tela.addEventListener('pointerdown', function (e) {
+  if (e.pointerType === 'mouse' && e.button > 2) return;
+  tUltimoPonteiro = agora();
+  try { tela.setPointerCapture(e.pointerId); } catch (err) { /* ponteiro sintético */ }
+  e.preventDefault();
+  const p = posicaoLocal(e.clientX, e.clientY);
+  aoBaixar(e.pointerId, p[0], p[1], e.button, e.pointerType === 'touch');
+});
+tela.addEventListener('pointermove', function (e) {
+  if (!ponteiros.has(e.pointerId)) return;
+  const p = posicaoLocal(e.clientX, e.clientY);
+  aoMover(e.pointerId, p[0], p[1]);
+});
+function fimDoPonteiro(e) {
+  if (!ponteiros.has(e.pointerId)) return;
+  tUltimoPonteiro = agora();
+  try { tela.releasePointerCapture(e.pointerId); } catch (err) { /* já liberado */ }
+  aoSoltar(e.pointerId, e.type === 'pointercancel');
+}
+tela.addEventListener('pointerup', fimDoPonteiro);
+tela.addEventListener('pointercancel', fimDoPonteiro);
+tela.addEventListener('lostpointercapture', function (e) { if (ponteiros.has(e.pointerId)) aoSoltar(e.pointerId, true); });
+
+/* Reserva para eventos de mouse que não vieram acompanhados de eventos de ponteiro. */
+const ID_MOUSE = -777;
+tela.addEventListener('mousedown', function (e) {
+  if (agora() - tUltimoPonteiro < 120 || ponteiros.size) return;
+  e.preventDefault();
+  const p = posicaoLocal(e.clientX, e.clientY);
+  aoBaixar(ID_MOUSE, p[0], p[1], e.button, false);
+});
+window.addEventListener('mousemove', function (e) {
+  if (!ponteiros.has(ID_MOUSE)) return;
+  const p = posicaoLocal(e.clientX, e.clientY);
+  aoMover(ID_MOUSE, p[0], p[1]);
+});
+window.addEventListener('mouseup', function () { if (ponteiros.has(ID_MOUSE)) aoSoltar(ID_MOUSE, false); });
+
+tela.addEventListener('wheel', function (e) {
+  e.preventDefault();
+  let dy = e.deltaY;
+  if (e.deltaMode === 1) dy *= 16; else if (e.deltaMode === 2) dy *= 120;
+  dy = limitar(dy, -240, 240);
+  cam.zoomAlvo = limitar(cam.zoomAlvo * Math.exp(dy * (e.ctrlKey ? 0.01 : 0.0012)), ZOOM_MIN, ZOOM_MAX);
+  camAnim = null;
+  sujo = true;
+}, { passive: false });
+tela.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+['gesturestart', 'gesturechange', 'gestureend'].forEach(function (nome) {
+  document.addEventListener(nome, function (e) { e.preventDefault(); });
+});
+
+function centralizar(duracao) {
+  const voltas = Math.round((cam.yaw - YAW0) / (2 * PI));
+  camAnim = { t0: agora(), dur: duracao || 520, yaw0: cam.yaw - voltas * 2 * PI, pitch0: cam.pitch, zoom0: cam.zoom };
+  cam.yaw = camAnim.yaw0;
+  cam.vYaw = 0;
+  cam.vPitch = 0;
+  cam.zoomAlvo = 1;
+  sujo = true;
+}
+
+/* ======================================================================
+   Botões e teclado
+   ====================================================================== */
+function piscarBotao(nome) {
+  const b = document.querySelector('.giro[data-mov="' + nome + '"]');
+  if (!b) return;
+  b.classList.add('ativo');
+  setTimeout(function () { b.classList.remove('ativo'); }, 140);
+}
+
+Array.prototype.forEach.call(document.querySelectorAll('.giro'), function (b) {
+  b.addEventListener('click', function (e) {
+    const mov = interpretar(b.getAttribute('data-mov'))[0];
+    if (e.shiftKey) mov.q = -mov.q;
+    giroUsuario(mov);
+  });
+});
+$('btnEmbaralhar').addEventListener('click', function () { embaralhar(); });
+btnResolver.addEventListener('click', function () { resolver(); });
+$('btnReiniciar').addEventListener('click', function () { reiniciar(); avisar('Cubo reiniciado.', '', 1800); });
+btnDesfazer.addEventListener('click', function () { desfazer(); });
+btnRefazer.addEventListener('click', function () { refazer(); });
+$('btnCentralizar').addEventListener('click', function () { centralizar(); });
+
+window.addEventListener('keydown', function (e) {
+  if (e.defaultPrevented) return;
+  const alvo = e.target;
+  if (alvo && alvo.tagName && /^(INPUT|TEXTAREA|SELECT)$/.test(alvo.tagName)) return;
+  let k = e.key && e.key.length === 1 ? e.key.toLowerCase() : '';
+  if (!/^[a-z]$/.test(k) && e.code && /^Key[A-Z]$/.test(e.code)) k = e.code.charAt(3).toLowerCase();
+  if (e.ctrlKey || e.metaKey) {
+    if (k === 'z') { e.preventDefault(); if (e.shiftKey) refazer(); else desfazer(); }
+    else if (k === 'y') { e.preventDefault(); refazer(); }
+    return;
+  }
+  if (e.altKey || k.length !== 1 || 'udlrfb'.indexOf(k) < 0) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  const base = NOTACAO[k.toUpperCase()];
+  giroUsuario({ a: base.a, m: base.m, q: e.shiftKey ? -base.q : base.q });
+  piscarBotao(k.toUpperCase() + (e.shiftKey ? "'" : ''));
+});
+
+/* ======================================================================
+   Laço principal
+   ====================================================================== */
+function avancar(t, dt) {
+  if (anim) {
+    if (t - anim.t0 >= anim.dur) {
+      const item = anim.item;
+      anim = null;
+      if (item) efetivar(item);
+      proximo();
+    }
+    sujo = true;
+    sombraSuja = true;
+  } else if (fila.length) {
+    proximo();
+  }
+
+  if (camAnim) {
+    const u = limitar((t - camAnim.t0) / camAnim.dur, 0, 1);
+    const e = curvaSuave(u);
+    cam.yaw = camAnim.yaw0 + (YAW0 - camAnim.yaw0) * e;
+    cam.pitch = camAnim.pitch0 + (PITCH0 - camAnim.pitch0) * e;
+    cam.zoom = camAnim.zoom0 + (1 - camAnim.zoom0) * e;
+    cam.zoomAlvo = 1;
+    if (u >= 1) camAnim = null;
+    sujo = true;
+  } else {
+    if ((!gesto || (gesto.tipo !== 'camera' && gesto.tipo !== 'pinca')) && (cam.vYaw || cam.vPitch)) {
+      cam.yaw += cam.vYaw * dt;
+      cam.pitch = limitar(cam.pitch + cam.vPitch * dt, -LIMITE_PITCH, LIMITE_PITCH);
+      const atrito = Math.exp(-dt / 330);
+      cam.vYaw *= atrito;
+      cam.vPitch *= atrito;
+      if (Math.abs(cam.vYaw) < 2e-5) cam.vYaw = 0;
+      if (Math.abs(cam.vPitch) < 2e-5) cam.vPitch = 0;
+      sujo = true;
+    }
+    if (Math.abs(cam.zoomAlvo - cam.zoom) > 1e-4) {
+      cam.zoom += (cam.zoomAlvo - cam.zoom) * (1 - Math.exp(-dt / 90));
+      sujo = true;
+    } else if (cam.zoom !== cam.zoomAlvo) {
+      cam.zoom = cam.zoomAlvo;
+      sujo = true;
+    }
+  }
+
+  if (vitoria) {
+    if (t - vitoria.t0 >= vitoria.dur) vitoria = null;
+    sujo = true;
+    sombraSuja = true;
+  }
+  if (confetes.length) {
+    atualizarConfetes(dt / 1000);
+    sujo = true;
+  }
+}
+
+let tAnterior = agora();
+function quadro() {
+  window.requestAnimationFrame(quadro);
+  const t = agora();
+  const dt = Math.min(64, Math.max(0, t - tAnterior));
+  tAnterior = t;
+  atualizarCronometro(t);
+  avancar(t, dt);
+  if (gl && !contextoPerdido) {
+    ajustarTamanho();
+    if (sujo) {
+      sujo = false;
+      desenhar(t);
+    }
+  }
+}
+
+/* ======================================================================
+   API pública para testes
+   ====================================================================== */
+window.cubo = {
+  reiniciar: function () { reiniciar(); },
+  aplicar: function (movimentos) { return aplicarImediato(movimentos); },
+  resolvido: function () { return resolvidoDe(pecasComPendentes()); },
+  estado: function () { return estadoDe(pecasComPendentes()); },
+  embaralhar: function () { return embaralhar(); },
+  resolver: function () { resolver(); },
+  desfazer: function () { desfazer(); },
+  refazer: function () { refazer(); },
+  centralizar: function () { centralizar(); },
+  movimentos: function () { return contador; },
+  tempo: function () { return tempoAtual(agora()); },
+  melhorTempo: function () { return melhor; },
+  ocupado: function () { return !!(anim || fila.length); },
+  diagnostico: function () {
+    return {
+      webgl: !!gl,
+      versao: gl ? (webgl2 ? 2 : 1) : 0,
+      shaders: shadersOk ? 'ok' : (erroWebgl || 'não compilados'),
+      erroGL: gl ? gl.getError() : null,
+      antialias: antialias,
+      normaisParaFora: normaisParaFora,
+      pecas: pecas.length,
+      triangulos: totalTriangulos,
+      pixels: [tela.width, tela.height],
+      cronometro: crono.estado,
+      ultimoEmbaralhamento: ultimoEmbaralhamento
+    };
+  }
+};
+
+/* ======================================================================
+   Partida
+   ====================================================================== */
+try {
+  iniciarGL();
+} catch (e) {
+  mostrarErroWebgl(e && e.message ? e.message : String(e));
+}
+
+tela.addEventListener('webglcontextlost', function (e) {
+  e.preventDefault();
+  contextoPerdido = true;
+});
+tela.addEventListener('webglcontextrestored', function () {
+  try {
+    iniciarGL();
+    contextoPerdido = false;
+  } catch (e) {
+    mostrarErroWebgl(e && e.message ? e.message : String(e));
+  }
+});
+
+window.addEventListener('resize', medirLayout);
+window.addEventListener('orientationchange', function () { setTimeout(medirLayout, 60); });
+if (window.ResizeObserver) {
+  const observador = new ResizeObserver(medirLayout);
+  observador.observe(elPainel);
+  observador.observe(elTopo);
+}
+window.addEventListener('blur', function () {
+  Array.from(ponteiros.keys()).forEach(function (id) { aoSoltar(id, true); });
+});
+
+medirLayout();
+atualizarUI();
+centralizar(900);
+if (gl) avisar('Arraste um adesivo para girar a camada. Arraste fora do cubo para girar a câmera.', '', 6500);
+window.requestAnimationFrame(quadro);
+})();
+</script>
+</body>
+</html>

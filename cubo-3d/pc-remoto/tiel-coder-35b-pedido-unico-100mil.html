@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cubo Mágico 3×3×3 — WebGL</title>
+<style>
+:root{
+  --bg1:#0f1420; --bg2:#172033; --panel:rgba(20,26,40,.82);
+  --ink:#eef3fb; --ink2:#9fb0c8; --accent:#4ea3ff; --accent2:#7d5cff;
+  --good:#37d67a; --warn:#ffb648; --bad:#ff5f6a;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;}
+body{
+  margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color:var(--ink);background:radial-gradient(1200px 800px at 70% -10%, #23304a 0%, transparent 55%),
+  radial-gradient(1000px 700px at -10% 110%, #1a2338 0%, transparent 50%),linear-gradient(160deg,var(--bg1),var(--bg2));
+}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;}
+#gl:active{cursor:grabbing;}
+#gl.noc{cursor:not-allowed;}
+
+.hud{position:fixed;inset:0;pointer-events:none;z-index:5;}
+.top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:10px;
+  align-items:center;background:var(--panel);backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:8px 10px;box-shadow:0 8px 30px rgba(0,0,0,.4);pointer-events:auto;}
+.brand{font-weight:800;letter-spacing:.4px;display:flex;align-items:center;gap:8px;}
+.brand .d{width:18px;height:18px;border-radius:5px;background:conic-gradient(#fff 0 25%,#ff4b4b 0 50%,#ffb400 0 75%,#20c14a 0 100%);box-shadow:inset 0 0 0 2px rgba(0,0,0,.25);}
+.stat{display:flex;flex-direction:column;align-items:center;min-width:56px;padding:0 6px;}
+.stat .l{font-size:10px;color:var(--ink2);text-transform:uppercase;letter-spacing:.6px;}
+.stat .v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;}
+.stat .v.go{color:var(--good);}
+.stat .v.warn{color:var(--warn);}
+
+.row{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:8px;
+  background:var(--panel);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.08);
+  border-radius:14px;padding:8px;box-shadow:0 8px 30px rgba(0,0,0,.4);pointer-events:auto;}
+.bottom{bottom:16px;}
+.midside{bottom:82px;}
+.keys{position:absolute;right:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;pointer-events:auto;}
+.kgrid{display:grid;grid-template-columns:repeat(2,42px);gap:6px;background:var(--panel);backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:8px;box-shadow:0 8px 30px rgba(0,0,0,.4);}
+
+button{font:inherit;color:var(--ink);background:linear-gradient(180deg,#2b3752,#222c43);
+  border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:8px 11px;cursor:pointer;
+  font-weight:600;transition:transform .08s ease,filter .15s ease,background .15s;}
+button:hover{filter:brightness(1.18);}
+button:active{transform:translateY(1px);}
+button.accent{background:linear-gradient(180deg,#3f7fe8,#2b63c2);}
+button.ok{background:linear-gradient(180deg,#27b465,#1c8f50);}
+button.warn{background:linear-gradient(180deg,#e0952a,#b6741c);}
+button.sm{padding:6px 8px;font-size:12px;}
+button .s{display:block;font-size:9px;color:var(--ink2);font-weight:500;margin-top:2px;}
+kbd{font-family:monospace;font-size:11px;color:var(--ink2);}
+button:disabled{opacity:.45;cursor:not-allowed;}
+
+.toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:20;pointer-events:none;
+  background:rgba(16,22,36,.92);border:1px solid rgba(255,255,255,.12);border-radius:12px;
+  padding:12px 18px;font-size:15px;color:var(--ink);opacity:0;transition:opacity .3s,transform .3s;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.5);}
+.toast.show{opacity:1;}
+.toast .b{font-size:22px;font-weight:800;color:var(--good);display:block;margin-top:4px;}
+
+.win{position:fixed;inset:0;z-index:15;pointer-events:none;}
+.conf{position:absolute;font-size:20px;font-weight:800;opacity:0;}
+
+.err{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(40,12,16,.95);
+  border:1px solid rgba(255,95,106,.4);color:#ffd5d9;padding:14px 18px;border-radius:12px;max-width:90%;font-size:14px;z-index:30;}
+
+.help{position:absolute;left:14px;bottom:14px;max-width:240px;font-size:11.5px;color:var(--ink2);
+  background:var(--panel);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:10px 12px;line-height:1.5;pointer-events:auto;}
+.help b{color:var(--ink);}
+.help div{margin-top:4px;}
+@media (max-width:720px){.help{display:none;}.keys{display:none;}}
+@media (max-width:520px){.brand span{display:none;}.stat{min-width:46px;}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="hud">
+  <div class="top">
+    <div class="brand"><span class="d"></span><span>Cubo</span></div>
+    <div class="stat"><span class="l">Tempo</span><span class="v" id="timer">0.00</span></div>
+    <div class="stat"><span class="l">Movimentos</span><span class="v" id="moves">0</span></div>
+    <div class="stat"><span class="l">Melhor</span><span class="v" id="best">—</span></div>
+  </div>
+
+  <div class="row midside">
+    <button id="btnScramble" class="accent">Embaralhar<span class="s">25 moves</span></button>
+    <button id="btnUndo">Desfazer</button>
+    <button id="btnRedo">Refazer</button>
+    <button id="btnSolve" class="ok">Resolver</button>
+    <button id="btnReset" class="warn">Reiniciar</button>
+    <button id="btnCam">Câmera</button>
+  </div>
+
+  <div class="row bottom">
+    <button class="accent" data-face="U">U</button>
+    <button class="accent" data-face="R">R</button>
+    <button class="accent" data-face="F">F</button>
+    <button class="accent" data-face="D">D</button>
+    <button class="accent" data-face="L">L</button>
+    <button class="accent" data-face="B">B</button>
+    <button id="btnShift" class="sm" style="background:linear-gradient(180deg,#5a3ec9,#432ca6)">Shift: <kbd>⇧</kbd></button>
+  </div>
+
+  <div class="keys">
+    <div class="kgrid">
+      <button class="sm" data-face="U">U</button>
+      <button class="sm" data-face="R">R</button>
+      <button class="sm" data-face="F">F</button>
+      <button class="sm" data-face="D">D</button>
+      <button class="sm" data-face="L">L</button>
+      <button class="sm" data-face="B">B</button>
+    </div>
+  </div>
+
+  <div class="help">
+    <b>Como usar</b>
+    <div>Arraste no <b>espaço vazia</b> para girar a câmera; use a <b>roda</b> ou pinça para zoom.</div>
+    <div>Arraste sobre um <b>adesivo</b> para girar a camada na direção do arraste.</div>
+    <div>Teclas <b>U D L R F B</b> (segure <b>Shift</b> para sentido inverso).</div>
+  </div>
+</div>
+
+<div class="win" id="winLayer"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+(function(){
+/* ============================================================
+   MATEMÁTICA 3D (mat4 column-major, vec3)
+   ============================================================ */
+const M4 = (()=>{
+  const id = o=>{o=o||new Float32Array(16);o.fill(0);o[0]=o[5]=o[10]=o[15]=1;return o;};
+  const mul=(a,b,out)=>{
+    out=out||new Float32Array(16);
+    for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+      let s=a[i*4]*b[j*4]+a[i*4+1]*b[j*4+2]+a[i*4+2]*b[j*4+4]+a[i*4+3]*b[j*4+6];
+      out[j*4+i]=s;
+    }
+    return out;
+  };
+  const trans=(x,y,z,out)=>{out=id(out);out[12]=x;out[13]=y;out[14]=z;return out;};
+  const rot=(ax,ay,az,out)=>{ // rotate about world axes X,Y,Z (degrees)
+    out=id(out);
+    let x=Math.radians?0:0;
+    const cx=Math.cos(ax),sx=Math.sin(ax),cy=Math.cos(ay),sy=Math.sin(ay),cz=Math.cos(az),sz=Math.sin(az);
+    // Rx*Ry*Rz
+    const rxc=[1,0,0,0, 0,cx,-sx,0, 0,sx,cx,0];
+    const ryc=[cy,0,sy,0, 0,1,0,0,-sy,0,cy,0];
+    const rzc=[cz,-sz,0,0, sz,cz,0,0,0,0,1];
+    const t=mul(rxc,ryc);
+    mul(t,rzc,out);
+    return out;
+  };
+  const persp=(fovy,asp,near,far,out)=>{
+    const f=1/Math.tan(fovy/2),nf=1/(near-far);
+    out=new Float32Array(16);out[0]=f/asp;out[5]=f;out[10]=(far+near)*nf;out[11]=-1;out[14]=2*f*near*far*nf;
+    return out;
+  };
+  const lookAt=(eye,center,up,out)=>{
+    let zx=eye[0]-center[0],zy=eye[1]-center[1],zz=eye[2]-center[2];
+    let l=1/Math.hypot(zx,zy,zz);zx*=l;zy*=l;zz*=l;
+    let xx=up[1]*zz-up[2]*zy,xy=up[2]*zx-up[0]*zz,xz=up[0]*zy-up[1]*zx;
+    l=Math.hypot(xx,xy,xz);if(!l){xx=0;xy=0;xz=0;}else{xx/=l;xy/=l;xz/=l;}
+    let xz2=xx*zy-xy*zx,xy2=xz*zx-xz2*xx... ;
+    return out;
+  };
+  return {id,mul,trans,rot,persp};
+})();

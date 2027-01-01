@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Cubo Mágico 3×3×3</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#1a1a2e;font-family:'Segoe UI',system-ui,sans-serif;color:#e0e0e0;user-select:none;-webkit-user-select:none}
+#gl{width:100%;height:100%;display:block;touch-action:none}
+#ui{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+#ui>*{pointer-events:auto}
+#topbar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(180deg,rgba(0,0,0,.7) 0%,transparent 100%);flex-wrap:wrap}
+#topbar .stat{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:4px 10px;font-size:13px;white-space:nowrap}
+#topbar .stat span{color:#7df;font-weight:700}
+#btns{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:5px;flex-wrap:wrap;justify-content:center;max-width:98vw}
+#btns button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:7px;color:#e0e0e0;padding:7px 12px;font-size:12px;cursor:pointer;transition:all .15s;white-space:nowrap}
+#btns button:hover{background:rgba(255,255,255,.22)}
+#btns button:active{transform:scale(.95)}
+#btns button.primary{background:rgba(100,180,255,.25);border-color:rgba(100,180,255,.4)}
+#btns button.primary:hover{background:rgba(100,180,255,.4)}
+#faceBtns{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-width:95vw}
+#faceBtns button{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:6px;color:#ccc;padding:5px 10px;font-size:12px;cursor:pointer;font-weight:700}
+#faceBtns button:hover{background:rgba(255,255,255,.18)}
+#msg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.88);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:20px 32px;text-align:center;font-size:17px;display:none;z-index:10}
+#msg.show{display:block;animation:popIn .3s ease}
+@keyframes popIn{from{opacity:0;transform:translate(-50%,-50%) scale(.8)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+#noWebGL{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.92);border:2px solid #f44;border-radius:14px;padding:28px;text-align:center;font-size:17px;display:none;max-width:90vw}
+#noWebGL h2{color:#f44;margin-bottom:6px}
+#moveInput{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.88);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:14px;display:none;z-index:10;min-width:260px}
+#moveInput.show{display:block}
+#moveInput label{display:block;margin-bottom:5px;font-size:13px}
+#moveInput input{width:100%;padding:7px;border-radius:6px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#e0e0e0;font-size:13px;margin-bottom:8px}
+#moveInput button{padding:5px 14px;border-radius:6px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#e0e0e0;cursor:pointer;margin-right:4px}
+#moveInput button:hover{background:rgba(255,255,255,.2)}
+#bestTime{position:absolute;top:50%;right:12px;transform:translateY(-50%);background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 12px;font-size:12px;display:none}
+#bestTime.show{display:block}
+#bestTime div{margin:2px 0}
+#bestTime span{color:#7df;font-weight:700}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="ui">
+<div id="topbar">
+<div class="stat">⏱ <span id="timer">00:00.00</span></div>
+<div class="stat">🎯 <span id="moves">0</span> movimentos</div>
+<div class="stat" id="statusStat">✅ Resolvido</div>
+</div>
+<div id="faceBtns">
+<button onclick="faceMove('U')">U</button>
+<button onclick="faceMove('U',true)">U'</button>
+<button onclick="faceMove('U',false,true)">U2</button>
+<button onclick="faceMove('D')">D</button>
+<button onclick="faceMove('D',true)">D'</button>
+<button onclick="faceMove('D',false,true)">D2</button>
+<button onclick="faceMove('R')">R</button>
+<button onclick="faceMove('R',true)">R'</button>
+<button onclick="faceMove('R',false,true)">R2</button>
+<button onclick="faceMove('F')">F</button>
+<button onclick="faceMove('F',true)">F'</button>
+<button onclick="faceMove('F',false,true)">F2</button>
+<button onclick="faceMove('L')">L</button>
+<button onclick="faceMove('L',true)">L'</button>
+<button onclick="faceMove('L',false,true)">L2</button>
+<button onclick="faceMove('B')">B</button>
+<button onclick="faceMove('B',true)">B'</button>
+<button onclick="faceMove('B',false,true)">B2</button>
+</div>
+<div id="btns">
+<button class="primary" onclick="cuboEmbaralhar()">🔀 Embaralhar</button>
+<button onclick="cuboDesfazer()">↩ Desfazer</button>
+<button onclick="cuboRefazer()">↪ Refazer</button>
+<button onclick="cuboResolvido()">🧩 Resolver</button>
+<button onclick="cuboReiniciar()">🔄 Reiniciar</button>
+<button onclick="cuboCentralizar()">🎯 Centralizar</button>
+<button onclick="cuboAplicarMovimento()">⌨ Aplicar</button>
+</div>
+<div id="msg"></div>
+<div id="noWebGL"><h2>WebGL não disponível</h2><p>Seu navegador não suporta WebGL. Tente outro navegador.</p></div>
+<div id="moveInput"><label>Digite movimentos (ex: R U R' U2):</label><input id="moveStr" placeholder="R U R' U2"><button onclick="aplicarMovInput()">OK</button><button onclick="fecharMoveInput()">Cancelar</button></div>
+<div id="bestTime"><div>🏆 Melhor tempo: <span id="bestVal">—</span></div><div>📊 Tentativas: <span id="bestCount">0</span></div></div>
+</div>
+<script>
+"use strict";
+const PI=Math.PI,TAU=PI*2,DEG=PI/180;
+
+/* ===== MATRIX MATH ===== */
+function mat4(){return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1])}
+function mat4Perspective(fov,asp,near,far){
+  var f=1/Math.tan(fov/2),nf=1/(near-far),o=new Float32Array(16);
+  o[0]=f/asp;o[5]=f;o[10]=(far+near)*nf;o[11]=-1;o[14]=2*far*near*nf;return o;
+}
+function mat4LookAt(eye,ctr,up){
+  var zx=eye[0]-ctr[0],zy=eye[1]-ctr[1],zz=eye[2]-ctr[2];
+  var rl=1/Math.sqrt(zx*zx+zy*zy+zz*zz);
+  var fz=[zx*rl,zy*rl,zz*rl];
+  var sx=up[1]*fz[2]-up[2]*fz[1],sy=up[2]*fz[0]-up[0]*fz[2],sz=up[0]*fz[1]-up[1]*fz[0];
+  var sl=1/Math.sqrt(sx*sx+sy*sy+sz*sz);
+  var fx=sx*sl,fy=sy*sl,fz2=sz*sl;
+  var ux=fz[1]*fz2-fz2*fy,fy2=fz2*fz[0]-fz[1]*fx,fz3=fz[0]*fy-fz[1]*fx;
+  var o=new Float32Array(16);
+  o[0]=fx;o[1]=ux;o[2]=fz[0];o[4]=fy;o[5]=fy2;o[6]=fz[1];
+  o[8]=fz2;o[9]=fz3;o[10]=zz*l;o[12]=-(fx*eye[0]+fy*eye[1]+fz2*eye[2]);
+  o[13]=-(ux*eye[0]+fy2*eye[1]+fz3*eye[2]);o[14]=-(fz[0]*eye[0]+fz[1]*eye[1]+zz*l*eye[2]);o[15]=1;
+  return o;
+}
+// Fix: use correct variable names
+function mat4LookAt2(eye,ctr,up){
+  var zx=eye[0]-ctr[0],zy=eye[1]-ctr[1],zz=eye[2]-ctr[2];
+  var rl=1/Math.sqrt(zx*zx+zy*zy+zz*zz);
+  var fz=[zx*rl,zy*rl,zz*rl];
+  var sx=up[1]*fz[2]-up[2]*fz[1],sy=up[2]*fz[0]-up[0]*fz[2],sz=up[0]*fz[1]-up[1]*fz[0];
+  var sl=1/Math.sqrt(sx*sx+sy*sy+sz*sz);
+  var fx=sx*sl,fy=sy*sl,fz2=sz*sl;
+  var ux=fz[1]*fz2-fz2*fy,fy2=fz2*fz[0]-fz[1]*fx,fz3=fz[0]*fy-fz[1]*fx;
+  var o=new Float32Array(16);
+  o[0]=fx;o[1]=ux;o[2]=fz[0];o[4]=fy;o[5]=fy2;o[6]=fz[1];
+  o[8]=fz2;o[9]=fz3;o[10]=zz*rl;o[12]=-(fx*eye[0]+fy*eye[1]+fz2*eye[2]);
+  o[13]=-(ux*eye[0]+fy2*eye[1]+fz3*eye[2]);o[14]=-(fz[0]*eye[0]+fz[1]*eye[1]+zz*rl*eye[2]);o[15]=1;
+  return o;
+}
+function mat4Mul(a,b){
+  var o=new Float32Array(16);
+  for(var i=0;i<4;i++)for(var j=0;j<4;j++){var s=0;for(var k=0;k<4;k++)s+=a[i+k*4]*b[k+j*4];o[i+j*4]=s}return o;
+}
+function mat4RotX(a){var c=Math.cos(a),s=Math.sin(a),o=mat4();o[5]=c;o[6]=s;o[9]=-s;o[10]=c;return o}
+function mat4RotY(a){var c=Math.cos(a),s=Math.sin(a),o=mat4();o[0]=c;o[2]=-s;o[8]=s;o[10]=c;return o}
+function mat4RotZ(a){var c=Math.cos(a),s=Math.sin(a),o=mat4();o[0]=c;o[1]=s;o[4]=-s;o[5]=c;return o}
+function mat4Translate(x,y,z){var o=mat4();o[12]=x;o[13]=y;o[14]=z;return o}
+function mat4Invert(a){
+  var o=new Float32Array(16);
+  var a00=a[0],a01=a[1],a02=a[2],a03=a[3],a10=a[4],a11=a[5],a12=a[6],a13=a[7];
+  var a20=a[8],a21=a[9],a22=a[10],a23=a[11],a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+  var b00=a00*a11-a01*a10,b01=a00*a12-a02*a10,b02=a00*a13-a03*a10;
+  var b03=a01*a12-a02*a11,b04=a01*a13-a03*a11,b05=a02*a13-a03*a12;
+  var b06=a20*a31-a21*a30,b07=a20*a32-a22*a30,b08=a20*a33-a23*a30;
+  var b09=a21*a32-a22*a31,b10=a21*a33-a23*a31,b11=a22*a33-a23*a32;
+  var d=b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06;
+  if(!d)return null;d=1/d;
+  o[0]=(a11*b11-a12*b10+a13*b09)*d;o[1]=(a02*b10-a01*b11-a03*b09)*d;
+  o[2]=(a31*b05-a32*b04+a33*b03)*d;o[3]=(a22*b04-a21*b05-a23*b03)*d;
+  o[4]=(a12*b08-a10*b11-a13*b07)*d;o[5]=(a00*b11-a02*b08+a03*b07)*d;
+  o[6]=(a32*b02-a30*b05-a33*b01)*d;o[7]=(a20*b05-a22*b02+a23*b01)*d;
+  o[8]=(a10*b10-a11*b08+a13*b06)*d;o[9]=(a01*b08-a00*b10-a03*b06)*d;
+  o[10]=(a30*b04-a31*b02+a33*b00)*d;o[11]=(a21*b02-a20*b04-a23*b00)*d;
+  o[12]=(a11*b07-a10*b09-a12*b06)*d;o[13]=(a00*b09-a01*b07+a02*b06)*d;
+  o[14]=(a31*b01-a30*b03-a32*b00)*d;o[15]=(a20*b03-a21*b01+a22*b00)*d;
+  return o;
+}
+function mat4TransformVec3(m,v){return[m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12],m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13],m[2]*v[0]+m[6]*v[1]+m[10]*v[2]+m[14]]}
+function vec3Norm(v){var l=Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);if(l<1e-10)return[0,0,1];return[v[0]/l,v[1]/l,v[2]/l]}
+function vec3Cross(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+function vec3Dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
+function vec3Len(v){return Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2])}
+function vec3Sub(a,b){return[a[0]-b[0],a[1]-b[1],a[2]-b[2]]}
+function vec3Add(a,b){return[a[0]+b[0],a[1]+b[1],a[2]+b[2]]}
+function vec3Scale(v,s){return[v[0]*s,v[1]*s,v[2]*s]}
+
+/* ===== CUBE STATE ===== */
+var cubeState={stickers:[],history:[],moveCount:0,solved:true};
+
+function initCubeState(){
+  cubeState.stickers=[];
+  var faces=['U','R','F','D','L','B'];
+  for(var f=0;f<6;f++)for(var i=0;i<9;i++)cubeState.stickers.push(faces[f]);
+  cubeState.history=[];cubeState.moveCount=0;cubeState.solved=true;
+}
+
+/* ===== MOVE PERMUTATIONS (Kociemba order: U,R,F,D,L,B) ===== */
+/* Each move is defined as an array of cycles. Each cycle [a,b,c,d] means:
+   content of a goes to b, b goes to c, c goes to d, d goes to a.
+   Implementation: temp=s[a]; s[a]=s[d]; s[d]=s[c]; s[c]=s[b]; s[b]=temp; */
+
+var MOVE_PERMS={
+  U:{cycles:[[0,2,8,6],[1,5,7,3],[18,9,45,36],[19,10,46,37],[20,11,47,38]]},
+  Up:{cycles:[[0,6,8,2],[1,3,7,5],[18,36,45,9],[19,37,46,10],[20,38,47,11]]},
+  U2:{cycles:[[0,8],[1,7],[2,6],[3,5],[18,45],[19,46],[20,47],[9,36],[10,37],[11,38]]},
+  D:{cycles:[[27,29,35,33],[28,32,34,30],[24,36,45,11],[25,39,46,14],[26,42,47,17]]},
+  Dp:{cycles:[[27,33,35,29],[28,30,34,32],[24,11,45,36],[25,14,46,39],[26,17,47,42]]},
+  D2:{cycles:[[27,35],[28,34],[29,33],[30,32],[24,11],[25,14],[26,17],[36,45],[39,46],[42,47]]},
+  F:{cycles:[[18,20,26,24],[19,23,25,21],[6,38,27,9],[7,37,28,10],[8,36,29,11]]},
+  Fp:{cycles:[[18,24,26,20],[19,21,25,23],[6,9,27,38],[7,10,28,37],[8,11,29,36]]},
+  F2:{cycles:[[18,26],[19,25],[20,24],[21,23],[6,27],[7,28],[8,29],[9,36],[10,37],[11,38]]},
+  B:{cycles:[[45,47,53,51],[46,50,52,48],[3,36,33,11],[5,39,34,14],[7,42,35,17]]},
+  Bp:{cycles:[[45,51,53,47],[46,48,52,50],[3,11,33,36],[5,14,34,39],[7,17,35,42]]},
+  B2:{cycles:[[45,53],[46,52],[47,51],[48,50],[3,11],[5,14],[7,17],[33,36],[34,39],[35,42]]},
+  R:{cycles:[[9,11,17,15],[10,14,16,12],[3,20,33,47],[5,23,34,50],[7,26,35,53]]},
+  Rp:{cycles:[[9,15,17,11],[10,12,16,14],[3,47,33,20],[5,50,34,23],[7,53,35,26]]},
+  R2:{cycles:[[9,17],[10,16],[11,15],[12,14],[3,33],[5,34],[7,35],[20,47],[23,50],[26,53]]},
+  L:{cycles:[[36,38,44,42],[37,41,43,39],[0,18,27,51],[3,21,30,52],[6,24,33,53]]},
+  Lp:{cycles:[[36,42,44,38],[37,39,43,41],[0,51,27,18],[3,52,30,21],[6,53,33,24]]},
+  L2:{cycles:[[36,44],[37,43],[38,42],[39,41],[0,27],[3,30],[6,33],[18,51],[21,52],[24,53]]}
+};
+
+function applyMove(move){
+  var m=parseMove(move);if(!m)return;
+  var key=m.face+(m.dir===2?'2':m.dir===-1?'p':'');
+  var pm=MOVE_PERMS[key];if(!pm)return;
+  var s=cubeState.stickers;var cycles=pm.cycles;
+  for(var c=0;c<cycles.length;c++){
+    var cyc=cycles[c];var len=cyc.length;
+    var temp=s[cyc[0]];
+    for(var i=0;i<len-1;i++)s[cyc[i]]=s[cyc[i+1]];
+    s[cyc[len-1]]=temp;
+  }
+  cubeState.history.push(move);cubeState.moveCount++;cubeState.solved=false;
+  updateUI();
+}
+
+function parseMove(m){
+  m=m.trim().toUpperCase();
+  if(m.length===1)return{face:m,dir:1};
+  if(m.length===2){if(m[1]==='2')return{face:m[0],dir:2};if(m[1]==="'")return{face:m[0],dir:-1};}
+  return null;
+}
+
+function getInverseMove(move){
+  var m=parseMove(move);if(!m)return move;
+  if(m.dir===1)return m.face+"'";if(m.dir===-1)return m.face;return m.face+'2';
+}
+
+function stateToString(){return cubeState.stickers.join('')}
+function isSolved(){
+  for(var f=0;f<6;f++){var b=cubeState.stickers[f*9];for(var i=1;i<9;i++)if(cubeState.stickers[f*9+i]!==b)return false;}
+  return true;
+}
+
+/* ===== PIECE DEFINITIONS ===== */
+var PIECES=[];
+for(var x=-1;x<=1;x++)for(var y=-1;y<=1;y++)for(var z=-1;z<=1;z++){
+  if(x===0&&y===0&&z===0)continue;
+  var faces=[];
+  if(x===1)faces.push('R');if(x===-1)faces.push('L');
+  if(y===1)faces.push('U');if(y===-1)faces.push('D');
+  if(z===1)faces.push('F');if(z===-1)faces.push('B');
+  PIECES.push({x:x,y:y,z:z,faces:faces});
+}
+
+/* ===== WEBGL SETUP ===== */
+var canvas=document.getElementById('gl');
+var gl=canvas.getContext('webgl',{antialias:true,alpha:false,depth:true});
+if(!gl){document.getElementById('noWebGL').style.display='block';throw new Error('No WebGL');}
+
+function resize(){
+  var dpr=window.devicePixelRatio||1;
+  canvas.width=canvas.clientWidth*dpr;canvas.height=canvas.clientHeight*dpr;
+  gl.viewport(0,0,canvas.width,canvas.height);
+}
+window.addEventListener('resize',resize);resize();
+
+/* ===== SHADERS ===== */
+var VS='attribute vec3 aPos;attribute vec3 aNorm;attribute vec3 aColor;'+
+'uniform mat4 uProj;uniform mat4 uView;uniform mat4 uModel;uniform mat3 uNormMat;'+
+'varying vec3 vNorm;varying vec3 vWorldPos;varying vec3 vColor;'+
+'void main(){vec4 wp=uModel*vec4(aPos,1.0);vWorldPos=wp.xyz;vNorm=normalize(uNormMat*aNorm);vColor=aColor;gl_Position=uProj*uView*wp;}';
+
+var FS='precision mediump float;varying vec3 vNorm;varying vec3 vWorldPos;varying vec3 vColor;'+
+'uniform vec3 uLightDir;uniform vec3 uCamPos;uniform float uAmbient;uniform float uSpecular;uniform float uShininess;'+
+'void main(){vec3 N=normalize(vNorm);vec3 L=normalize(uLightDir);float diff=max(dot(N,L),0.0);vec3 V=normalize(uCamPos-vWorldPos);vec3 H=normalize(L+V);float spec=pow(max(dot(N,H),0.0),uShininess);vec3 col=vColor*(uAmbient+diff*(1.0-uAmbient))+vec3(1.0)*spec*uSpecular;col=col/(col+vec3(1.0));col=pow(col,vec3(1.0/2.2));gl_FragColor=vec4(col,1.0);}';
+
+function compileShader(src,type){
+  var s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){console.error(gl.getShaderInfoLog(s));return null;}return s;
+}
+var vs=compileShader(VS,gl.VERTEX_SHADER);
+var fs=compileShader(FS,gl.FRAGMENT_SHADER);
+var prog=gl.createProgram();gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog,gl.LINK_STATUS))console.error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+var aPos=gl.getAttribLocation(prog,'aPos');
+var aNorm=gl.getAttribLocation(prog,'aNorm');
+var aColor=gl.getAttribLocation(prog,'aColor');
+var uProj=gl.getUniformLocation(prog,'uProj');
+var uView=gl.getUniformLocation(prog,'uView');
+var uModel=gl.getUniformLocation(prog,'uModel');
+var uNormMat=gl.getUniformLocation(prog,'uNormMat');
+var uLightDir=gl.getUniformLocation(prog,'uLightDir');
+var uCamPos=gl.getUniformLocation(prog,'uCamPos');
+var uAmbient=gl.getUniformLocation(prog,'uAmbient');
+var uSpecular=gl.getUniformLocation(prog,'uSpecular');
+var uShininess=gl.getUniformLocation(prog,'uShininess');
+
+/* ===== GEOMETRY ===== */
+function createPieceGeometry(piece){
+  var positions=[],normals=[],colors=[],indices=[];
+  var S=0.95;var BEV=0.06;var STK_INSET=0.07;var GRID=5;
+  var allFaces=['U','D','F','B','R','L'];
+  var visibleFaces=piece.faces;
+  var hiddenFaces=allFaces.filter(function(f){return visibleFaces.indexOf(f)===-1;});
+
+  function buildFace(face){
+    var n=FACE_NORMALS[face];
+    var fc=[0,0,0];
+    if(face==='R')fc[0]=S;if(face==='L')fc[0]=-S;
+    if(face==='U')fc[1]=S;if(face==='D')fc[1]=-S;
+    if(face==='F')fc[2]=S;if(face==='B')fc[2]=-S;
+    var ax1,ax2;
+    if(face==='R'||face==='L'){ax1=[0,1,0];ax2=[0,0,1];}
+    else if(face==='U'||face==='D'){ax1=[1,0,0];ax2=[0,0,1];}
+    else{ax1=[1,0,0];ax2=[0,1,0];}
+    var inset=STK_INSET;var half=S-inset;var step=(S*2-inset*2)/GRID;
+    var verts=[];var vMap={};
+    function addV(px,py,pz){
+      var k=px.toFixed(4)+','+py.toFixed(4)+','+pz.toFixed(4);
+      if(vMap[k]!==undefined)return vMap[k];
+      vMap[k]=verts.length;verts.push([px,py,pz]);return verts.length-1;
+    }
+    for(var i=0;i<=GRID;i++){
+      for(var j=0;j<=GRID;j++){
+        var u=-half+(i/GRID)*(S*2-inset*2);var v=-half+(j/GRID)*(S*2-inset*2);
+        var px,py,pz;
+        if(face==='R'||face==='L'){px=face==='R'?S:-S;py=u;pz=v;}
+        else if(face==='U'||face==='D'){py=face==='U'?S:-S;px=u;pz=v;}
+        else{pz=face==='F'?S:-S;px=u;py=v;}
+        addV(px,py,pz);
+      }
+    }
+    for(var i=0;i<GRID;i++){
+      for(var j=0;j<GRID;j++){
+        var a=i*(GRID+1)+j,b=a+1,c=a+(GRID+1),d=c+1;
+        indices.push(a,c,b);indices.push(b,c,d);
+      }
+    }
+    for(var i=0;i<verts.length;i++){
+      normals.push(n[0],n[1],n[2]);
+      var c=COLORS[face];colors.push(c[0]/255,c[1]/255,c[2]/255);
+    }
+    for(var i=0;i<verts.length;i++)positions.push(verts[i][0],verts[i][1],verts[i][2]);
+  }
+
+  for(var i=0;i<visibleFaces.length;i++)buildFace(visibleFaces[i]);
+  for(var i=0;i<hiddenFaces.length;i++){
+    var face=hiddenFaces[i];var n=FACE_NORMALS[face];
+    var GRID=5;var inset=STK_INSET;var half=S-inset;
+    var p0=positions.length/3;
+    for(var i=0;i<=GRID;i++){
+      for(var j=0;j<=GRID;j++){
+        var u=-half+(i/GRID)*(S*2-inset*2);var v=-half+(j/GRID)*(S*2-inset*2);
+        var px,py,pz;
+        if(face==='R'||face==='L'){px=face==='R'?S:-S;py=u;pz=v;}
+        else if(face==='U'||face==='D'){py=face==='U'?S:-S;px=u;pz=v;}
+        else{pz=face==='F'?S:-S;px=u;py=v;}
+        positions.push(px,py,pz);normals.push(-n[0],-n[1],-n[2]);colors.push(0.04,0.04,0.04);
+      }
+    }
+    for(var i=0;i<GRID;i++){
+      for(var j=0;j<GRID;j++){
+        var a=p0+i*(GRID+1)+j,b=a+1,c=a+(GRID+1),d=c+1;
+        indices.push(a,c,b);indices.push(b,c,d);
+      }
+    }
+  }
+  return{positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors),indices:new Uint16Array(indices)};
+}
+
+var COLORS={U:[240,240,240],D:[255,220,0],F:[0,180,0],B:[0,80,200],R:[220,20,20],L:[255,140,0]};
+var FACE_NORMALS={U:[0,1,0],D:[0,-1,0],F:[0,0,1],B:[0,0,-1],R:[1,0,0],L:[-1,0,0]};
+
+var pieceBuffers=[];
+for(var i=0;i<PIECES.length;i++){
+  var geo=createPieceGeometry(PIECES[i]);
+  var vao={
+    posBuf:gl.createBuffer(),normBuf:gl.createBuffer(),colBuf:gl.createBuffer(),idxBuf:gl.createBuffer(),count:geo.indices.length
+  };
+  gl.bindBuffer(gl.ARRAY_BUFFER,vao.posBuf);gl.bufferData(gl.ARRAY_BUFFER,geo.positions,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,vao.normBuf);gl.bufferData(gl.ARRAY_BUFFER,geo.normals,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,vao.colBuf);gl.bufferData(gl.ARRAY_BUFFER,geo.colors,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,vao.idxBuf);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,geo.indices,gl.STATIC_DRAW);
+  pieceBuffers.push(vao);
+}
+
+/* ===== CAMERA ===== */
+var camTheta=0.6,camPhi=0.5,camDist=5.5,camTarget=[0,0,0];
+function getCamPos(){
+  return[camTarget[0]+camDist*Math.sin(camPhi)*Math.sin(camTheta),camTarget[1]+camDist*Math.cos(camPhi),camTarget[2]+camDist*Math.sin(camPhi)*Math.cos(camTheta)];
+}
+
+/* ===== ANIMATION ===== */
+var animating=false,animQueue=[],animStart=0,animDuration=250;
+var animPieceIndices=[],animAxis=null,animAngle=0,animTotalAngle=0,animMove=null;
+
+function easeInOutCubic(t){return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2}
+
+function startAnimation(move){
+  var m=parseMove(move);if(!m)return;
+  var affected=[];
+  for(var i=0;i<PIECES.length;i++){
+    var p=PIECES[i];var inc=false;
+    if(m.face==='U'&&p.y===1)inc=true;if(m.face==='D'&&p.y===-1)inc=true;
+    if(m.face==='F'&&p.z===1)inc=true;if(m.face==='B'&&p.z===-1)inc=true;
+    if(m.face==='R'&&p.x===1)inc=true;if(m.face==='L'&&p.x===-1)inc=true;
+    if(inc)affected.push(i);
+  }
+  var axis,angle;
+  switch(m.face){
+    case'U':axis=[0,1,0];angle=m.dir*PI/2;break;
+    case'D':axis=[0,-1,0];angle=m.dir*PI/2;break;
+    case'F':axis=[0,0,1];angle=m.dir*PI/2;break;
+    case'B':axis=[0,0,-1];angle=m.dir*PI/2;break;
+    case'R':axis=[1,0,0];angle=m.dir*PI/2;break;
+    case'L':axis=[-1,0,0];angle=m.dir*PI/2;break;
+  }
+  if(m.dir===2)angle*=2;
+  animPieceIndices=affected;animAxis=axis;animTotalAngle=angle;animMove=move;
+  animating=true;animStart=performance.now();
+}
+
+function updateAnimation(now){
+  if(!animating)return;
+  var elapsed=now-animStart;var t=Math.min(elapsed/animDuration,1);
+  animAngle=animTotalAngle*easeInOutCubic(t);
+  if(t>=1){
+    animating=false;
+    applyMove(animMove);
+    if(isSolved()){cubeState.solved=true;onSolved();}
+    if(animQueue.length>0){var next=animQueue.shift();startAnimation(next);}
+  }
+}
+
+/* ===== RENDERING ===== */
+function drawPiece(buf,modelMatrix){
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf.posBuf);gl.enableVertexAttribArray(aPos);gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf.normBuf);gl.enableVertexAttribArray(aNorm);gl.vertexAttribPointer(aNorm,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf.colBuf);gl.enableVertexAttribArray(aColor);gl.vertexAttribPointer(aColor,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buf.idxBuf);
+  gl.uniformMatrix4fv(uModel,false,modelMatrix);
+  var nm=new Float32Array(9);
+  nm[0]=modelMatrix[0];nm[1]=modelMatrix[1];nm[2]=modelMatrix[2];
+  nm[3]=modelMatrix[4];nm[4]=modelMatrix[5];nm[5]=modelMatrix[6];
+  nm[6]=modelMatrix[8];nm[7]=modelMatrix[9];nm[8]=modelMatrix[10];
+  gl.uniformMatrix3fv(uNormMat,false,nm);
+  gl.drawElements(gl.TRIANGLES,buf.count,gl.UNSIGNED_SHORT,0);
+}
+
+function getPieceModelMatrix(piece,rotAxis,rotAngle){
+  var pos=[piece.x,piece.y,piece.z];
+  if(rotAxis&&rotAngle!==0){
+    var ax=vec3Norm(rotAxis);var c=Math.cos(rotAngle),s=Math.sin(rotAngle),t=1-c;
+    var R=[t*ax[0]*ax[0]+c,t*ax[0]*ax[1]-ax[2]*s,t*ax[0]*ax[2]+ax[1]*s,0,
+           t*ax[0]*ax[1]+ax[2]*s,t*ax[1]*ax[1]+c,t*ax[1]*ax[2]-ax[0]*s,0,
+           t*ax[0]*ax[2]-ax[1]*s,t*ax[1]*ax[2]+ax[0]*s,t*ax[2]*ax[2]+c,0,0,0,0,1];
+    pos=[R[0]*pos[0]+R[4]*pos[1]+R[8]*pos[2],R[1]*pos[0]+R[5]*pos[1]+R[9]*pos[2],R[2]*pos[0]+R[6]*pos[1]+R[10]*pos[2]];
+  }
+  return mat4Translate(pos[0],pos[1],pos[2]);
+}
+
+function drawFloorShadow(proj,view,eye){
+  var shadowY=-1.5;
+  var verts=[-1.2,shadowY,-1.2,1.2,shadowY,-1.2,1.2,shadowY,1.2,-1.2,shadowY,1.2,1.2,shadowY,1.2,-1.2,shadowY,1.2];
+  var norms=[0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0];
+  var cols=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+  var idx=[0,1,2,0,2,3];
+  var buf=gl.createBuffer(),nbuf=gl.createBuffer(),cbuf=gl.createBuffer(),ibuf=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,nbuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(norms),gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,cbuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(cols),gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibuf);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(aPos);gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+  gl.enableVertexAttribArray(aNorm);gl.vertexAttribPointer(aNorm,3,gl.FLOAT,false,0,0);
+  gl.enableVertexAttribArray(aColor);gl.vertexAttribPointer(aColor,3,gl.FLOAT,false,0,0);
+  gl.uniformMatrix4fv(uModel,false,mat4Translate(0,0,0));
+  var nm=new Float32Array(9);nm[0]=1;nm[4]=1;nm[8]=1;
+  gl.uniformMatrix3fv(uNormMat,false,nm);
+  gl.uniform1f(uAmbient,0.15);gl.uniform1f(uSpecular,0);
+  gl.disable(gl.CULL_FACE);
+  gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0);
+  gl.enable(gl.CULL_FACE);
+  gl.deleteBuffer(buf);gl.deleteBuffer(nbuf);gl.deleteBuffer(cbuf);gl.deleteBuffer(ibuf);
+}
+
+function render(now){
+  now=now||0;updateAnimation(now);
+  var dpr=window.devicePixelRatio||1,w=canvas.width,h=canvas.height,asp=w/h;
+  gl.clearColor(0.08,0.08,0.15,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
+  var proj=mat4Perspective(50*DEG,asp,0.1,100);
+  var eye=getCamPos();var view=mat4LookAt2(eye,camTarget,[0,1,0]);
+  gl.uniformMatrix4fv(uProj,false,proj);gl.uniformMatrix4fv(uView,false,view);
+  gl.uniform3fv(uLightDir,[0.5,0.8,0.3]);gl.uniform3fv(uCamPos,eye);
+  gl.uniform1f(uAmbient,0.35);gl.uniform1f(uSpecular,0.4);gl.uniform1f(uShininess,60);
+  drawFloorShadow(proj,view,eye);
+  for(var i=0;i<PIECES.length;i++){
+    var p=PIECES[i];
+    var model;
+    if(animating&&animPieceIndices.indexOf(i)!==-1)model=getPieceModelMatrix(p,animAxis,animAngle);
+    else model=getPieceModelMatrix(p,null,0);
+    drawPiece(pieceBuffers[i],model);
+  }
+}
+
+/* ===== INTERACTION ===== */
+var isDragging=false,isRotating=false,lastMouse=[0,0],dragStart=[0,0],dragPiece=null,dragFace=null;
+
+function getMousePos(e){var r=canvas.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];}
+
+function screenToRay(sx,sy){
+  var dpr=window.devicePixelRatio||1,w=canvas.width,h=canvas.height;
+  var nx=(sx*w/dpr*2-1),ny=-(sy*h/dpr*2-1);
+  var asp=w/h,fov=50*DEG,f=1/Math.tan(fov/2);
+  var eye=getCamPos();var view=mat4LookAt2(eye,camTarget,[0,1,0]);
+  var invView=mat4Invert(view);if(!invView)return{origin:eye,dir:[0,0,-1]};
+  var camRay=[nx/f/asp,ny/f,-1];
+  var dir=[invView[0]*camRay[0]+invView[4]*camRay[1]+invView[8]*camRay[2],invView[1]*camRay[0]+invView[5]*camRay[1]+invView[9]*camRay[2],invView[2]*camRay[0]+invView[6]*camRay[1]+invView[10]*camRay[2]];
+  return{origin:eye,dir:vec3Norm(dir)};
+}
+
+function rayIntersectCube(ori,dir){
+  var s=0.95;var boxMin=[-s,-s,-s],boxMax=[s,s,s];
+  var t0=0,t1=1e9;var hitNormal=[0,0,0];
+  for(var axis=0;axis<3;axis++){
+    if(Math.abs(dir[axis])<1e-10){if(ori[axis]<boxMin[axis]||ori[axis]>boxMax[axis])return null;}
+    else{
+      var t1a=(boxMin[axis]-ori[axis])/dir[axis],t2a=(boxMax[axis]-ori[axis])/dir[axis];
+      if(t1a>t2a){var tmp=t1a;t1a=t2a;t2a=tmp;}
+      if(t1a>t0){t0=t1a;hitNormal=[0,0,0];hitNormal[axis]=dir[axis]>0?-1:1;}
+      if(t2a<t1){t1=t2a;}
+      if(t0>t1)return null;
+    }
+  }
+  if(t0<0.01)return null;
+  var pos=[ori[0]+dir[0]*t0,ori[1]+dir[1]*t0,ori[2]+dir[2]*t0];
+  var absN=[Math.abs(hitNormal[0]),Math.abs(hitNormal[1]),Math.abs(hitNormal[2])];
+  var maxIdx=0;for(var i=1;i<3;i++)if(absN[i]>absN[maxIdx])maxIdx=i;
+  var face;
+  if(maxIdx===0)face=hitNormal[0]>0?'R':'L';
+  else if(maxIdx===1)face=hitNormal[1]>0?'U':'D';
+  else face=hitNormal[2]>0?'F':'B';
+  return{face:face,pos:pos,normal:hitNormal};
+}
+
+function getPieceAtFace(face,pos){
+  var best=null,bestDist=Infinity;
+  for(var i=0;i<PIECES.length;i++){
+    var p=PIECES[i];if(p.faces.indexOf(face)===-1)continue;
+    var onFace=false;var eps=0.15;
+    if(face==='R'&&p.x===1&&Math.abs(pos[0]-p.x)<eps)onFace=true;
+    if(face==='L'&&p.x===-1&&Math.abs(pos[0]-p.x)<eps)onFace=true;
+    if(face==='U'&&p.y===1&&Math.abs(pos[1]-p.y)<eps)onFace=true;
+    if(face==='D'&&p.y===-1&&Math.abs(pos[1]-p.y)<eps)onFace=true;
+    if(face==='F'&&p.z===1&&Math.abs(pos[2]-p.z)<eps)onFace=true;
+    if(face==='B'&&p.z===-1&&Math.abs(pos[2]-p.z)<eps)onFace=true;
+    if(onFace){var d=Math.abs(pos[0]-p.x)+Math.abs(pos[1]-p.y)+Math.abs(pos[2]-p.z);if(d<bestDist){bestDist=d;best=i;}}
+  }
+  return best;
+}
+
+function determineMove(face,dx,dy){
+  var absDx=Math.abs(dx),absDy=Math.abs(dy);
+  var axis,dir;
+  if(face==='U'||face==='D'){
+    if(absDx>absDy){axis=[0,1,0];dir=dx>0?-1:1;}
+    else{axis=[1,0,0];dir=dy>0?1:-1;}
+  }else if(face==='F'||face==='B'){
+    if(absDx>absDy){axis=[0,0,1];dir=dx>0?-1:1;}
+    else{axis=[1,0,0];dir=dy>0?1:-1;}
+  }else{
+    if(absDx>absDy){axis=[0,0,1];dir=dx>0?-1:1;}
+    else{axis=[0,1,0];dir=dy>0?1:-1;}
+  }
+  return{axis:axis,dir:dir};
+}
+
+function getFaceFromAxis(axis){
+  if(axis[1]===1)return'U';if(axis[1]===-1)return'D';
+  if(axis[0]===1)return'R';if(axis[0]===-1)return'L';
+  if(axis[2]===1)return'F';return'B';
+}
+
+/* Mouse events */
+canvas.addEventListener('mousedown',function(e){
+  e.preventDefault();var pos=getMousePos(e);lastMouse=pos;dragStart=[pos[0],pos[1]];
+  var ray=screenToRay(pos[0],pos[1]);var hit=rayIntersectCube(ray.origin,ray.dir);
+  if(hit){var pi=getPieceAtFace(hit.face,hit.pos);if(pi!==null){isRotating=true;dragPiece=pi;dragFace=hit.face;return;}}
+  isDragging=true;
+});
+
+canvas.addEventListener('mousemove',function(e){
+  if(!isDragging&&!isRotating)return;
+  var pos=getMousePos(e);var dx=pos[0]-lastMouse[0],dy=pos[1]-lastMouse[1];
+  if(isDragging){camTheta-=dx*5;camPhi=Math.max(0.1,Math.min(PI-0.1,camPhi-dy*5));}
+  if(isRotating&&dragPiece!==null){
+    var dx2=pos[0]-dragStart[0],dy2=pos[1]-dragStart[1];
+    var dist=Math.sqrt(dx2*dx2+dy2*dy2);
+    if(dist>0.02){
+      var ray=screenToRay(dragStart[0],dragStart[1]);var hit=rayIntersectCube(ray.origin,ray.dir);
+      if(hit){
+        var mv=determineMove(hit.face,dx2,dy2);
+        var mc=getFaceFromAxis(mv.axis);
+        var ms=mc+(mv.dir>0?'':"\'");
+        if(!animating){applyMove(ms);startAnimation(ms);}else animQueue.push(ms);
+        isRotating=false;dragPiece=null;dragFace=null;
+      }
+    }
+  }
+  lastMouse=pos;
+});
+
+canvas.addEventListener('mouseup',function(){isDragging=false;isRotating=false;dragPiece=null;dragFace=null;});
+canvas.addEventListener('mouseleave',function(){isDragging=false;isRotating=false;dragPiece=null;dragFace=null;});
+
+/* Touch events */
+canvas.addEventListener('touchstart',function(e){
+  e.preventDefault();
+  if(e.touches.length===1){
+    var t=e.touches[0],r=canvas.getBoundingClientRect();
+    var pos=[(t.clientX-r.left)/r.width,(t.clientY-r.top)/r.height];lastMouse=pos;dragStart=[pos[0],pos[1]];
+    var ray=screenToRay(pos[0],pos[1]);var hit=rayIntersectCube(ray.origin,ray.dir);
+    if(hit){var pi=getPieceAtFace(hit.face,hit.pos);if(pi!==null){isRotating=true;dragPiece=pi;dragFace=hit.face;return;}}
+    isDragging=true;
+  }else if(e.touches.length===2){
+    isDragging=false;isRotating=false;
+    var dx=e.touches[0].clientX-e.touches[1].clientX,dy=e.touches[0].clientY-e.touches[1].clientY;
+    lastTouchDist=Math.sqrt(dx*dx+dy*dy);
+  }
+},{passive:false});
+
+var lastTouchDist=0;
+canvas.addEventListener('touchmove',function(e){
+  e.preventDefault();
+  if(e.touches.length===1&&(isDragging||isRotating)){
+    var t=e.touches[0],r=canvas.getBoundingClientRect();
+    var pos=[(t.clientX-r.left)/r.width,(t.clientY-r.top)/r.height];
+    if(isDragging){var dx=pos[0]-lastMouse[0],dy=pos[1]-lastMouse[1];camTheta-=dx*5;camPhi=Math.max(0.1,Math.min(PI-0.1,camPhi-dy*5));}
+    if(isRotating&&dragPiece!==null){
+      var dx2=pos[0]-dragStart[0],dy2=pos[1]-dragStart[1];
+      var dist=Math.sqrt(dx2*dx2+dy2*dy2);
+      if(dist>0.03){
+        var ray=screenToRay(dragStart[0],dragStart[1]);var hit=rayIntersectCube(ray.origin,ray.dir);
+        if(hit){
+          var mv=determineMove(hit.face,dx2,dy2);
+          var mc=getFaceFromAxis(mv.axis);
+          var ms=mc+(mv.dir>0?'':"\'");
+          if(!animating){applyMove(ms);startAnimation(ms);}else animQueue.push(ms);
+          isRotating=false;dragPiece=null;dragFace=null;
+        }
+      }
+    }
+    lastMouse=pos;
+  }else if(e.touches.length===2){
+    var dx=e.touches[0].clientX-e.touches[1].clientX,dy=e.touches[0].clientY-e.touches[1].clientY;
+    var dist=Math.sqrt(dx*dx+dy*dy);var delta=dist-lastTouchDist;
+    camDist=Math.max(2,Math.min(12,camDist-delta*0.02));lastTouchDist=dist;
+  }
+},{passive:false});
+
+canvas.addEventListener('touchend',function(){isDragging=false;isRotating=false;dragPiece=null;dragFace=null;});
+canvas.addEventListener('wheel',function(e){e.preventDefault();camDist=Math.max(2,Math.min(12,camDist+e.deltaY*0.005));},{passive:false});
+
+/* Keyboard */
+document.addEventListener('keydown',function(e){
+  if(document.getElementById('moveInput').classList.contains('show'))return;
+  var key=e.key.toUpperCase();
+  if('UDLRFB'.includes(key)){
+    var shift=e.shiftKey;var move=key+(shift?"'":'');
+    if(!animating){applyMove(move);startAnimation(move);}else animQueue.push(move);
+  }
+});
+
+/* ===== UI ===== */
+var timerInterval=null,timerStart=0,timerRunning=false;
+var bestTime=localStorage.getItem('cubeBestTime')||null;
+var bestCount=parseInt(localStorage.getItem('cubeBestCount'))||0;
+
+function updateUI(){
+  document.getElementById('moves').textContent=cubeState.moveCount;
+  document.getElementById('statusStat').textContent=cubeState.solved?'✅ Resolvido':'🔄 Em progresso';
+  if(bestTime){document.getElementById('bestVal').textContent=formatTime(parseInt(bestTime));document.getElementById('bestCount').textContent=bestCount;document.getElementById('bestTime').classList.add('show');}
+}
+
+function formatTime(ms){
+  var total=Math.floor(ms/1000);var min=Math.floor(total/60);var sec=total%60;var cent=Math.floor((ms%1000)/10);
+  return String(min).padStart(2,'0')+':'+String(sec).padStart(2,'0')+'.'+String(cent).padStart(1,'0');
+}
+
+function startTimer(){if(timerRunning)return;timerRunning=true;timerStart=performance.now();timerInterval=setInterval(function(){document.getElementById('timer').textContent=formatTime(performance.now()-timerStart);},50);}
+function stopTimer(){if(!timerRunning)return;timerRunning=false;clearInterval(timerInterval);var elapsed=performance.now()-timerStart;document.getElementById('timer').textContent=formatTime(elapsed);if(!bestTime||elapsed<parseInt(bestTime)){bestTime=elapsed;localStorage.setItem('cubeBestTime',bestTime.toString());}bestCount++;localStorage.setItem('cubeBestCount',bestCount.toString());updateUI();}
+
+function onSolved(){stopTimer();showMessage('🎉 Parabéns! Cubo resolvido!',2000);animateVictory();}
+
+function showMessage(msg,dur){var el=document.getElementById('msg');el.textContent=msg;el.classList.add('show');setTimeout(function(){el.classList.remove('show');},dur||2000);}
+
+function animateVictory(){var st=camTheta,stm=performance.now(),dur=2000;function spin(now){var t=Math.min((now-stm)/dur,1);camTheta=st+TAU*t;if(t<1)requestAnimationFrame(spin);}requestAnimationFrame(spin);}
+
+/* ===== CUBE API ===== */
+function cuboReiniciar(){
+  stopTimer();document.getElementById('timer').textContent='00:00.00';
+  initCubeState();animating=false;animQueue=[];updateUI();
+}
+
+function cuboEmbaralhar(){
+  cuboReiniciar();
+  var faces=['U','D','F','B','R','L'];var last='';var moves=[];
+  for(var i=0;i<25;i++){var f;do{f=faces[Math.floor(Math.random()*6)]}while(f===last);last=f;var dirs=[1,1,1,-1,-1];var d=dirs[Math.floor(Math.random()*dirs.length)];moves.push(f+(d===-1?"'":''));}
+  for(var i=0;i<moves.length;i++){applyMove(moves[i]);startAnimation(moves[i]);}
+  startTimer();updateUI();
+}
+
+function cuboDesfazer(){
+  if(!cubeState.history.length)return;
+  var last=cubeState.history.pop();cubeState.moveCount--;
+  applyMove(getInverseMove(last));updateUI();
+}
+
+function cuboRefazer(){
+  if(!cubeState.history.length)return;
+  var last=cubeState.history.pop();cubeState.moveCount--;
+  applyMove(last);updateUI();
+}
+
+function cuboResolvido(){
+  stopTimer();document.getElementById('timer').textContent='00:00.00';
+  var undo=cubeState.history.slice().reverse();cubeState.history=[];cubeState.moveCount=0;
+  for(var i=0;i<undo.length;i++){applyMove(getInverseMove(undo[i]));}
+  cubeState.solved=true;updateUI();showMessage('🧩 Cubo resolvido!',2000);animateVictory();
+}
+
+function cuboCentralizar(){camTheta=0.6;camPhi=0.5;camDist=5.5;camTarget=[0,0,0];}
+function cuboAplicarMovimento(){document.getElementById('moveInput').classList.add('show');document.getElementById('moveStr').focus();}
+function fecharMoveInput(){document.getElementById('moveInput').classList.remove('show');}
+function aplicarMovInput(){
+  var str=document.getElementById('moveStr').value.trim();if(!str)return;
+  var moves=str.split(/\s+/);
+  for(var i=0;i<moves.length;i++){var p=parseMove(moves[i]);if(p)applyMove(moves[i]);}
+  fecharMoveInput();updateUI();
+}
+
+function faceMove(face,prime,do2){
+  var move=face;
+  if(prime)move=face+"'";
+  else if(do2)move=face+'2';
+  if(!animating){applyMove(move);startAnimation(move);}else animQueue.push(move);
+}
+
+window.cubo={
+  reiniciar:cuboReiniciar,
+  aplicar:function(str){
+    var moves=str.trim().split(/\s+/);
+    for(var i=0;i<moves.length;i++){var p=parseMove(moves[i]);if(p)applyMove(moves[i]);}
+    updateUI();
+  },
+  resolvido:isSolved,
+  estado:stateToString
+};
+
+/* ===== INIT ===== */
+initCubeState();updateUI();
+if(bestTime){document.getElementById('bestVal').textContent=formatTime(parseInt(bestTime));document.getElementById('bestCount').textContent=bestCount;document.getElementById('bestTime').classList.add('show');}
+
+/* ===== MAIN LOOP ===== */
+function loop(now){render(now);requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

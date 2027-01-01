@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cubo Mágico 3D</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0b0e14; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:#e8ecf4; }
+  #app { position:fixed; inset:0; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; }
+  .panel { position:absolute; background:rgba(16,20,30,0.72); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.08); border-radius:16px; box-shadow:0 8px 32px rgba(0,0,0,0.45); }
+  #top { top:14px; left:14px; right:14px; padding:12px 16px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  #title { font-size:18px; font-weight:700; letter-spacing:0.3px; }
+  #title small { display:block; font-size:11px; font-weight:500; color:#9aa6bd; letter-spacing:0.2px; }
+  .stat { display:flex; flex-direction:column; align-items:flex-start; min-width:74px; }
+  .stat .label { font-size:10px; text-transform:uppercase; letter-spacing:1px; color:#8b96ad; }
+  .stat .value { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; }
+  #bottom { bottom:14px; left:14px; right:14px; padding:12px 14px; display:flex; flex-direction:column; gap:10px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  button { cursor:pointer; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.06); color:#e8ecf4; border-radius:10px; padding:9px 13px; font-size:13px; font-weight:600; transition:transform .08s, background .15s, border-color .15s; }
+  button:hover { background:rgba(255,255,255,0.12); border-color:rgba(255,255,255,0.22); }
+  button:active { transform:scale(0.96); }
+  button.primary { background:linear-gradient(135deg,#3b82f6,#2563eb); border-color:#60a5fa; }
+  button.primary:hover { background:linear-gradient(135deg,#4f8ff7,#2f6fe0); }
+  button.face { min-width:44px; padding:9px 0; text-align:center; font-weight:800; }
+  button.face.U { background:#e5e7eb; color:#111; }
+  button.face.D { background:#facc15; color:#111; }
+  button.face.F { background:#22c55e; color:#062b12; }
+  button.face.B { background:#3b82f6; color:#fff; }
+  button.face.R { background:#ef4444; color:#fff; }
+  button.face.L { background:#fb923c; color:#2a1500; }
+  #hint { font-size:11px; color:#8b96ad; text-align:center; }
+  #overlay { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) scale(0.8); padding:22px 34px; border-radius:20px; background:rgba(10,14,22,0.85); border:1px solid rgba(255,255,255,0.15); text-align:center; opacity:0; pointer-events:none; transition:opacity .35s, transform .35s; }
+  #overlay.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #overlay h2 { font-size:26px; margin-bottom:6px; }
+  #overlay p { color:#9aa6bd; font-size:14px; }
+  #webgl-error { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:#0b0e14; padding:24px; text-align:center; }
+  #webgl-error .box { max-width:420px; }
+  #webgl-error h1 { font-size:22px; margin-bottom:10px; }
+  #webgl-error p { color:#9aa6bd; line-height:1.5; }
+  @media (max-width:640px) {
+    #top { gap:8px; padding:10px 12px; }
+    #title { font-size:15px; }
+    .stat .value { font-size:15px; }
+    button { font-size:12px; padding:8px 10px; }
+    #hint { display:none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div id="top" class="panel">
+    <div id="title">Cubo Mágico 3D<small>WebGL puro • 26 peças</small></div>
+    <div class="stat"><span class="label">Tempo</span><span class="value" id="timer">00:00.0</span></div>
+    <div class="stat"><span class="label">Movimentos</span><span class="value" id="moves">0</span></div>
+    <div class="stat"><span class="label">Melhor</span><span class="value" id="best">--</span></div>
+  </div>
+  <div id="bottom" class="panel">
+    <div class="row">
+      <button class="primary" id="btn-shuffle">Embaralhar</button>
+      <button id="btn-solve">Resolver</button>
+      <button id="btn-undo">Desfazer</button>
+      <button id="btn-redo">Refazer</button>
+      <button id="btn-reset">Reiniciar</button>
+      <button id="btn-center">Centralizar</button>
+    </div>
+    <div class="row">
+      <button class="face U" data-face="U">U</button>
+      <button class="face D" data-face="D">D</button>
+      <button class="face L" data-face="L">L</button>
+      <button class="face R" data-face="R">R</button>
+      <button class="face F" data-face="F">F</button>
+      <button class="face B" data-face="B">B</button>
+    </div>
+    <div id="hint">Arraste fora do cubo para girar a câmera • Arraste um adesivo para girar a camada • Shift + tecla inverte • Roda/pinça aproxima</div>
+  </div>
+  <div id="overlay"><h2>Resolvido!</h2><p id="overlay-time"></p></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+// ---------- WebGL setup ----------
+var canvas = document.getElementById('gl');
+var gl = null;
+try {
+  gl = canvas.getContext('webgl', { antialias:true, alpha:false, depth:true, powerPreference:'high-performance' }) ||
+       canvas.getContext('experimental-webgl', { antialias:true, alpha:false, depth:true });
+} catch(e) { gl = null; }
+
+function showError(title, msg){
+  var err = document.createElement('div');
+  err.id = 'webgl-error';
+  err.innerHTML = '<div class="box"><h1>' + title + '</h1><p>' + msg + '</p></div>';
+  document.getElementById('app').appendChild(err);
+}
+
+if (!gl) {
+  showError('WebGL não disponível', 'Seu navegador ou dispositivo não oferece suporte a WebGL. Tente um navegador atualizado (Chrome, Edge, Firefox, Safari) com aceleração de hardware ativada.');
+  return;
+}
+
+// ---------- Shaders ----------
+function compileShader(type, src) {
+  var s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    console.error(gl.getShaderInfoLog(s));
+    gl.deleteShader(s);
+    return null;
+  }
+  return s;
+}
+function createProgram(vsSrc, fsSrc) {
+  var vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+  var fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+  if (!vs || !fs) return null;
+  var p = gl.createProgram();
+  gl.attachShader(p, vs);
+  gl.attachShader(p, fs);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    console.error(gl.getProgramInfoLog(p));
+    return null;
+  }
+  return p;
+}
+
+var VERT = [
+  'attribute vec3 aPos;',
+  'attribute vec3 aNormal;',
+  'uniform mat4 uModel;',
+  'uniform mat4 uView;',
+  'uniform mat4 uProj;',
+  'varying vec3 vNormal;',
+  'varying vec3 vPos;',
+  'void main(){',
+  '  vec4 world = uModel * vec4(aPos, 1.0);',
+  '  vPos = world.xyz;',
+  '  vNormal = mat3(uModel) * aNormal;',
+  '  gl_Position = uProj * uView * world;',
+  '}'
+].join('\n');
+
+var FRAG_BODY = [
+  'precision mediump float;',
+  'uniform vec3 uColor;',
+  'uniform vec3 uLightDir;',
+  'varying vec3 vNormal;',
+  'varying vec3 vPos;',
+  'void main(){',
+  '  vec3 N = normalize(vNormal);',
+  '  vec3 L = normalize(uLightDir);',
+  '  float diff = max(dot(N, L), 0.0);',
+  '  vec3 col = uColor * (0.38 + 0.62 * diff);',
+  '  gl_FragColor = vec4(col, 1.0);',
+  '}'
+].join('\n');
+
+var FRAG_STICKER = [
+  'precision mediump float;',
+  'uniform vec3 uColor;',
+  'uniform vec3 uLightDir;',
+  'uniform vec3 uCamPos;',
+  'varying vec3 vNormal;',
+  'varying vec3 vPos;',
+  'void main(){',
+  '  vec3 N = normalize(vNormal);',
+  '  vec3 L = normalize(uLightDir);',
+  '  vec3 V = normalize(uCamPos - vPos);',
+  '  float diff = max(dot(N, L), 0.0);',
+  '  vec3 H = normalize(L + V);',
+  '  float spec = pow(max(dot(N, H), 0.0), 36.0) * 0.55;',
+  '  vec3 col = uColor * (0.42 + 0.58 * diff) + vec3(1.0) * spec;',
+  '  gl_FragColor = vec4(col, 1.0);',
+  '}'
+].join('\n');
+
+var bodyProg = createProgram(VERT, FRAG_BODY);
+var stickerProg = createProgram(VERT, FRAG_STICKER);
+if (!bodyProg || !stickerProg) {
+  showError('Erro ao compilar shaders', 'Os shaders não compilaram. Verifique o console para detalhes.');
+  return;
+}
+
+var bodyLoc = {
+  aPos: gl.getAttribLocation(bodyProg, 'aPos'),
+  aNormal: gl.getAttribLocation(bodyProg, 'aNormal'),
+  uModel: gl.getUniformLocation(bodyProg, 'uModel'),
+  uView: gl.getUniformLocation(bodyProg, 'uView'),
+  uProj: gl.getUniformLocation(bodyProg, 'uProj'),
+  uColor: gl.getUniformLocation(bodyProg, 'uColor'),
+  uLightDir: gl.getUniformLocation(bodyProg, 'uLightDir')
+};
+var stickerLoc = {
+  aPos: gl.getAttribLocation(stickerProg, 'aPos'),
+  aNormal: gl.getAttribLocation(stickerProg, 'aNormal'),
+  uModel: gl.getUniformLocation(stickerProg, 'uModel'),
+  uView: gl.getUniformLocation(stickerProg, 'uView'),
+  uProj: gl.getUniformLocation(stickerProg, 'uProj'),
+  uColor: gl.getUniformLocation(stickerProg, 'uColor'),
+  uLightDir: gl.getUniformLocation(stickerProg, 'uLightDir'),
+  uCamPos: gl.getUniformLocation(stickerProg, 'uCamPos')
+};
+
+// Particle program
+var particleProg = createProgram(
+  'attribute vec3 aPos; attribute vec3 aColor; uniform mat4 uView; uniform mat4 uProj; varying vec3 vColor; void main(){ vColor = aColor; gl_Position = uProj * uView * vec4(aPos,1.0); gl_PointSize = 7.0; }',
+  'precision mediump float; varying vec3 vColor; void main(){ gl_FragColor = vec4(vColor, 1.0); }'
+);
+var particleLoc = {
+  aPos: gl.getAttribLocation(particleProg, 'aPos'),
+  aColor: gl.getAttribLocation(particleProg, 'aColor'),
+  uView: gl.getUniformLocation(particleProg, 'uView'),
+  uProj: gl.getUniformLocation(particleProg, 'uProj')
+};
+var particlePosBuf = gl.createBuffer();
+var particleColorBuf = gl.createBuffer();
+
+// Shadow program
+var shadowProg = createProgram(
+  'attribute vec3 aPos; uniform mat4 uModel; uniform mat4 uView; uniform mat4 uProj; varying vec3 vLocal; void main(){ vLocal = aPos; gl_Position = uProj * uView * uModel * vec4(aPos,1.0); }',
+  'precision mediump float; uniform vec3 uColor; varying vec3 vLocal; void main(){ float d = length(vLocal.xy) / 1.7; float a = 1.0 - smoothstep(0.25, 1.0, d); gl_FragColor = vec4(uColor, a * 0.55); }'
+);
+var shadowLoc = {
+  aPos: gl.getAttribLocation(shadowProg, 'aPos'),
+  uModel: gl.getUniformLocation(shadowProg, 'uModel'),
+  uView: gl.getUniformLocation(shadowProg, 'uView'),
+  uProj: gl.getUniformLocation(shadowProg, 'uProj'),
+  uColor: gl.getUniformLocation(shadowProg, 'uColor')
+};
+
+// ---------- Math ----------
+function v3(x,y,z){ return {x:x,y:y,z:z}; }
+function v3add(a,b){ return v3(a.x+b.x,a.y+b.y,a.z+b.z); }
+function v3sub(a,b){ return v3(a.x-b.x,a.y-b.y,a.z-b.z); }
+function v3scale(a,s){ return v3(a.x*s,a.y*s,a.z*s); }
+function v3dot(a,b){ return a.x*b.x+a.y*b.y+a.z*b.z; }
+function v3cross(a,b){ return v3(a.y*b.z-a.z*b.y, a.z*b.x-a.x*b.z, a.x*b.y-a.y*b.x); }
+function v3len(a){ return Math.sqrt(a.x*a.x+a.y*a.y+a.z*a.z); }
+function v3norm(a){ var l=v3len(a)||1; return v3(a.x/l,a.y/l,a.z/l); }
+
+function mat4Identity(){ var m=new Float32Array(16); m[0]=1;m[5]=1;m[10]=1;m[15]=1; return m; }
+function mat4Translate(x,y,z){ var m=mat4Identity(); m[12]=x;m[13]=y;m[14]=z; return m; }
+function mat4Mul(a,b){
+  var out=new Float32Array(16);
+  out[0]=a[0]*b[0]+a[4]*b[1]+a[8]*b[2]+a[12]*b[3];
+  out[1]=a[1]*b[0]+a[5]*b[1]+a[9]*b[2]+a[13]*b[3];
+  out[2]=a[2]*b[0]+a[6]*b[1]+a[10]*b[2]+a[14]*b[3];
+  out[3]=a[3]*b[0]+a[7]*b[1]+a[11]*b[2]+a[15]*b[3];
+  out[4]=a[0]*b[4]+a[4]*b[5]+a[8]*b[6]+a[12]*b[7];
+  out[5]=a[1]*b[4]+a[5]*b[5]+a[9]*b[6]+a[13]*b[7];
+  out[6]=a[2]*b[4]+a[6]*b[5]+a[10]*b[6]+a[14]*b[7];
+  out[7]=a[3]*b[4]+a[7]*b[5]+a[11]*b[6]+a[15]*b[7];
+  out[8]=a[0]*b[8]+a[4]*b[9]+a[8]*b[10]+a[12]*b[11];
+  out[9]=a[1]*b[8]+a[5]*b[9]+a[9]*b[10]+a[13]*b[11];
+  out[10]=a[2]*b[8]+a[6]*b[9]+a[10]*b[10]+a[14]*b[11];
+  out[11]=a[3]*b[8]+a[7]*b[9]+a[11]*b[10]+a[15]*b[11];
+  out[12]=a[0]*b[12]+a[4]*b[13]+a[8]*b[14]+a[12]*b[15];
+  out[13]=a[1]*b[12]+a[5]*b[13]+a[9]*b[14]+a[13]*b[15];
+  out[14]=a[2]*b[12]+a[6]*b[13]+a[10]*b[14]+a[14]*b[15];
+  out[15]=a[3]*b[12]+a[7]*b[13]+a[11]*b[14]+a[15]*b[15];
+  return out;
+}
+function mat4RotateAxis(axis, angle){
+  var x=axis.x,y=axis.y,z=axis.z;
+  var c=Math.cos(angle), s=Math.sin(angle), t=1-c;
+  var m=mat4Identity();
+  m[0]=t*x*x+c; m[1]=t*x*y+s*z; m[2]=t*x*z-s*y;
+  m[4]=t*x*y-s*z; m[5]=t*y*y+c; m[6]=t*y*z+s*x;
+  m[8]=t*x*z+s*y; m[9]=t*y*z-s*x; m[10]=t*z*z+c;
+  return m;
+}
+function mat4FromColumns(U,V,N,t){
+  var m=mat4Identity();
+  m[0]=U.x; m[1]=U.y; m[2]=U.z;
+  m[4]=V.x; m[5]=V.y; m[6]=V.z;
+  m[8]=N.x; m[9]=N.y; m[10]=N.z;
+  m[12]=t.x; m[13]=t.y; m[14]=t.z;
+  return m;
+}
+function mat4Perspective(fov, aspect, near, far){
+  var f=1/Math.tan(fov/2);
+  var m=new Float32Array(16);
+  m[0]=f/aspect; m[5]=f; m[10]=(far+near)/(near-far); m[11]=-1; m[14]=2*far*near/(near-far);
+  return m;
+}
+function mat4LookAt(eye, target, up){
+  var forward = v3norm(v3sub(target, eye));
+  var right = v3norm(v3cross(forward, up));
+  var trueUp = v3cross(right, forward);
+  var m=new Float32Array(16);
+  m[0]=right.x; m[1]=trueUp.x; m[2]=-forward.x; m[3]=0;
+  m[4]=right.y; m[5]=trueUp.y; m[6]=-forward.y; m[7]=0;
+  m[8]=right.z; m[9]=trueUp.z; m[10]=-forward.z; m[11]=0;
+  m[12]=-v3dot(right,eye); m[13]=-v3dot(trueUp,eye); m[14]=v3dot(forward,eye); m[15]=1;
+  return m;
+}
+function mat4Vec3(m, v){
+  return v3(
+    m[0]*v.x + m[4]*v.y + m[8]*v.z + m[12],
+    m[1]*v.x + m[5]*v.y + m[9]*v.z + m[13],
+    m[2]*v.x + m[6]*v.y + m[10]*v.z + m[14]
+  );
+}
+function mat4Vec3Rot(m, v){
+  return v3(
+    m[0]*v.x + m[4]*v.y + m[8]*v.z,
+    m[1]*v.x + m[5]*v.y + m[9]*v.z,
+    m[2]*v.x + m[6]*v.y + m[10]*v.z
+  );
+}
+
+// ---------- Geometry ----------
+var H = 0.46;
+var CHAMFER = 0.10;
+var F = H - CHAMFER;
+
+function buildBodyGeometry(){
+  var pos=[], nor=[];
+  function tri(a,b,c,n){
+    var ab=v3sub(b,a), ac=v3sub(c,a);
+    var nn=v3norm(v3cross(ab,ac));
+    if (v3dot(nn,n) < 0) { var t=b; b=c; c=t; nn=v3scale(nn,-1); }
+    pos.push(a.x,a.y,a.z, b.x,b.y,b.z, c.x,c.y,c.z);
+    nor.push(nn.x,nn.y,nn.z, nn.x,nn.y,nn.z, nn.x,nn.y,nn.z);
+  }
+  function quad(a,b,c,d,n){
+    tri(a,b,c,n); tri(a,c,d,n);
+  }
+  var axes=['x','y','z'];
+  for (var i=0;i<3;i++){
+    for (var s=-1;s<=1;s+=2){
+      var n=v3(0,0,0); n[axes[i]]=s;
+      var pts=[];
+      for (var a=0;a<4;a++){
+        var p=v3(0,0,0);
+        p[axes[i]]=s*H;
+        var other1=axes[(i+1)%3], other2=axes[(i+2)%3];
+        var u=(a===0||a===1)?F:-F;
+        var v=(a<2)?F:-F;
+        p[other1]=u; p[other2]=v;
+        pts.push(p);
+      }
+      quad(pts[0],pts[1],pts[2],pts[3],n);
+    }
+  }
+  for (var i=0;i<3;i++){
+    for (var j=i+1;j<3;j++){
+      var k=(i+j)%3;
+      for (var si=-1;si<=1;si+=2){
+        for (var sj=-1;sj<=1;sj+=2){
+          var n=v3(0,0,0); n[axes[i]]=si; n[axes[j]]=sj; n=v3norm(n);
+          var p1a=v3(0,0,0), p2a=v3(0,0,0), p1b=v3(0,0,0), p2b=v3(0,0,0);
+          p1a[axes[i]]=si*F; p1a[axes[j]]=sj*H; p1a[axes[k]]=-F;
+          p2a[axes[i]]=si*H; p2a[axes[j]]=sj*F; p2a[axes[k]]=-F;
+          p1b[axes[i]]=si*F; p1b[axes[j]]=sj*H; p1b[axes[k]]=F;
+          p2b[axes[i]]=si*H; p2b[axes[j]]=sj*F; p2b[axes[k]]=F;
+          quad(p1a,p2a,p2b,p1b,n);
+        }
+      }
+    }
+  }
+  for (var sx=-1;sx<=1;sx+=2){
+    for (var sy=-1;sy<=1;sy+=2){
+      for (var sz=-1;sz<=1;sz+=2){
+        var n=v3norm(v3(sx,sy,sz));
+        var a=v3(sx*F,sy*H,sz*H);
+        var b=v3(sx*H,sy*F,sz*H);
+        var c=v3(sx*H,sy*H,sz*F);
+        tri(a,b,c,n);
+      }
+    }
+  }
+  return { pos:new Float32Array(pos), nor:new Float32Array(nor), count:pos.length/3 };
+}
+
+function buildStickerGeometry(){
+  var s=0.30, r=0.08, seg=4;
+  var pts=[];
+  var corners=[
+    {cx:s-r, cy:s-r, a0:0},
+    {cx:-(s-r), cy:s-r, a0:90},
+    {cx:-(s-r), cy:-(s-r), a0:180},
+    {cx:s-r, cy:-(s-r), a0:270}
+  ];
+  for (var i=0;i<4;i++){
+    var c=corners[i];
+    for (var j=0;j<=seg;j++){
+      var a=(c.a0 + (j/seg)*90) * Math.PI/180;
+      pts.push(v3(c.cx + r*Math.cos(a), c.cy + r*Math.sin(a), 0));
+    }
+  }
+  var pos=[], nor=[];
+  var center=v3(0,0,0);
+  for (var i=0;i<pts.length;i++){
+    var a=pts[i], b=pts[(i+1)%pts.length];
+    pos.push(center.x,center.y,center.z, a.x,a.y,a.z, b.x,b.y,b.z);
+    nor.push(0,0,1, 0,0,1, 0,0,1);
+  }
+  return { pos:new Float32Array(pos), nor:new Float32Array(nor), count:pos.length/3 };
+}
+
+function buildFloorGeometry(){
+  var s=6;
+  var pos=[], nor=[];
+  var a=v3(-s,0,-s), b=v3(s,0,-s), c=v3(s,0,s), d=v3(-s,0,s);
+  var n=v3(0,1,0);
+  function tri(p1,p2,p3){
+    pos.push(p1.x,p1.y,p1.z, p2.x,p2.y,p2.z, p3.x,p3.y,p3.z);
+    nor.push(0,1,0, 0,1,0, 0,1,0);
+  }
+  tri(a,b,c); tri(a,c,d);
+  return { pos:new Float32Array(pos), nor:new Float32Array(nor), count:pos.length/3 };
+}
+
+function buildShadowGeometry(){
+  var r=1.7, seg=32;
+  var pos=[], nor=[];
+  var center=v3(0,0,0);
+  for (var i=0;i<seg;i++){
+    var a=(i/seg)*Math.PI*2;
+    var b=((i+1)/seg)*Math.PI*2;
+    var p1=v3(Math.cos(a)*r, Math.sin(a)*r, 0);
+    var p2=v3(Math.cos(b)*r, Math.sin(b)*r, 0);
+    pos.push(center.x,center.y,center.z, p1.x,p1.y,p1.z, p2.x,p2.y,p2.z);
+    nor.push(0,0,1, 0,0,1, 0,0,1);
+  }
+  return { pos:new Float32Array(pos), nor:new Float32Array(nor), count:pos.length/3 };
+}
+
+var bodyGeo = buildBodyGeometry();
+var stickerGeo = buildStickerGeometry();
+var floorGeo = buildFloorGeometry();
+var shadowGeo = buildShadowGeometry();
+
+function createBuffer(data){
+  var b=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  return b;
+}
+var bodyPosBuf = createBuffer(bodyGeo.pos);
+var bodyNorBuf = createBuffer(bodyGeo.nor);
+var stickerPosBuf = createBuffer(stickerGeo.pos);
+var stickerNorBuf = createBuffer(stickerGeo.nor);
+var floorPosBuf = createBuffer(floorGeo.pos);
+var floorNorBuf = createBuffer(floorGeo.nor);
+var shadowPosBuf = createBuffer(shadowGeo.pos);
+
+// ---------- Cube state ----------
+var SOLVED = 'UUUUUUUUU' + 'RRRRRRRRR' + 'FFFFFFFFF' + 'DDDDDDDDD' + 'LLLLLLLLL' + 'BBBBBBBBB';
+var FACES = ['U','R','F','D','L','B'];
+var FACE_INDEX = {U:0,R:1,F:2,D:3,L:4,B:5};
+var FACE_NORMAL = {U:v3(0,1,0), R:v3(1,0,0), F:v3(0,0,1), D:v3(0,-1,0), L:v3(-1,0,0), B:v3(0,0,-1)};
+var FACE_LAYER = {U:1, R:1, F:1, D:-1, L:-1, B:-1};
+var FACE_AXIS = {U:'y', R:'x', F:'z', D:'y', L:'x', B:'z'};
+var FACE_COLOR = {U:[1,1,1], D:[1,0.84,0], F:[0,0.65,0.32], B:[0,0.32,0.73], R:[0.84,0,0], L:[1,0.35,0]};
+
+var stickers = SOLVED.split('');
+var history = [];
+var redoStack = [];
+var moveCount = 0;
+var timerRunning = false;
+var timerStart = 0;
+var timerElapsed = 0;
+var bestTime = null;
+try { var bt = localStorage.getItem('cubo_best_time'); if (bt) bestTime = parseFloat(bt); } catch(e){}
+
+var anim = null;
+var queue = [];
+var particles = [];
+
+function parseMove(str){
+  var face = str[0];
+  var suffix = str.slice(1);
+  var angle;
+  if (suffix === '2') angle = Math.PI;
+  else if (suffix === "'") angle = Math.PI/2;
+  else angle = -Math.PI/2;
+  return { face:face, angle:angle, axis:FACE_NORMAL[face], layerCoord:FACE_LAYER[face] };
+}
+
+function stickerPos(face, row, col){
+  if (face==='U') return v3(col-1, 1, row-1);
+  if (face==='D') return v3(col-1, -1, 1-row);
+  if (face==='F') return v3(col-1, 1-row, 1);
+  if (face==='B') return v3(1-col, 1-row, -1);
+  if (face==='R') return v3(1, 1-row, 1-col);
+  if (face==='L') return v3(-1, 1-row, col-1);
+}
+function faceOfNormal(n){
+  for (var i=0;i<6;i++){
+    var f=FACES[i];
+    var fn=FACE_NORMAL[f];
+    if (v3dot(n,fn) > 0.9) return f;
+  }
+  return null;
+}
+function rowColOfPos(face, p){
+  if (face==='U') return {row:p.z+1, col:p.x+1};
+  if (face==='D') return {row:1-p.z, col:p.x+1};
+  if (face==='F') return {row:1-p.y, col:p.x+1};
+  if (face==='B') return {row:1-p.y, col:1-p.x};
+  if (face==='R') return {row:1-p.y, col:1-p.z};
+  if (face==='L') return {row:1-p.y, col:p.z+1};
+}
+
+function rotateVec(v, axis, angle){
+  var c=Math.cos(angle), s=Math.sin(angle);
+  var dot=v3dot(v,axis);
+  var cross=v3cross(axis,v);
+  var ax=v3scale(axis,dot);
+  return v3add(v3scale(v,c), v3add(v3scale(cross,s), v3scale(ax,1-c)));
+}
+
+function applyMoveLogical(moveStr){
+  var m = parseMove(moveStr);
+  var axis = m.axis;
+  var angle = m.angle;
+  var layerCoord = m.layerCoord;
+  var axisName = FACE_AXIS[m.face];
+  var newStickers = new Array(54);
+  for (var i=0;i<54;i++){
+    var face = FACES[Math.floor(i/9)];
+    var row = Math.floor((i%9)/3);
+    var col = i%3;
+    var p = stickerPos(face,row,col);
+    var n = FACE_NORMAL[face];
+    var inLayer = (axisName==='x' && p.x===layerCoord) || (axisName==='y' && p.y===layerCoord) || (axisName==='z' && p.z===layerCoord);
+    if (inLayer){
+      p = rotateVec(p, axis, angle);
+      n = rotateVec(n, axis, angle);
+    }
+    var newFace = faceOfNormal(n);
+    var rc = rowColOfPos(newFace, p);
+    var newRow = Math.round(rc.row), newCol = Math.round(rc.col);
+    var newIndex = FACE_INDEX[newFace]*9 + newRow*3 + newCol;
+    newStickers[newIndex] = stickers[i];
+  }
+  stickers = newStickers;
+}
+
+function isSolved(){
+  return stickers.join('') === SOLVED;
+}
+
+// ---------- Animation ----------
+function easeInOutCubic(t){ return t<0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2; }
+
+function startAnim(moveStr, angleStart, angleEnd, opts){
+  var m = parseMove(moveStr);
+  anim = {
+    axis: m.axis,
+    layerCoord: m.layerCoord,
+    angleStart: angleStart,
+    angleEnd: angleEnd,
+    startTime: performance.now(),
+    duration: 250,
+    move: moveStr,
+    opts: opts || null
+  };
+}
+function startAnimNull(axis, layerCoord, angleStart, angleEnd){
+  anim = { axis:axis, layerCoord:layerCoord, angleStart:angleStart, angleEnd:angleEnd, startTime:performance.now(), duration:250, move:null, opts:null };
+}
+function queueMove(moveStr, opts){
+  if (anim) { queue.push({ move:moveStr, opts:opts || null }); return; }
+  var m = parseMove(moveStr);
+  startAnim(moveStr, 0, m.angle, opts);
+}
+function processQueue(){
+  if (queue.length){
+    var next = queue.shift();
+    var m = parseMove(next.move);
+    startAnim(next.move, 0, m.angle, next.opts);
+  }
+}
+function finishAnim(){
+  var a = anim;
+  anim = null;
+  if (a && a.move){
+    applyMoveLogical(a.move);
+    var opts = a.opts || {};
+    if (opts.history !== false){
+      history.push(a.move);
+      redoStack = [];
+    }
+    if (opts.count !== false) moveCount++;
+    updateUI();
+    checkSolved();
+  }
+  processQueue();
+}
+
+function checkSolved(){
+  if (isSolved()){
+    if (timerRunning){
+      timerRunning = false;
+      timerElapsed = (performance.now() - timerStart)/1000;
+      if (bestTime === null || timerElapsed < bestTime){
+        bestTime = timerElapsed;
+        try { localStorage.setItem('cubo_best_time', String(bestTime)); } catch(e){}
+      }
+    }
+    spawnVictory();
+    showOverlay();
+  }
+}
+
+// ---------- Camera ----------
+var camera = { yaw:0.65, pitch:0.38, distance:6.0, target:v3(0,0,0) };
+var camVel = { yaw:0, pitch:0 };
+var camAnim = null;
+var DEFAULT_CAM = { yaw:0.65, pitch:0.38, distance:6.0 };
+
+function cameraEye(){
+  var cp = Math.cos(camera.pitch), sp = Math.sin(camera.pitch);
+  var dir = v3(Math.sin(camera.yaw)*cp, sp, Math.cos(camera.yaw)*cp);
+  return v3add(camera.target, v3scale(dir, camera.distance));
+}
+
+// ---------- Input ----------
+var pointers = new Map();
+var cameraDrag = null;
+var stickerDrag = null;
+var pinch = null;
+
+function pointerNDC(x, y){
+  var rect = canvas.getBoundingClientRect();
+  var nx = (x - rect.left) / rect.width * 2 - 1;
+  var ny = -((y - rect.top) / rect.height * 2 - 1);
+  return {x:nx, y:ny};
+}
+function screenToWorldRay(ndc){
+  var eye = cameraEye();
+  var target = camera.target;
+  var forward = v3norm(v3sub(target, eye));
+  var up = v3(0,1,0);
+  var right = v3norm(v3cross(forward, up));
+  var trueUp = v3cross(right, forward);
+  var fov = 45 * Math.PI/180;
+  var aspect = canvas.clientWidth / canvas.clientHeight;
+  var tanF = Math.tan(fov/2);
+  var dir = v3add(v3add(v3scale(forward, 1), v3scale(right, ndc.x * tanF * aspect)), v3scale(trueUp, ndc.y * tanF));
+  return { origin: eye, dir: v3norm(dir) };
+}
+
+function axisNameOf(axis){
+  if (Math.abs(axis.x) > 0.9) return 'x';
+  if (Math.abs(axis.y) > 0.9) return 'y';
+  return 'z';
+}
+function pieceInLayer(piece, a){
+  var an = axisNameOf(a.axis);
+  var coord = an==='x' ? piece.x : an==='y' ? piece.y : piece.z;
+  return coord === a.layerCoord;
+}
+function currentAnimAngle(){
+  if (!anim) return 0;
+  var t = (performance.now() - anim.startTime) / anim.duration;
+  if (t >= 1) return anim.angleEnd;
+  return anim.angleStart + (anim.angleEnd - anim.angleStart) * easeInOutCubic(t);
+}
+
+function getStickerWorld(piece, stickerFace){
+  var basePos = v3(piece.x, piece.y, piece.z);
+  var R = mat4Identity();
+  var angle = 0;
+  if (anim && pieceInLayer(piece, anim)){
+    angle = currentAnimAngle();
+    R = mat4RotateAxis(anim.axis, angle);
+    basePos = mat4Vec3Rot(R, basePos);
+  }
+  var n = FACE_NORMAL[stickerFace];
+  var U, V;
+  if (stickerFace==='U'){ U=v3(1,0,0); V=v3(0,0,-1); }
+  else if (stickerFace==='D'){ U=v3(1,0,0); V=v3(0,0,1); }
+  else if (stickerFace==='F'){ U=v3(1,0,0); V=v3(0,1,0); }
+  else if (stickerFace==='B'){ U=v3(-1,0,0); V=v3(0,1,0); }
+  else if (stickerFace==='R'){ U=v3(0,0,-1); V=v3(0,1,0); }
+  else { U=v3(0,0,1); V=v3(0,1,0); }
+  var nW = mat4Vec3Rot(R, n);
+  var Uw = mat4Vec3Rot(R, U);
+  var Vw = mat4Vec3Rot(R, V);
+  var center = v3add(basePos, v3scale(nW, H + 0.02));
+  return { center:center, normal:nW, U:Uw, V:Vw, piece:piece, face:stickerFace };
+}
+
+function raycastSticker(ndc){
+  var ray = screenToWorldRay(ndc);
+  var best = null;
+  var bestT = Infinity;
+  for (var i=0;i<pieces.length;i++){
+    var piece = pieces[i];
+    var stickerFaces = stickerFacesForPiece(piece);
+    for (var j=0;j<stickerFaces.length;j++){
+      var sf = stickerFaces[j];
+      var w = getStickerWorld(piece, sf);
+      var denom = v3dot(ray.dir, w.normal);
+      if (denom >= 0) continue;
+      var t = v3dot(v3sub(w.center, ray.origin), w.normal) / denom;
+      if (t <= 0 || t >= bestT) continue;
+      var hit = v3add(ray.origin, v3scale(ray.dir, t));
+      var rel = v3sub(hit, w.center);
+      var lu = v3dot(rel, w.U);
+      var lv = v3dot(rel, w.V);
+      if (Math.abs(lu) <= 0.30 && Math.abs(lv) <= 0.30){
+        best = { face:sf, piece:piece, t:t };
+        bestT = t;
+      }
+    }
+  }
+  return best;
+}
+
+function stickerFacesForPiece(piece){
+  var faces = [];
+  if (piece.x === 1) faces.push('R');
+  if (piece.x === -1) faces.push('L');
+  if (piece.y === 1) faces.push('U');
+  if (piece.y === -1) faces.push('D');
+  if (piece.z === 1) faces.push('F');
+  if (piece.z === -1) faces.push('B');
+  return faces;
+}
+
+function stickerValue(piece, face){
+  var row, col;
+  if (face==='U'){ row = piece.z+1; col = piece.x+1; }
+  else if (face==='D'){ row = 1-piece.z; col = piece.x+1; }
+  else if (face==='F'){ row = 1-piece.y; col = piece.x+1; }
+  else if (face==='B'){ row = 1-piece.y; col = 1-piece.x; }
+  else if (face==='R'){ row = 1-piece.y; col = 1-piece.z; }
+  else { row = 1-piece.y; col = piece.z+1; }
+  var idx = FACE_INDEX[face]*9 + row*3 + col;
+  return stickers[idx];
+}
+
+// ---------- Pieces (26: 8 corners + 12 edges + 6 centers) ----------
+var pieces = [];
+for (var x=-1;x<=1;x++) for (var y=-1;y<=1;y++) for (var z=-1;z<=1;z++){
+  if (x===0 && y===0 && z===0) continue;
+  pieces.push({x:x,y:y,z:z});
+}
+
+// ---------- Rendering ----------
+function resize(){
+  var dpr = window.devicePixelRatio || 1;
+  var w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+window.addEventListener('resize', resize);
+
+var LIGHT_DIR = [0.5, 0.8, 0.6];
+var viewMatrix = mat4Identity();
+var projMatrix = mat4Identity();
+
+function drawMesh(prog, loc, posBuf, norBuf, count, model, color, camPos){
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+  gl.enableVertexAttribArray(loc.aPos);
+  gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+  if (loc.aNormal !== undefined && loc.aNormal !== null){
+    gl.bindBuffer(gl.ARRAY_BUFFER, norBuf);
+    gl.enableVertexAttribArray(loc.aNormal);
+    gl.vertexAttribPointer(loc.aNormal, 3, gl.FLOAT, false, 0, 0);
+  }
+  gl.uniformMatrix4fv(loc.uModel, false, model);
+  gl.uniformMatrix4fv(loc.uView, false, viewMatrix);
+  gl.uniformMatrix4fv(loc.uProj, false, projMatrix);
+  gl.uniform3fv(loc.uColor, color);
+  if (loc.uLightDir) gl.uniform3fv(loc.uLightDir, LIGHT_DIR);
+  if (loc.uCamPos) gl.uniform3fv(loc.uCamPos, camPos);
+  gl.drawArrays(gl.TRIANGLES, 0, count);
+}
+
+function render(){
+  var eye = cameraEye();
+  viewMatrix = mat4LookAt(eye, camera.target, v3(0,1,0));
+  var aspect = canvas.clientWidth / canvas.clientHeight;
+  projMatrix = mat4Perspective(45*Math.PI/180, aspect, 0.1, 100);
+
+  gl.clearColor(0.043, 0.055, 0.078, 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+
+  // Floor
+  var floorModel = mat4Translate(0, -1.7, 0);
+  drawMesh(bodyProg, bodyLoc, floorPosBuf, floorNorBuf, floorGeo.count, floorModel, [0.06,0.07,0.10], [eye.x,eye.y,eye.z]);
+
+  // Shadow
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(shadowProg);
+  gl.bindBuffer(gl.ARRAY_BUFFER, shadowPosBuf);
+  gl.enableVertexAttribArray(shadowLoc.aPos);
+  gl.vertexAttribPointer(shadowLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+  var shadowModel = mat4FromColumns(v3(1,0,0), v3(0,0,1), v3(0,1,0), v3(0,-1.69,0));
+  gl.uniformMatrix4fv(shadowLoc.uModel, false, shadowModel);
+  gl.uniformMatrix4fv(shadowLoc.uView, false, viewMatrix);
+  gl.uniformMatrix4fv(shadowLoc.uProj, false, projMatrix);
+  gl.uniform3fv(shadowLoc.uColor, [0,0,0]);
+  gl.drawArrays(gl.TRIANGLES, 0, shadowGeo.count);
+  gl.disable(gl.BLEND);
+
+  var angle = currentAnimAngle();
+  var R = mat4Identity();
+  if (anim) R = mat4RotateAxis(anim.axis, angle);
+
+  for (var i=0;i<pieces.length;i++){
+    var piece = pieces[i];
+    var inLayer = anim && pieceInLayer(piece, anim);
+    var basePos = v3(piece.x, piece.y, piece.z);
+    var pieceR = mat4Identity();
+    if (inLayer){
+      pieceR = R;
+      basePos = mat4Vec3Rot(R, basePos);
+    }
+    var bodyModel = mat4Mul(mat4Translate(basePos.x, basePos.y, basePos.z), pieceR);
+    drawMesh(bodyProg, bodyLoc, bodyPosBuf, bodyNorBuf, bodyGeo.count, bodyModel, [0.13,0.15,0.19], [eye.x,eye.y,eye.z]);
+
+    var faces = stickerFacesForPiece(piece);
+    for (var j=0;j<faces.length;j++){
+      var sf = faces[j];
+      var w = getStickerWorld(piece, sf);
+      var color = FACE_COLOR[stickerValue(piece, sf)];
+      var model = mat4FromColumns(w.U, w.V, w.normal, w.center);
+      drawMesh(stickerProg, stickerLoc, stickerPosBuf, stickerNorBuf, stickerGeo.count, model, color, [eye.x,eye.y,eye.z]);
+    }
+  }
+
+  // Particles
+  if (particles.length){
+    gl.useProgram(particleProg);
+    gl.bindBuffer(gl.ARRAY_BUFFER, particlePosBuf);
+    gl.enableVertexAttribArray(particleLoc.aPos);
+    gl.vertexAttribPointer(particleLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, particleColorBuf);
+    gl.enableVertexAttribArray(particleLoc.aColor);
+    gl.vertexAttribPointer(particleLoc.aColor, 3, gl.FLOAT, false, 0, 0);
+    gl.uniformMatrix4fv(particleLoc.uView, false, viewMatrix);
+    gl.uniformMatrix4fv(particleLoc.uProj, false, projMatrix);
+    gl.drawArrays(gl.POINTS, 0, particles.length);
+  }
+}
+
+// ---------- Particles ----------
+function spawnVictory(){
+  particles = [];
+  var colors = [FACE_COLOR.U, FACE_COLOR.D, FACE_COLOR.F, FACE_COLOR.B, FACE_COLOR.R, FACE_COLOR.L];
+  for (var i=0;i<90;i++){
+    var a = Math.random()*Math.PI*2;
+    var r = Math.random()*0.5;
+    var speed = 2 + Math.random()*3;
+    particles.push({
+      pos: v3(Math.cos(a)*r, 0.5, Math.sin(a)*r),
+      vel: v3(Math.cos(a)*speed*(0.5+Math.random()), 2.5+Math.random()*2.5, Math.sin(a)*speed*(0.5+Math.random())),
+      color: colors[Math.floor(Math.random()*colors.length)],
+      life: 2.2
+    });
+  }
+}
+function updateParticles(dt){
+  for (var i=particles.length-1;i>=0;i--){
+    var p = particles[i];
+    p.vel.y -= 6*dt;
+    p.pos = v3add(p.pos, v3scale(p.vel, dt));
+    p.life -= dt;
+    if (p.life <= 0 || p.pos.y < -2.5) particles.splice(i,1);
+  }
+  if (particles.length){
+    var pos = new Float32Array(particles.length*3);
+    var col = new Float32Array(particles.length*3);
+    for (var i=0;i<particles.length;i++){
+      pos[i*3]=particles[i].pos.x; pos[i*3+1]=particles[i].pos.y; pos[i*3+2]=particles[i].pos.z;
+      col[i*3]=particles[i].color[0]; col[i*3+1]=particles[i].color[1]; col[i*3+2]=particles[i].color[2];
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, particlePosBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, pos, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, particleColorBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, col, gl.DYNAMIC_DRAW);
+  }
+}
+
+// ---------- UI ----------
+var timerEl = document.getElementById('timer');
+var movesEl = document.getElementById('moves');
+var bestEl = document.getElementById('best');
+var overlay = document.getElementById('overlay');
+var overlayTime = document.getElementById('overlay-time');
+
+function formatTime(t){
+  var m = Math.floor(t/60);
+  var s = t - m*60;
+  return (m<10?'0':'')+m+':'+(s<10?'0':'')+s.toFixed(1);
+}
+function updateUI(){
+  movesEl.textContent = moveCount;
+  bestEl.textContent = bestTime === null ? '--' : formatTime(bestTime);
+}
+function showOverlay(){
+  overlayTime.textContent = 'Tempo: ' + formatTime(timerElapsed) + ' • ' + moveCount + ' movimentos';
+  overlay.classList.add('show');
+  setTimeout(function(){ overlay.classList.remove('show'); }, 2600);
+}
+
+// ---------- Actions ----------
+function inverseOf(moveStr){
+  var face = moveStr[0];
+  var suffix = moveStr.slice(1);
+  if (suffix === '2') return face + '2';
+  if (suffix === "'") return face;
+  return face + "'";
+}
+function doMove(face, inverse){
+  var str = face + (inverse ? "'" : "");
+  queueMove(str);
+}
+function shuffle(){
+  history = []; redoStack = []; moveCount = 0;
+  queue = [];
+  if (anim) { anim = null; }
+  var prevFace = null;
+  var moves = [];
+  for (var i=0;i<25;i++){
+    var face;
+    do { face = FACES[Math.floor(Math.random()*6)]; } while (face === prevFace);
+    prevFace = face;
+    var r = Math.random();
+    var suffix = r < 0.6 ? '' : (r < 0.9 ? "'" : '2');
+    moves.push(face + suffix);
+  }
+  timerRunning = true;
+  timerStart = performance.now();
+  timerElapsed = 0;
+  queue = moves.map(function(m){ return { move:m, opts:null }; });
+  processQueue();
+  updateUI();
+}
+function solve(){
+  if (isSolved()) return;
+  var inverses = [];
+  for (var i=history.length-1;i>=0;i--){
+    inverses.push(inverseOf(history[i]));
+  }
+  if (!inverses.length) return;
+  history = []; redoStack = []; moveCount = 0;
+  queue = inverses.map(function(m){ return { move:m, opts:{ history:false, count:false } }; });
+  if (anim) { /* let current finish then process */ }
+  else processQueue();
+  updateUI();
+}
+function undo(){
+  if (!history.length) return;
+  var last = history.pop();
+  redoStack.push(last);
+  queueMove(inverseOf(last), { history:false, count:false });
+}
+function redo(){
+  if (!redoStack.length) return;
+  var next = redoStack.pop();
+  queueMove(next, { history:true, count:false });
+}
+function reset(){
+  anim = null; queue = [];
+  stickers = SOLVED.split('');
+  history = []; redoStack = []; moveCount = 0;
+  timerRunning = false; timerElapsed = 0;
+  particles = [];
+  updateUI();
+  timerEl.textContent = formatTime(0);
+}
+function centerCamera(){
+  camAnim = {
+    yawStart: camera.yaw, pitchStart: camera.pitch, distStart: camera.distance,
+    yawEnd: DEFAULT_CAM.yaw, pitchEnd: DEFAULT_CAM.pitch, distEnd: DEFAULT_CAM.distance,
+    startTime: performance.now(), duration: 350
+  };
+}
+
+// ---------- Event wiring ----------
+document.getElementById('btn-shuffle').addEventListener('click', shuffle);
+document.getElementById('btn-solve').addEventListener('click', solve);
+document.getElementById('btn-undo').addEventListener('click', undo);
+document.getElementById('btn-redo').addEventListener('click', redo);
+document.getElementById('btn-reset').addEventListener('click', reset);
+document.getElementById('btn-center').addEventListener('click', centerCamera);
+var faceButtons = document.querySelectorAll('button.face');
+faceButtons.forEach(function(btn){
+  btn.addEventListener('click', function(){ doMove(btn.getAttribute('data-face'), false); });
+});
+
+window.addEventListener('keydown', function(e){
+  var k = e.key.toUpperCase();
+  if (k === 'U' || k === 'D' || k === 'L' || k === 'R' || k === 'F' || k === 'B'){
+    e.preventDefault();
+    doMove(k, e.shiftKey);
+  }
+});
+
+canvas.addEventListener('pointerdown', function(e){
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (pointers.size === 2){
+    var pts = Array.from(pointers.values());
+    var d = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+    pinch = { startDist: d, startCamDist: camera.distance };
+    cameraDrag = null; stickerDrag = null;
+    return;
+  }
+  if (anim){
+    // ignore sticker drag while animating; use camera drag
+    cameraDrag = { startX: e.clientX, startY: e.clientY, startYaw: camera.yaw, startPitch: camera.pitch, lastX: e.clientX, lastY: e.clientY, lastTime: performance.now() };
+    camVel.yaw = 0; camVel.pitch = 0;
+    stickerDrag = null;
+    return;
+  }
+  var ndc = pointerNDC(e.clientX, e.clientY);
+  var hit = raycastSticker(ndc);
+  if (hit){
+    var axis = FACE_NORMAL[hit.face];
+    var piece = hit.piece;
+    var basePos = v3(piece.x, piece.y, piece.z);
+    var tangent = v3cross(axis, basePos);
+    if (v3len(tangent) < 0.01) tangent = v3cross(axis, v3(0,1,0));
+    var eye = cameraEye();
+    var forward = v3norm(v3sub(camera.target, eye));
+    var right = v3norm(v3cross(forward, v3(0,1,0)));
+    var trueUp = v3cross(right, forward);
+    var tangentScreen = v3(v3dot(tangent, right), v3dot(tangent, trueUp));
+    if (v3len(tangentScreen) < 0.01) tangentScreen = v3(1,0);
+    tangentScreen = v3norm(tangentScreen);
+    stickerDrag = {
+      face: hit.face,
+      axis: axis,
+      layerCoord: FACE_LAYER[hit.face],
+      startX: e.clientX, startY: e.clientY,
+      tangentScreen: tangentScreen,
+      angle: 0
+    };
+    cameraDrag = null;
+  } else {
+    cameraDrag = { startX: e.clientX, startY: e.clientY, startYaw: camera.yaw, startPitch: camera.pitch, lastX: e.clientX, lastY: e.clientY, lastTime: performance.now() };
+    camVel.yaw = 0; camVel.pitch = 0;
+    stickerDrag = null;
+  }
+});
+
+canvas.addEventListener('pointermove', function(e){
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (pinch && pointers.size === 2){
+    var pts = Array.from(pointers.values());
+    var d = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+    if (d > 0){
+      camera.distance = Math.max(3, Math.min(12, pinch.startCamDist * (pinch.startDist / d)));
+    }
+    return;
+  }
+  if (stickerDrag){
+    var dx = e.clientX - stickerDrag.startX;
+    var dy = e.clientY - stickerDrag.startY;
+    var dScreen = v3(dx, -dy);
+    var dot = v3dot(dScreen, stickerDrag.tangentScreen);
+    var angle = Math.max(-90, Math.min(90, dot / 120 * 90));
+    stickerDrag.angle = angle;
+    anim = {
+      axis: stickerDrag.axis,
+      layerCoord: stickerDrag.layerCoord,
+      angleStart: angle,
+      angleEnd: angle,
+      startTime: performance.now(),
+      duration: 1,
+      move: null,
+      opts: null
+    };
+    return;
+  }
+  if (cameraDrag){
+    var now = performance.now();
+    var dt = Math.max(1, now - cameraDrag.lastTime) / 1000;
+    var dx = e.clientX - cameraDrag.lastX;
+    var dy = e.clientY - cameraDrag.lastY;
+    camera.yaw += dx * 0.005;
+    camera.pitch = Math.max(-1.4, Math.min(1.4, camera.pitch + dy * 0.005));
+    camVel.yaw = dx * 0.005 / dt;
+    camVel.pitch = dy * 0.005 / dt;
+    cameraDrag.lastX = e.clientX;
+    cameraDrag.lastY = e.clientY;
+    cameraDrag.lastTime = now;
+  }
+});
+
+function endPointer(e){
+  pointers.delete(e.pointerId);
+  if (pinch && pointers.size < 2) pinch = null;
+  if (stickerDrag){
+    var angle = stickerDrag.angle;
+    var face = stickerDrag.face;
+    var axis = stickerDrag.axis;
+    var layerCoord = stickerDrag.layerCoord;
+    stickerDrag = null;
+    if (Math.abs(angle) >= 45){
+      var target = angle > 0 ? Math.PI/2 : -Math.PI/2;
+      var suffix = target > 0 ? "'" : "";
+      var moveStr = face + suffix;
+      anim = {
+        axis: axis, layerCoord: layerCoord,
+        angleStart: angle * Math.PI/180, angleEnd: target,
+        startTime: performance.now(), duration: 250, move: moveStr, opts: null
+      };
+    } else {
+      anim = {
+        axis: axis, layerCoord: layerCoord,
+        angleStart: angle * Math.PI/180, angleEnd: 0,
+        startTime: performance.now(), duration: 250, move: null, opts: null
+      };
+    }
+    return;
+  }
+  if (cameraDrag){
+    cameraDrag = null;
+  }
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+
+canvas.addEventListener('wheel', function(e){
+  e.preventDefault();
+  camera.distance = Math.max(3, Math.min(12, camera.distance * Math.exp(e.deltaY * 0.001)));
+}, { passive:false });
+
+// ---------- API ----------
+window.cubo = {
+  reiniciar: function(){ reset(); },
+  aplicar: function(str){
+    var moves = str.trim().split(/\s+/).filter(Boolean);
+    for (var i=0;i<moves.length;i++){
+      applyMoveLogical(moves[i]);
+      history.push(moves[i]);
+      redoStack = [];
+      moveCount++;
+    }
+    anim = null; queue = [];
+    updateUI();
+    checkSolved();
+  },
+  resolvido: function(){ return isSolved(); },
+  estado: function(){ return stickers.join(''); }
+};
+
+// ---------- Main loop ----------
+var lastTime = performance.now();
+function loop(){
+  var now = performance.now();
+  var dt = Math.min(0.05, (now - lastTime)/1000);
+  lastTime = now;
+
+  if (!cameraDrag && !pinch){
+    camera.yaw += camVel.yaw * dt;
+    camera.pitch = Math.max(-1.4, Math.min(1.4, camera.pitch + camVel.pitch * dt));
+    var damp = Math.exp(-dt * 3.5);
+    camVel.yaw *= damp; camVel.pitch *= damp;
+  }
+  if (camAnim){
+    var t = (now - camAnim.startTime) / camAnim.duration;
+    if (t >= 1){
+      camera.yaw = camAnim.yawEnd; camera.pitch = camAnim.pitchEnd; camera.distance = camAnim.distEnd;
+      camAnim = null;
+    } else {
+      var e = easeInOutCubic(t);
+      camera.yaw = camAnim.yawStart + (camAnim.yawEnd - camAnim.yawStart) * e;
+      camera.pitch = camAnim.pitchStart + (camAnim.pitchEnd - camAnim.pitchStart) * e;
+      camera.distance = camAnim.distStart + (camAnim.distEnd - camAnim.distStart) * e;
+    }
+  }
+  if (anim){
+    var t = (now - anim.startTime) / anim.duration;
+    if (t >= 1){
+      finishAnim();
+    }
+  }
+  if (timerRunning){
+    timerElapsed = (now - timerStart)/1000;
+    timerEl.textContent = formatTime(timerElapsed);
+  } else {
+    timerEl.textContent = formatTime(timerElapsed);
+  }
+  updateParticles(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+resize();
+updateUI();
+timerEl.textContent = formatTime(0);
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>

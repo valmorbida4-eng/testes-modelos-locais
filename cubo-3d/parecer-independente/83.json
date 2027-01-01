@@ -1,0 +1,1 @@
+{"id":83,"file":"pc-remoto/corr/qwen3-4b-v2.html","copies":[],"hash":"7976fc0a0724760edf8c117f8ccfe36dbf2e9e6029541fb41d51b753d89eeed4","size":11443,"error":"Illegal return statement","draw":0,"depth":false,"shader":false,"buttons":["Reiniciar","Resolvido","Embaralar","Reiniciar"],"api":false,"pass":0,"problem":"Cannot read properties of undefined (reading 'estado')"}
