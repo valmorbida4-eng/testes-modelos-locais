@@ -32,7 +32,7 @@ h2{font-size:1.05rem;line-height:1.3;margin:0}
 [hidden]{display:none!important}
 nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:18px}
 nav a[aria-current]{color:var(--texto);font-weight:650;text-decoration:none}
-section{margin-top:36px}section h2{font-size:1.3rem;margin-bottom:12px}
+section{margin-top:36px}section h2{font-size:1.3rem;margin-bottom:12px}section h3{font-size:1rem;margin:20px 0 10px}
 .filtros label{min-width:0;max-width:100%}select{max-width:100%}
 .obs{color:var(--suave);font-size:.9rem;max-width:80ch}
 .rola{overflow-x:auto;border:1px solid var(--linha);border-radius:10px;background:var(--carta)}

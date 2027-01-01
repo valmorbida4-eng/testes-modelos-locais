@@ -17,22 +17,23 @@
 <h2>Qual modelo usar na sua máquina</h2>
 <div class="filtros"><label><span class="rot">Memória da placa de vídeo</span><select id="vram"><option value="">Todas</option><option value="0">Sem placa dedicada</option><option value="6">6 GB</option><option value="8" selected>8 GB</option><option value="12">10 a 12 GB</option><option value="16">15 a 16 GB</option><option value="24">24 GB</option><option value="32">32 GB ou mais</option></select></label></div>
 <div class="rola" tabindex="0" role="region" aria-label="Melhor modelo por máquina"><table><thead><tr><th>Máquina</th><th>Uso geral</th><th>Alternativa</th><th>Medidas</th></tr></thead><tbody id="esc"></tbody></table></div>
-<p class="obs">"Longa" é a bateria longa, de até 24 perguntas; "v1", a primeira bateria, de 16; "testes novos" são os testes difíceis do ranking. Nas alugadas, cada placa estava em outro computador.</p>
+<p class="obs">"Longa" é a bateria longa, com até 24 perguntas corrigidas automaticamente; "v1", a primeira bateria, com 16; "testes novos" são os testes difíceis do ranking. Nas alugadas, cada placa estava em outro computador. A máquina com i7-11700K roda os testes numa máquina virtual Linux com 8 núcleos virtuais.</p>
 </section>
 
 <section>
 <h2>Velocidade por placa</h2>
-<div class="filtros"><label><span class="rot">Máquina ou placa</span><select id="placa"></select></label><label><span class="rot">ou modelo</span><select id="modelo"></select></label></div>
+<div class="filtros"><label><span class="rot">Máquina ou placa</span><select id="placa"></select></label><label><span class="rot">Modelo</span><select id="modelo"></select></label></div>
 <p id="vconta" role="status" class="obs"></p>
-<ol id="vel" class="barras"></ol>
-<p class="obs">Quantos tokens por segundo o modelo escreve; 1 token é perto de 3/4 de uma palavra. Nas placas alugadas, a medida usa perguntas comuns; nas próprias e no Colab, é a registrada durante as baterias. Não compare os dois grupos diretamente.</p>
+<div id="vel"></div>
+<p class="obs">Quantos tokens por segundo o modelo escreve; 1 token é perto de 3/4 de uma palavra. Há dois grupos, cada um com a sua escala, porque foram medidos de formas diferentes: não compare um com o outro. Dentro do mesmo grupo, a diferença também depende do processador, da RAM e do arquivo do modelo. O Basalt usa arquivos próprios, mais comprimidos nas placas menores, e em algumas placas rodou em outro computador.</p>
 </section>
 
 <section>
 <h2>Ranking de acertos</h2>
 <div class="filtros"><label><span class="rot">Ordenar por</span><select id="ord"><option value="pos">Posição geral</option><option value="dif">Testes difíceis</option><option value="prog">Programação</option></select></label><label><span class="rot">Modelo</span><input type="search" id="q" placeholder="Ex.: Qwen4"></label></div>
+<p id="rconta" role="status" class="obs"></p>
 <div class="rola" tabindex="0" role="region" aria-label="Ranking de acertos"><table><thead><tr><th>Posição</th><th>Modelo</th><th>Testes difíceis</th><th>Programação</th><th>Baterias comuns</th><th>Onde foi medido</th></tr></thead><tbody id="rank"></tbody></table></div>
-<p class="obs">A posição geral soma os testes difíceis e os de programação. Posição repetida é empate. Diferença de 1 ou 2 acertos também é empate, porque foram só 2 rodadas por máquina. O DeepSeek e o Hy4.1 tiveram limite maior de tokens por resposta. O asterisco indica nota medida só na A100, com o raciocínio limitado. Os testes difíceis e os de programação são reservados: aqui aparecem só as notas.</p>
+<p class="obs">A posição geral é uma avaliação nossa: segue de perto a porcentagem de acertos nos testes difíceis e de programação, juntando as máquinas em que o modelo rodou. Quando falta uma das notas ou a diferença é pequena, pesa o nosso julgamento. Posição repetida é empate. Diferença de 1 ou 2 acertos também é empate, porque foram só 2 rodadas por máquina. O DeepSeek e o Hy4.1 tiveram limite maior por resposta (65.000 tokens); o Muse e o Qwen4 também, mas só na RTX 3090, e essa rodada do Qwen4 (6/10 e 3/8) não entra na nota dele. O asterisco indica nota medida só na A100, com o raciocínio limitado. Os testes difíceis e os de programação são reservados: aqui aparecem só as notas.</p>
 </section>
 <p class="obs">Dados completos: <a href="BateriaTestes/resultados/README.md">resumo</a>, <a href="BateriaTestes/resultados/PROGRAMACAO.md">programação</a>, <a href="BateriaTestes/resultados/placas-alugadas/README.md">placas alugadas</a> e <a href="BateriaTestes/GUIA-NOVA-MAQUINA.md">como testar uma máquina nova</a>.</p>
 </main>
@@ -47,11 +48,11 @@ const op=(s,l,t)=>s.append(new Option(t,''),...l.map(x=>new Option(x,x)));
 const placas=[...new Set(VEL.map(v=>v.placa))].sort((a,b)=>/RAM$/.test(b)-/RAM$/.test(a)||a.localeCompare(b,'pt-BR',{numeric:true}));
 const familia=m=>m.replace(/,.*| PTQ1_0$/,'');const mods=[...new Set(VEL.map(v=>familia(v.modelo)))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
 op($('placa'),placas,'Todas');op($('modelo'),mods,'Todos');$('placa').value='i7-11700K, RTX 2070 8 GB, 32 GB de RAM';
-function vel(){const p=$('placa').value,m=$('modelo').value;const l=VEL.filter(v=>(!p||v.placa===p)&&(!m||familia(v.modelo)===m)).sort((a,b)=>b.v-a.v);const mx=Math.max(1,...l.map(v=>v.v));
-$('vconta').textContent=l.length?(l.length===1?'1 medida':l.length+' medidas')+', da mais rápida para a mais lenta':'Esse modelo não foi medido nessa máquina.';
-$('vel').replaceChildren(...l.map(v=>{const li=el('li'),t=el('div','t');const n=el('span','n');n.append(el('b','',v.modelo),el('span','obs',[p?'':v.placa,v.motor,v.obs].filter(Boolean).join(' · ')));t.append(n,el('span','val',v.texto+' tok/s'));const b=el('div','trilho'),i=el('div','barra');i.style.width=Math.max(1,v.v/mx*100)+'%';b.append(i);li.append(t,b);return li}))}
+function vel(){const p=$('placa').value,m=$('modelo').value;const l=VEL.filter(v=>(!p||v.placa===p)&&(!m||familia(v.modelo)===m)).sort((a,b)=>b.v-a.v);
+$('vconta').textContent=l.length?(l.length===1?'1 medida':l.length+' medidas'):'Esse modelo não foi medido nessa máquina. Escolha "Todas" em máquina ou placa.';
+$('vel').replaceChildren(...[['comuns','Placas alugadas: perguntas comuns'],['bateria','Máquinas próprias e Colab: velocidade registrada nos testes de cada máquina']].flatMap(([g,tit])=>{const k=l.filter(v=>v.grupo===g);if(!k.length)return[];const mx=Math.max(1,...k.map(v=>v.v)),ol=el('ol','barras');ol.append(...k.map(v=>{const li=el('li'),t=el('div','t');const n=el('span','n');n.append(el('b','',v.modelo),el('span','obs',[p?'':v.placa,v.motor,v.obs].filter(Boolean).join(' · ')));t.append(n,el('span','val',v.texto+' tok/s'));const b=el('div','trilho'),i=el('div','barra');i.style.width=Math.max(1,v.v/mx*100)+'%';b.append(i);li.append(t,b);return li}));return[el('h3','',tit),ol]}))}
 const fr=s=>{const g=s.match(/(\d+)\/(\d+)/);if(g)return g[1]/g[2];const f=s.match(/(\d+) (?:a|e) (\d+) de (\d+)/);return f?(+f[1]+ +f[2])/2/f[3]:-1};
-function rank(){const o=$('ord').value,q=norm($('q').value.trim());$('rank').replaceChildren(...RANK.filter(r=>norm(r.modelo).includes(q)).sort((a,b)=>o==='pos'?a.pos-b.pos:fr(b[o])-fr(a[o])||a.pos-b.pos).map(r=>linha([r.pos+'º',r.modelo,r.dif,r.prog,r.com,r.onde],1)))}
+function rank(){const o=$('ord').value,q=norm($('q').value.trim());const n=RANK.filter(r=>norm(r.modelo).includes(q)).length;$('rconta').textContent=n?(n===1?'1 modelo':n+' modelos'):'Nenhum modelo com esse nome.';$('rank').replaceChildren(...RANK.filter(r=>norm(r.modelo).includes(q)).sort((a,b)=>o==='pos'?a.pos-b.pos:fr(b[o])-fr(a[o])||a.pos-b.pos).map(r=>linha([r.pos+'º',r.modelo,r.dif,r.prog,r.com,r.onde],1)))}
 $('vram').addEventListener('change',esc);['placa','modelo'].forEach(i=>$(i).addEventListener('change',vel));$('ord').addEventListener('change',rank);$('q').addEventListener('input',rank);esc();vel();rank();
 </script>
 </body>

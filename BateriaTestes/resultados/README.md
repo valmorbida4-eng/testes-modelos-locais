@@ -18,7 +18,7 @@ Testes de 26/11/2026 a 29/12/2026 em máquinas próprias, no Google Colab, na Ho
 
 ## Ranking de inteligência
 
-Ordem pelos testes que separam os modelos: os 5 testes novos e os 4 de programação, somando todas as máquinas em que cada um rodou. As baterias comuns desempatam pouco, porque quase todos passam de 48 em 52.
+Ordem pelos testes que separam os modelos: os 5 testes novos e os 4 de programação, juntando todas as máquinas em que cada um rodou. É uma avaliação nossa, não uma fórmula: segue de perto a porcentagem de acertos, e o julgamento pesa quando falta uma das notas ou a diferença é pequena. As baterias comuns desempatam pouco, porque quase todos passam de 48 em 52.
 
 |  | Modelo | Onde | Testes novos | Programação | Baterias comuns |
 |---|---|---|---|---|---|
