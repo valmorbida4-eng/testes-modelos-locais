@@ -201,12 +201,12 @@ As placas testadas com o Basalt rodaram em outras máquinas, menos a RTX 5070. A
 
 **Velocidade mínima:** abaixo de 9 tok/s o modelo é considerado inutilizável, e a bateria é interrompida.
 
-Os enunciados e gabaritos dos 5 testes novos e dos 4 de programação não são publicados; aqui estão só as notas. Para repetir as baterias, siga [GUIA-NOVA-MAQUINA.md](../GUIA-NOVA-MAQUINA.md) e [LIMITES.md](../LIMITES.md).
+Os enunciados, os corretores e as respostas das baterias não são publicados; aqui estão só as notas. Quem tem a cópia privada pode repeti-las com [GUIA-NOVA-MAQUINA.md](../GUIA-NOVA-MAQUINA.md) e [LIMITES.md](../LIMITES.md).
 
 ## Limites destes resultados
 
 - **Uma rodada por modelo, na maioria.** A mesma configuração pode variar 1 ou 2 pontos de uma rodada para outra.
-- **O corretor da v1 recusa algumas respostas certas:** "Camberra", "100 minutos" citado na explicação e "23" na conta da fazenda. As notas revisadas corrigem isso; os arquivos JSON guardam a nota automática.
+- **O corretor da v1 recusa algumas respostas certas:** grafia em português, erro comum citado na explicação e outro número na conta. As notas revisadas corrigem isso.
 - **Quantizações e motores diferentes entre máquinas.** A diferença de nota entre duas placas não é só da placa.
 - **Velocidades de origens diferentes.** Nas alugadas, a referência é a de perguntas comuns. Nas outras máquinas, é a mediana das baterias ou uma medição à parte.
 - **Cada placa alugada estava em outro computador.** Os modelos de 35B também usam RAM e processador, então a velocidade deles é aproximada para um PC comum.

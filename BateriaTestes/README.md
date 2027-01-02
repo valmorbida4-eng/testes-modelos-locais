@@ -1,5 +1,7 @@
 # Bateria de testes de capacidade
 
+> Os enunciados, os corretores e as respostas dos modelos não ficam neste repositório, só as notas, as medidas e os resumos. Os comandos abaixo valem para quem tem a cópia privada da bateria.
+
 Testa o modelo que está rodando num `llama-server` (por exemplo, o iniciado pelo launcher) com 19 perguntas em 11 áreas:
 matemática, lógica, conhecimento, seguir instruções, extração, uso de ferramentas, programação (Python e SQL),
 contexto longo, escrita, tradução e resumo.
@@ -31,7 +33,7 @@ $env:MODELOS='C:\models\a.gguf;C:\models\b.gguf'; node .\BateriaTestes\rodar-tod
 ```
 
 Os resultados vão para `BateriaTestes\resultados\`. `CONTEXTO` muda o contexto (padrão 12288) e `MOTOR=<pasta>` força outro llama.cpp.
-As conclusões e o índice de todas as máquinas estão em [resultados/README.md](resultados/README.md). O `relatorio.md` é o primeiro relatório, só da RX 6600.
+O relatório comparativo está em `relatorio.md`.
 
 Para testar uma máquina nova do zero e registrar os resultados, siga `GUIA-NOVA-MAQUINA.md`.
 
